@@ -9,7 +9,7 @@ import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, w
 import { Window } from "../art";
 import { Reading, Verse, Why } from "../bible";
 import { played } from "../install";
-import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useSeconds, useLive } from "../live";
+import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
 import { shareGame } from "../link";
 import { CopyLink, Invite, WhatsApp } from "../online";
@@ -165,7 +165,7 @@ export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boole
 
 /** The seconds left until the game takes this step by itself. */
 function Countdown({ until }: { until: number }) {
-  return <b class="countdown" aria-hidden="true">{useSeconds(until)}</b>;
+  return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until) / 1000)}</b>;
 }
 
 /** Before the start: how people come in, who came, and the big screen. All that is set once is in the settings. */
@@ -345,7 +345,7 @@ function ScreenButton({ view, code }: { view: View; code: string }) {
 export function Now({ view }: { view: View }) {
   const { phase } = view;
   const slide = useHeld(view) && view.slide ? { ...view.slide, ...(view.slide.typed && { options: undefined }), correct: undefined, counts: undefined, reference: undefined, explanation: undefined } : view.slide;
-  const left = useLeft(phase === "open" ? view.closesAt : 0, 200);
+  const left = useLeft(phase === "open" ? view.closesAt : 0);
   if (!slide) return null;
   const aloud = slide.aloud && phase === "ready";
   return (

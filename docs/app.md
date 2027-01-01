@@ -13,7 +13,7 @@ app/               what a browser does, done by the phone  ─┘
 | `css.ts`, `look.ts` | Read the website's style sheets as the app is built, and find out what each element looks like: the rules that hold for it, its variables, `:has()`, movements. What a phone has no word for is said in `phone.css` |
 | `elements.tsx` | Each element of a page as a part of the phone: a box, words, a key to press, a field, a window over the page |
 | `browser.ts` | What the screens ask of a browser: `localStorage`, `fetch`, `matchMedia`, vibration, sharing |
-| `modules/moves` | Our own small part in Swift and Kotlin: the light that turns and the bar of the time. The phone carries such a movement on by itself, so the app does nothing for its frames |
+| `modules/moves` | Our own small part in Swift and Kotlin: the bar of the time. The phone carries its movement on by itself, so the app does nothing for its frames |
 | `sound.ts`, `song.ts`, `kept.ts` | The game's sounds, mixed by the phone. They are in the app; its music and the hymns come from the site when they are first played, and are kept |
 | `safe.tsx` | What fails in one place leaves the rest standing, and a screen that fails is drawn anew |
 

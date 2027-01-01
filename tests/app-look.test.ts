@@ -204,6 +204,14 @@ test("gradients are said as a phone takes them", () => {
   expect(box.backgroundColor).toBe("#333");
 });
 
+test("the stage's rays reach as far as on the website, and stand still", async () => {
+  const world = worldOf(await sheetOf(), PHONE), stage = last(world, ["body", "stage"]).after!, band = last(world, ["body", "page"], ["div", "band"]).after!, walls = last(world, ["body", "stage"], ["div", "play"], ["div", "walls"], ["i", "rays"]);
+  expect([stage.rays, band.rays].map((size) => Math.round(size!))).toEqual([2080, 1898]); // 260 hundredths of the screen's longer side, and a place of their own
+  expect(walls.rays).toBeGreaterThan(0);
+  for (const { box } of [stage, band, walls]) expect([box.ways, box.top, box.left, box.right, box.bottom]).toEqual([undefined, 0, 0, 0, 0]); // no larger than what they light
+  expect(last(world, ["body", "page"]).after?.rays).toBeUndefined();
+});
+
 test("Android's letters are as large as the website's, not a dot larger", () => {
   const size = last(made("p { font-size: 18px; }", { ...PHONE, dots: 2.625 }), ["p"]).text.fontSize as number;
   expect(Math.ceil(size * 2.625)).toBe(47); // 47.25 of them, which React Native alone would make 48
@@ -233,7 +241,7 @@ test("all of the website's own style sheets can be read", async () => {
 });
 
 /** What a browser asks for and a phone does by itself, or has no need of. */
-const LEFT = "-webkit-box-orient -webkit-font-smoothing -webkit-tap-highlight-color -webkit-touch-callout -webkit-user-select accent-color background-repeat border-start-end-radius border-start-start-radius box-sizing counter-increment counter-reset cursor field-sizing grid-area grid-row grid-template-areas isolation mask mask-image overflow-wrap overscroll-behavior resize scroll-margin scroll-margin-block scroll-margin-bottom scroll-margin-top scroll-padding scroll-padding-bottom scrollbar-gutter scrollbar-width stroke-dasharray text-indent text-overflow text-underline-offset touch-action user-select vertical-align".split(" ");
+const LEFT = "-webkit-box-orient -webkit-font-smoothing -webkit-tap-highlight-color -webkit-touch-callout -webkit-user-select accent-color background-repeat border-start-end-radius border-start-start-radius box-sizing counter-increment counter-reset cursor field-sizing grid-area grid-row grid-template-areas isolation mask-image overflow-wrap overscroll-behavior resize scroll-margin scroll-margin-block scroll-margin-bottom scroll-margin-top scroll-padding scroll-padding-bottom scrollbar-gutter scrollbar-width stroke-dasharray text-indent text-overflow text-underline-offset touch-action user-select vertical-align will-change".split(" ");
 test("a new word in the style sheets is known to the app, or is left to browsers on purpose", async () => {
   const say = (await Bun.file("app/look.ts").text()).split("say(name: string, raw: string) {")[1]!.split("\n  }\n")[0]!, known = new Set([...say.matchAll(/case "([\w-]+)"/g)].map(([, name]) => name!));
   expect(known.size).toBeGreaterThan(80);

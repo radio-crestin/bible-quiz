@@ -42,6 +42,7 @@ export function sky(canvas: HTMLCanvasElement) {
     for (let i = shows.length; i--; ) if (now - shows[i]!.at > shows[i]!.life * 1000) shows.splice(i, 1);
     for (const { at, draw } of shows) if (now >= at) draw((now - at) / 1000);
     frame = shows.length ? requestAnimationFrame(step) : 0;
+    if (!frame) canvas.width = canvas.height = 0; // as large as the screen, it takes megabytes of the graphics chip's memory: only while there is something in it
   };
   const show = (life: number, draw: Show["draw"]) => {
     shows.push({ at: performance.now(), life, draw });
@@ -99,7 +100,7 @@ export function sky(canvas: HTMLCanvasElement) {
       waits.forEach(clearTimeout);
       waits.clear();
       shows.length = frame = 0;
-      paint.clearRect(0, 0, w, h);
+      canvas.width = canvas.height = 0;
     },
   };
 }

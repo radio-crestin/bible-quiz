@@ -209,7 +209,7 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
   return <>{me.made.filter((one) => one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}{before && <Extra key="before" look={before} />}{placed}{after && <Extra key="after" look={after} />}{me.made.filter((one) => !one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}</>;
 }
 /** What a style sheet adds before or after what is in an element. */
-const Light = ({ look: { box: { ways: _, ...box } } }: { look: Look }) => <View pointerEvents="none" style={box}><Rays size={Number(box.width)} /></View>;
+const Light = ({ look: { box, rays } }: { look: Look }) => <View pointerEvents="none" style={[box, { overflow: "hidden" }]}><Rays size={rays!} /></View>;
 const Extra = ({ look }: { look: Look }) => (look.rays ? <Light look={look} /> : look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
 
 /** One colour in a shape of its own, also where that reaches out of its box. */

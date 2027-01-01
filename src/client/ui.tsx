@@ -9,8 +9,10 @@ import { type Text, pick } from "../shared/text";
 import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
+import { HaveCode, JoinWindow } from "./join";
 import { LanguageButton } from "./language";
-import { type Link as LinkState, isFrozen, serverNow, useSeconds } from "./live";
+import { type Link as LinkState, isFrozen, serverNow, useLeft } from "./live";
+import { paceOf } from "./pace";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
 import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
@@ -64,7 +66,7 @@ export const sizeOf = (text: Text, steps: number[]) => {
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-/** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
+/** The site's four places, and a fifth for its owner. Before them stands the way into a game that somebody has the code of. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(top\/.*)?$/ },
   { to: "/results", icon: "cup", name: "tabResults", of: /^\/results$/ },
@@ -76,6 +78,7 @@ const PLACES = [
 /** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
 export function TopBar({ children, corner, last, onBack }: { children?: ComponentChildren; corner?: ComponentChildren; last?: ComponentChildren; account?: boolean; onBack?: () => void }) {
   const at = useStore(path), who = useStore(me);
+  const [joining, setJoining] = useState(false);
   const inGame = at.startsWith("/host/") || /^\/\d{6}$/.test(at);
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
@@ -89,11 +92,12 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
         <nav class="menu" aria-label={t.menu}>
-          <div class="menu-track">{places.slice(0, -1).map(link)}</div>
+          <div class="menu-track"><HaveCode onOpen={() => setJoining(true)} />{places.slice(0, -1).map(link)}</div>
           {places.slice(-1).map(link)}
         </nav>
       )}
       {corner}<LanguageButton />{last}
+      {joining && <JoinWindow onClose={() => setJoining(false)} />}
     </header>
   );
 }
@@ -290,13 +294,13 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
 
 /** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
 export function TimeLeft({ view }: { view: View }) {
-  const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), useSeconds(view.closesAt));
+  const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt) / 1000));
   return <TimeBar way="goes" since={view.opensAt} until={view.closesAt}><b>{left}</b></TimeBar>;
 }
 
 /**
  * Moves something evenly between two moments of the server's clock: from its left edge out until it is all there or, `back`, the other way round. `short`: how much of it is still there then.
- * The browser does it by itself, so nothing that the page is busy with, as a new question or its sound, holds it up on the way.
+ * The browser does it by itself, so nothing that the page is busy with, as a new question or its sound, holds it up on the way. It moves in steps as small as `paceOf` says: on an iPad, sixty pictures a second of a bar that creeps took 20% of a processor core, these take 12%.
  */
 export function useGlide(what: RefObject<HTMLElement | null>, since: number, until: number, { back = false, short = "0px", on = true } = {}) {
   const goes = useRef<Animation | null>(null), fresh = useRef<Animation | null>(null);
@@ -304,7 +308,7 @@ export function useGlide(what: RefObject<HTMLElement | null>, since: number, unt
     if (!on || !what.current?.animate) return;
     const all = Math.max(1, until - since), out = { transform: `translateX(calc(-100% + ${short}))` }, there = { transform: "translateX(0)" };
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches; // a step a second: it says how much time is left all the same
-    goes.current = what.current.animate(back ? [there, out] : [out, there], { duration: all, fill: "both", easing: calm ? `steps(${Math.ceil(all / 1000)})` : "linear" });
+    goes.current = what.current.animate(back ? [there, out] : [out, there], { duration: all, fill: "both", easing: calm ? `steps(${Math.ceil(all / 1000)})` : paceOf((what.current.offsetParent as HTMLElement | null)?.offsetWidth ?? 0, all) }); // by the width of its way, so that a bar and the number at its end step together
     return () => goes.current?.cancel();
   }, [since, until, back, short, on]);
   // Told when it began, it is in its place from its first picture on, however late that comes; and told again when the server's clock turns out to be another than it seemed.

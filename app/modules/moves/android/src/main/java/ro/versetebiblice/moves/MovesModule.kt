@@ -10,12 +10,11 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.views.ExpoView
 import kotlin.properties.Delegates
 
-/** One long, even movement of a view: it turns, or goes sideways. Android's animator carries it on by itself, so the app does nothing at all for its frames. */
+/** One long, even movement of a view: it goes sideways. Android's animator carries it on by itself, so the app does nothing at all for its frames. */
 class MovesModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Moves")
     View(MovesView::class) {
-      Prop("turn") { view: MovesView, turn: Double? -> view.turn = turn ?: 0.0 }
       Prop("from") { view: MovesView, from: List<Double>? -> view.from = from ?: listOf(0.0, 0.0) }
       Prop("to") { view: MovesView, to: List<Double>? -> view.to = to ?: listOf(0.0, 0.0) }
       Prop("ms") { view: MovesView, ms: Double? -> view.ms = ms ?: 0.0 }
@@ -27,8 +26,7 @@ class MovesModule : Module() {
 }
 
 class MovesView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
-  /** Degrees in all, again and again; or from where to where: a part of its own width, and points. */
-  var turn by its(0.0)
+  /** From where to where: a part of its own width, and points. */
   var from by its(listOf(0.0, 0.0))
   var to by its(listOf(0.0, 0.0))
   /** How long it takes, how long ago it began, and whether it stands still there. */
@@ -75,19 +73,17 @@ class MovesView(context: Context, appContext: AppContext) : ExpoView(context, ap
     if (width == 0 || ms <= 0 || !isAttachedToWindow) return
     val x = { all: List<Double> -> (width * all[0] + resources.displayMetrics.density * all[1]).toFloat() }
     val at = if (still) gone.toLong() else now() - began
-    if (turn == 0.0 && (still || at >= ms)) {
+    if (still || at >= ms) {
       val part = (at / ms).coerceIn(0.0, 1.0).toFloat()
       translationX = x(from) + (x(to) - x(from)) * part
       return
     }
-    move = (if (turn != 0.0) ObjectAnimator.ofFloat(this, View.ROTATION, 0f, turn.toFloat()) else ObjectAnimator.ofFloat(this, View.TRANSLATION_X, x(from), x(to))).apply {
+    move = ObjectAnimator.ofFloat(this, View.TRANSLATION_X, x(from), x(to)).apply {
       duration = ms.toLong()
       interpolator = LinearInterpolator()
-      if (turn != 0.0) repeatCount = ObjectAnimator.INFINITE
       if (at < 0) { translationX = x(from); startDelay = -at }
       start()
-      if (at > 0) currentPlayTime = if (turn != 0.0) at % ms.toLong() else at
-      if (still) pause()
+      if (at > 0) currentPlayTime = at
     }
   }
 }

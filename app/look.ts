@@ -36,8 +36,8 @@ export interface Look {
   numbered?: boolean;
   /** Its lines are all about as long. */
   even?: boolean;
-  /** The stage's rays of light are drawn in it. */
-  rays?: boolean;
+  /** The stage's rays of light are drawn in it, and how large the whole of them would be: app/rays.tsx. */
+  rays?: number;
   /** Its corners, in hundredths of its width and height, where it is no box. */
   shape?: [x: number, y: number][];
   /** It opens as a circle from a point of it, in parts of its width and height; and what colour most of it has. */
@@ -233,7 +233,7 @@ class Reading {
   background(value: string) {
     const layers = words(value, /,/), images = layers.filter((layer) => /^(linear|radial)-gradient\(/.test(layer)), last = words(layers.at(-1)!), { box } = this.look;
     delete box.experimental_backgroundImage;
-    if (value.startsWith("repeating-conic-gradient(")) return void (this.look.rays = true);
+    if (value.startsWith("repeating-conic-gradient(")) return; // the rays: "mask" says how far they reach
     if (images.length) box.experimental_backgroundImage = images.map((layer) => this.gradient(layer.replace(/\)[^)]*$/, ")"))).join(", ");
     const colour = last.find((word) => /^#|^rgb|^hsl|^(white|black|transparent|currentColor)$/i.test(word) || word === "none");
     if (colour === "none" || (!colour && !images.length)) delete box.backgroundColor;
@@ -377,6 +377,7 @@ class Reading {
       case "fill": case "stroke": (this.look.paint ??= {})[name] = value; return;
       case "stroke-width": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).strokeWidth = px; return; }
       case "stroke-linejoin": case "stroke-linecap": (this.look.paint ??= {})[camel(name) as "strokeLinejoin"] = value; return;
+      case "mask": { const far = /^radial-gradient\(circle at 50% 104%, .*#0000 (calc\(.+\))\)$/.exec(value), px = far && this.px(far[1]!); if (typeof px === "number") this.look.rays = (px * 260) / 114; return; } // their light is gone at 114 hundredths, in a picture of 260
       case "--as": this.its.as = value; return;
     }
   }

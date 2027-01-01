@@ -3,7 +3,7 @@ import type { Question } from "../shared/quiz";
 import type { View } from "../shared/protocol";
 import { sameChoice } from "../shared/score";
 import { filled } from "../shared/text";
-import { type Live, useSeconds } from "./live";
+import { type Live, useLeft } from "./live";
 import { goodness } from "../shared/typed";
 import { inRows } from "./phone";
 import { Told, Write } from "./typed";
@@ -25,7 +25,7 @@ export function useWarmUp({ view, link, say, warmUps }: Live) {
 
 /** One question after another, each at the player's own pace. Their page tells right from wrong by itself: nobody else hears of it. */
 export function WarmUp({ view, warm: { questions, at, setAt, close } }: { view: View; warm: ReturnType<typeof useWarmUp> }) {
-  const left = useSeconds(view.movesAt ?? 0);
+  const left = Math.ceil(useLeft(view.movesAt ?? 0) / 1000);
   const question = questions?.[at % questions.length];
   return (
     <main class="play-mid warming">

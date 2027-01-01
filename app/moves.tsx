@@ -1,13 +1,13 @@
 /** @jsxImportSource react */
-/** Movements that go on for long, evenly: the light that turns behind the stage, the bar of the time. The phone carries them on by itself (modules/moves), and the app does nothing for their frames. */
+/** A movement that goes on for long, evenly: the bar of the time. The phone carries them on by itself (modules/moves), and the app does nothing for their frames. */
 import { requireNativeView } from "expo";
 import type { ComponentType } from "react";
 import type { ViewProps } from "react-native";
 import type { Play } from "./look";
 
 type Place = [part: number, points: number];
-/** `turn`: degrees, again and again; or `from` where `to` where, in parts of its own width and points. `gone`: how long ago it began. */
-export interface Steady { turn?: number; from?: Place; to?: Place; ms: number; gone?: number; still?: boolean }
+/** `from` where `to` where, in parts of its own width and points. `gone`: how long ago it began. */
+export interface Steady { from: Place; to: Place; ms: number; gone?: number; still?: boolean }
 export const Moves = requireNativeView<ViewProps & Steady>("Moves") as ComponentType<ViewProps & Steady & { ref?: unknown }>;
 
 const placeOf = (frame: Play | undefined): Place | null => {

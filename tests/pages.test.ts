@@ -74,6 +74,72 @@ async function signUp(page: Page, name: string, beside?: () => Promise<void>) {
 }
 
 describe("before a game", () => {
+  test("a game's code is asked for in a window behind a button: a wrong one is told there, a right one leads in, and closing it leaves the first page", () => visit(async (page) => {
+    await page.goto(`${SITE}/`);
+    await button(page, "I have a game code").waitFor();
+    expect(await page.locator("#code").count()).toBe(0);
+    await button(page, "I have a game code").click();
+    await page.locator("dialog[open] #code").fill("000000");
+    await page.locator("#code-error", { hasText: "There is no game with this code" }).waitFor();
+    await page.locator("dialog .dialog-close").dispatchEvent("click"); // this browser has no top layer: what is under the window covers it
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await at(page, "/en/");
+    const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    await button(page, "I have a game code").click();
+    await page.locator("#code").fill(code);
+    await at(page, `/en/${code}`);
+    expect(await page.locator("dialog").count()).toBe(0);
+  }));
+
+  test("the way in by a code is first in the menu of every page, and leads from there too", () => visit(async (page) => {
+    const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    await page.goto(`${SITE}/en/results`);
+    await page.locator(".have-code").waitFor();
+    expect(await page.evaluate("[...document.querySelectorAll('.menu-track > *')].findIndex((e) => e.matches('.have-code'))")).toBe(0);
+    await page.locator(".have-code").click();
+    await page.locator("#code").fill(code);
+    await at(page, `/en/${code}`);
+    expect([await page.locator("dialog").count(), await page.locator(".have-code").count()]).toEqual([0, 0]);
+  }));
+
+  test("the first page leads to a quiz put together by hand: its name, then its questions, without an account; what was begun is still there after a reload", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/`);
+    await page.getByRole("link", { name: "Create your own quiz", exact: true }).click();
+    await at(page, "/en/make");
+    const name = page.locator(".quiz-name input"), picked = page.locator(".picked > li");
+    await name.fill("Gideon and his men");
+    expect([await page.locator("dialog, #wish").count(), await picked.count(), await button(page, "Create the quiz").isDisabled()]).toEqual([0, 0, true]);
+    await name.press("Enter");
+    await page.locator("dialog[open] .find-box input").fill("Gideon");
+    await page.locator("dialog .to-pick button").first().waitFor();
+    for (const n of [0, 1]) await page.locator("dialog .to-pick button").nth(n).dispatchEvent("click"); // this browser has no top layer: what is under the window covers it
+    await page.locator("dialog footer button").dispatchEvent("click");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await page.reload();
+    await picked.first().waitFor();
+    expect([await name.inputValue(), await picked.count(), await button(page, "Create the quiz").isDisabled()]).toEqual(["Gideon and his men", 2, false]);
+    await button(page, "Describe your quiz").click();
+    expect([await page.evaluate("document.activeElement?.id"), await picked.count()]).toEqual(["wish", 2]);
+  }));
+
+  test("on the first page the search is a button that opens the field; closing it brings the whole list back, and whoever comes back finds what they searched for", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/`);
+    await page.locator(".find-open").waitFor();
+    const all = await page.locator(".find-order [role=status]").innerText(), field = page.locator(".find-box input");
+    expect(await field.count()).toBe(0);
+    await page.locator(".find-open").click();
+    expect(await page.evaluate("document.activeElement?.matches('.find-box input')")).toBe(true);
+    await field.fill("Gideon");
+    await page.waitForFunction((all) => !["", "Searching…", all].includes(document.querySelector(".find-order [role=status]")!.textContent!), all);
+    await page.locator(".menu").getByRole("link", { name: "Results" }).click();
+    await at(page, "/en/results");
+    await page.locator(".menu").getByRole("link", { name: "Play" }).click();
+    expect(await field.inputValue()).toBe("Gideon");
+    await page.locator(".find-box button").click();
+    await page.locator(".find-open").waitFor();
+    await page.locator(".find-order [role=status]", { hasText: all }).waitFor();
+  }));
+
   test("a name is typed or rolled, another at each press, and none is no name", () => visit(async (page) => {
     await online(page);
     const enter = button(page, "I'm in!"), box = page.locator("#name");
@@ -438,12 +504,14 @@ describe("the address says the language", () => {
       const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, asked: number[] = [];
       await page.route(new RegExp(`/games/${code}$`), (route) => (asked.push(Date.now()), asked.length < 4 ? route.fulfill({ status: 503, json: { error: "server", again: true } }) : route.continue()));
       await page.goto(`${SITE}/en/`);
+      await page.locator(".have-code").click();
       await page.locator("#code").fill(code);
       await page.waitForURL(`**/${code}`);
       expect(asked.length).toBeGreaterThanOrEqual(4);
       await page.unroute(new RegExp(`/games/${code}$`));
       await page.route(/\/games\/100001$/, (route) => route.fulfill({ status: 503, json: { error: "server" } }));
       await page.goto(`${SITE}/en/`);
+      await page.locator(".have-code").click();
       await page.locator("#code").fill("100001");
       await page.locator("#code-error:not(:empty)").waitFor();
     }));
@@ -451,6 +519,7 @@ describe("the address says the language", () => {
   test("out of a game whose host speaks another language, the site is in the person's own again", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body, host = await Seat.open(code, { role: "host", token, lang: "ro" });
     await page.goto(`${SITE}/`);
+    await page.locator(".have-code").click();
     await page.locator("#code").fill(code);
     await at(page, `/${code}`);
     await page.locator("header .back").click();
@@ -1371,9 +1440,9 @@ describe("a quiz of one's own from our questions", () => {
   const rows = (page: Page) => page.locator(".picked li:not(.took-out)").count();
   const texts = (page: Page) => page.locator(".picked strong").allTextContents();
   const ask = async (page: Page, wish: string) => (await page.fill("#wish", wish), await button(page, "Choose the questions").click());
-  /** In the window where a question is added. Its button that goes on is another one in each of its two parts. */
+  /** In the window where a question is added. Its button that goes on is another one in each of its two parts. It is pressed with no pointer: this browser has no top layer, and takes the page's own button to lie over it. */
   const goOn = (page: Page) => page.locator(".add-one footer:not([hidden]) .btn");
-  const byHand = async (page: Page, words: string) => { await page.locator(".add-row").click(); await page.fill(".add-one input[type=search]", words); await page.locator(".to-pick .round:not([aria-disabled=true])").first().click(); await goOn(page).click(); await page.locator(".add-one").waitFor({ state: "detached" }); };
+  const byHand = async (page: Page, words: string) => { await page.locator(".add-row").click(); await page.fill(".add-one input[type=search]", words); await page.locator(".to-pick .round:not([aria-disabled=true])").first().click(); await goOn(page).dispatchEvent("click"); await page.locator(".add-one").waitFor({ state: "detached" }); };
   const wantsToWrite = async (page: Page) => { await page.locator(".add-row").click(); await button(page, "Write a new one").click(); };
   const joins = (page: Page) => page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
   const field = (page: Page, name: string) => page.locator(`.add-one [aria-label="${name}"]`);
@@ -1408,7 +1477,7 @@ describe("a quiz of one's own from our questions", () => {
     // The way back leads to the first page, not to a list that is a quiz already.
     await page.goBack();
     await page.waitForURL(`${SITE}/en/`);
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await page.locator("#wish").waitFor();
     expect(await rows(page)).toBe(0);
   }));
@@ -1422,7 +1491,7 @@ describe("a quiz of one's own from our questions", () => {
         return { ok: true, status: 200, body: new ReadableStream({ start: (to) => void ((globalThis as any).tell = (what: object) => to.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(what)}\n\n`))) }) };
       }) as typeof fetch;
     });
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await page.locator("#wish").waitFor();
     await page.evaluate(() => void ((globalThis as any).slow = true));
     // Whether what is beside the search shows: the questions chosen before, adding others by hand, the ideas.
@@ -1454,11 +1523,12 @@ describe("a quiz of one's own from our questions", () => {
     await tell({ done: { title: { ro: "", en: "" }, wanted: 8, questions: [] } });
     await page.locator(".turns").waitFor({ state: "detached" });
     expect([await rows(page), await beside()]).toEqual([8, [true, true, false]]);
-    for (const at of ["/make", "/en/make", "/", "/en/"]) {
+    for (const at of ["/make?describe", "/en/make?describe", "/", "/en/"]) {
       await page.goto(SITE + at);
       await page.locator("#wish").waitFor();
       expect([at, /\b(AI|IA)\b|inteligen|artificial|Claude|model/i.exec(await page.locator(".create").first().innerText())]).toEqual([at, null]);
     }
+    await page.goto(`${SITE}/en/make?describe`);
     await page.locator(".create .fine a").click();
     await page.getByText("Claude Haiku").first().waitFor(); // the privacy page says who gets what they write
   }));
@@ -1492,7 +1562,7 @@ describe("a quiz of one's own from our questions", () => {
   }));
 
   test("once the day's are used up, whoever has no account is asked to sign in, and then their wish goes on by itself; whoever has one is told to write to us", () => visit(async (page) => {
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await page.locator("#wish").waitFor();
     await page.route("**/wish", (route) => route.fulfill({ status: 429, json: { error: "ai-nobody" } }), { times: 1 });
     await ask(page, "8 questions about Moses");
@@ -1513,24 +1583,24 @@ describe("a quiz of one's own from our questions", () => {
   }));
 
   test("whoever turns back from signing in has made nothing: signing in later, for something else, only signs them in", () => visit(async (page) => {
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await ask(page, "8 questions about Moses");
     await page.locator(".picked li").first().waitFor();
     await button(page, "Create the quiz").click();
     await page.locator("input[type=email]").waitFor();
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await page.locator("#wish").waitFor();
     await page.goto(`${SITE}/account`); // for something else
     await page.locator("input[type=email]").waitFor();
     await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await page.locator(".picked li").first().waitFor();
     await Bun.sleep(400);
     expect([new URL(page.url()).pathname, await rows(page), await page.evaluate(async () => (await (await fetch("/api/quizzes?mine")).json()).length)]).toEqual(["/en/make", 8, 0]);
   }));
 
   test("without an account our questions are added from the list; to write one people sign in, and by every way back the same quiz is there", () => visit(async (page) => {
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await ask(page, "8 questions about Moses");
     await page.locator(".picked li").first().waitFor();
     await page.locator(".picked .round").first().click();
@@ -1549,7 +1619,7 @@ describe("a quiz of one's own from our questions", () => {
     await page.locator(".add-one .tile").first().waitFor();
     expect(await texts(page)).toEqual(left);
     await writes(page, "Who built the ark?");
-    await goOn(page).click();
+    await goOn(page).dispatchEvent("click");
     await page.locator(".add-one").waitFor({ state: "detached" });
     expect(await texts(page)).toEqual([...left, "Who built the ark?"]);
   }));
@@ -1558,7 +1628,7 @@ describe("a quiz of one's own from our questions", () => {
     const asked: any[] = [];
     await page.route("**/site", (route) => route.fulfill({ json: { google: true, mail: true, ai: true, ebiblia: false, files: false, controller: "", contact: "" } }));
     await page.route("**/sign-in/social", (route) => (asked.push(route.request().postDataJSON()), route.fulfill({ json: { url: `${SITE}/en/login?make&error=access_denied` } })));
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await ask(page, "8 questions about Moses");
     await page.locator(".picked li").first().waitFor();
     const left = await texts(page), toGoogle = async () => { await wantsToWrite(page); await page.locator(".add-sign .btn").click(); await page.locator(".google").click(); await page.waitForURL("**/login?make**"); };
@@ -1570,13 +1640,13 @@ describe("a quiz of one's own from our questions", () => {
     // This time they do sign in there.
     await toGoogle();
     await joins(page);
-    await page.goto(`${SITE}/en/make`);
+    await page.goto(`${SITE}/en/make?describe`);
     await page.locator(".add-one .tile").first().waitFor();
     expect(await texts(page)).toEqual(left);
   }));
 
   test("the list of found questions: a lost connection is said beside the button for more, which then goes on, and without an account it says why it ends at 100", () => visit(async (page) => {
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await page.locator(".add-row").click();
     await page.fill(".add-one input[type=search]", "Jesus");
     const more = button(page, "Load more questions"), shown = () => page.locator(".to-pick li").count(), ends = page.locator(".add-body .notice-box");
@@ -1596,9 +1666,9 @@ describe("a quiz of one's own from our questions", () => {
 
   test("a question of their own: what is missing is said, half of one is still there after a reload, it can be changed in the list, and the quiz is kept with it", () => visit(async (page) => {
     await signUp(page, "Ana");
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await wantsToWrite(page); // also before there is any list
-    const missing = async () => { await goOn(page).click(); expect(await page.locator(".add-one [role=alert] p").allTextContents()).toEqual(["The text is missing.", "Write at least two options."]); };
+    const missing = async () => { await goOn(page).dispatchEvent("click"); expect(await page.locator(".add-one [role=alert] p").allTextContents()).toEqual(["The text is missing.", "Write at least two options."]); };
     await missing();
     for (const [name, words] of [["Write the question here", " "], ["Option 1", "Noah"], ["Option 2", " "]] as const) await field(page, name).fill(words); // a space alone is no text
     await missing();
@@ -1607,12 +1677,12 @@ describe("a quiz of one's own from our questions", () => {
     await wantsToWrite(page);
     expect(await field(page, "Write the question here").inputValue()).toBe("Who built");
     await writes(page, "Who built the ark?");
-    await goOn(page).click();
+    await goOn(page).dispatchEvent("click");
     await page.locator(".picked li").first().waitFor();
     expect([await texts(page), await page.locator(".picked b").textContent()]).toEqual([["Who built the ark?"], "Noah"]);
     await button(page, "Edit: Who built the ark?").click();
     await field(page, "Write the question here").fill("Who made the ark?");
-    await goOn(page).click();
+    await goOn(page).dispatchEvent("click");
     await page.locator(".add-one").waitFor({ state: "detached" });
     // A new wish leaves it where it is, and the next one they write begins empty.
     await ask(page, "8 questions about Moses");
@@ -1630,7 +1700,7 @@ describe("a quiz of one's own from our questions", () => {
 
   test("some are taken out, one is put back, another is added by hand, and it is kept as they left it", () => visit(async (page) => {
     await signUp(page, "Ana");
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await ask(page, "8 questions about Moses");
     await page.locator(".picked li").first().waitFor();
     expect([await rows(page), await page.locator(".picked b").count()]).toEqual([8, 8]); // with the right answers, for whoever has an account
@@ -1670,7 +1740,7 @@ describe("a quiz of one's own from our questions", () => {
 
   test("asked again: the name they gave stays, and what they had too when nothing fits; more than 40 is told", () => visit(async (page) => {
     await signUp(page, "Olga");
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     const told = async (wish: string, then: string) => (await ask(page, wish), page.getByText(then).waitFor());
     // The quiz is named by itself, and by each new wish again, until they give it a name.
     const name = () => page.inputValue("section label input");
@@ -1694,7 +1764,7 @@ describe("a quiz of one's own from our questions", () => {
 
   test("when the AI doesn't answer, the page says so, keeps what they wrote, and the search still works", () => visit(async (page) => {
     await signUp(page, "Dan");
-    await page.goto(`${SITE}/make`);
+    await page.goto(`${SITE}/make?describe`);
     await ask(page, "broken, please");
     await page.getByText("We couldn't choose the questions just now.").waitFor();
     expect(await page.inputValue("#wish")).toBe("broken, please");

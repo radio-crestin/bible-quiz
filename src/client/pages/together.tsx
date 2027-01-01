@@ -7,7 +7,7 @@ import { call, changeGame, quizzes, useWho } from "../api";
 import { canCall, openSettings, phoneHere } from "../calls";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
-import { passOf, useSeconds } from "../live";
+import { passOf, useLeft } from "../live";
 import { keepName, keyFor, onTopNow, setOnTop, useName, useOnTop } from "../mine";
 import { shareGame, shareQuiz } from "../link";
 import { Suspense, useSuspense } from "../reveal";
@@ -105,7 +105,7 @@ const ToWarmUp = ({ onOpen, quiet }: { onOpen?: () => void; quiet?: boolean }) =
 function OnlineLobby({ view, me, say, onWarmUp }: Props) {
   const here = view.names!.length + view.unnamed!;
   const robots = view.names!.some(isRobot);
-  const left = useSeconds(view.movesAt || view.robotsAt || 0);
+  const left = Math.ceil(useLeft(view.movesAt || view.robotsAt || 0) / 1000);
   return (
     <main class="play-mid wait">
       <p class="pill"><Words of={view.title} /></p>

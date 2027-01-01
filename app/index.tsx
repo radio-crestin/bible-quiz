@@ -60,7 +60,7 @@ function Screen() {
     <Worlds.Provider value={world}>
       <Where.Provider value={where}>
         <StatusBar barStyle={dark && look !== "stage" ? "dark-content" : "light-content"} />
-        <Ground look={body.look} screen={world.screen} />
+        <Ground look={body.look} />
         <OverHost>
           <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => { drawn.longer.forEach((look) => look()); drawn.news(); }} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
             <View style={boxOf(app.look)}><Site /></View>

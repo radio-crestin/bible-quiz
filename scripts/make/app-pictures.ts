@@ -4,7 +4,8 @@
  */
 import { chromium } from "playwright-core";
 
-const DOTS = 900, FINER = 4, css = await Bun.file("src/client/styles/base.css").text(), says = (name: string) => new RegExp(`body\\.stage::after[^{]*{[^}]*[; ]${name}: ([^;]+);`).exec(css)![1]!;
+// The whole of them, of which a screen shows the part over its lower edge: there their middle is at "50% 104%", and here in the middle. 260 hundredths of the screen are in it (`rays` in app/look.ts).
+const DOTS = 900, FINER = 4, css = await Bun.file("src/client/styles/base.css").text(), says = (name: string) => new RegExp(`body\\.stage::after[^{]*{[^}]*[; ]${name}: ([^;]+);`).exec(css)![1]!.replace("50% 104%", "50% 50%").replaceAll("var(--reach)", `${DOTS / 260}px`);
 const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch()), page = await browser.newPage({ viewport: { width: DOTS, height: DOTS } });
 // A browser draws the edge of a ray dot by dot, which shows as steps once the picture is made larger: so it is drawn finer first, and then made smaller.
 const fine = await browser.newPage({ viewport: { width: DOTS, height: DOTS }, deviceScaleFactor: FINER });

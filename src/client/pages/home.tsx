@@ -3,14 +3,13 @@ import { homeTitle, inList } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
-import { Failed, type QuizCard, call, hosted, loadSource, me, source, wordsOf } from "../api";
+import { Failed, type QuizCard, call, hosted, loadSource, me, source } from "../api";
 import { Cover, Logo, Picture } from "../art";
 import { Find } from "../find";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
 import { pictureOf } from "../pictures";
 import { WaitingNow } from "../online";
-import { go } from "../route";
 import { StartDialog } from "../start";
 import { Create } from "../create";
 import { useStore } from "../store";
@@ -27,22 +26,14 @@ export function Home() {
       <main>
         <div class="band home-band">
           <TrialNote />
-          <section class="hero">
-            <div class="hero-says">
-              <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
-              <h1>{t.heroLead}</h1>
-            </div>
-            <JoinForm />
-          </section>
           <MyGames />
         </div>
         <div class="home">
           <WaitingNow title={t.waitingNow} />
           <Create />
-          <h2 id="pick">{t.pickOne}</h2>
           <Find keep>
             {(some, told) => (
-              <ul class="covers" aria-labelledby="pick">
+              <ul class="covers" aria-label={t.pickOne}>
                 {some.map((q, i) => ({ q, i, src: pictureOf(q.id) })).map(({ q, i, src }) => (
                   <li key={q.id} style={{ "--n": i % 24 }}>
                     <button type="button" class="cover" onClick={() => setOpen(q)}>
@@ -129,41 +120,5 @@ function MyGames() {
       </ul></section>
       {dropping && <Ask question={t.dropGameAsk} yes={t.dropGame} onYes={() => drop(dropping)} onClose={() => setDropping(null)}><p>{dropping.as === "host" ? t.dropGameLed : t.dropGamePlayed}</p></Ask>}
     </>
-  );
-}
-
-function JoinForm() {
-  const [code, setCode] = useState("");
-  const [failed, setFailed] = useState("");
-  const [busy, setBusy] = useState(false);
-  const join = async (digits: string) => {
-    if (busy) return;
-    if (digits.length !== 6) return setFailed(t.noGame);
-    setBusy(true);
-    try {
-      await call("GET", `/api/games/${digits}`);
-      go(`/${digits}`);
-    } catch (e) {
-      setFailed((e as { fault?: string }).fault === "missing" ? t.noGame : wordsOf(e));
-      setBusy(false);
-    }
-  };
-  return (
-    <form class="card join" noValidate onSubmit={(e) => (e.preventDefault(), void join(code))}>
-      <h2><label for="code">{t.gameCode}</label></h2>
-      <input
-        id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
-        onInput={(e) => {
-          const digits = e.currentTarget.value.replace(/\D/g, "").slice(0, 6);
-          e.currentTarget.value = digits;
-          setCode(digits);
-          setFailed("");
-          if (digits.length === 6) void join(digits);
-        }}
-      />
-      <button type="submit" class="btn big" disabled={busy}>{t.enterGame}</button>
-      {!failed && <p id="code-hint" class="fine">{t.joinHint}</p>}
-      <p id="code-error" class="error" role="alert">{failed}</p>
-    </form>
   );
 }

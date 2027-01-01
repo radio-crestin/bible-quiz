@@ -11,7 +11,7 @@ import { Graph } from "./graph";
 import { isNext } from "./keys";
 import { useLetters } from "./letters";
 import { Look } from "./film";
-import { type Live, serverNow, useHeld, useLeft, useSeconds } from "./live";
+import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
 import { LOOKS, Sent, Told, Write, kindsOf } from "./typed";
@@ -131,12 +131,12 @@ function useRoom(scene: RefObject<HTMLElement | null>, told: boolean) {
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[] | string) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
-  useSeconds(view.opensAt);
+  useLeft(view.opensAt);
   const open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
   const all = view.closesAt - view.opensAt;
-  const seconds = Math.min(Math.ceil(all / 1000), useSeconds(phase === "open" ? view.closesAt : 0));
-  const next = useLeft(told && timed ? view.movesAt! : 0, 200);
+  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0) / 1000));
+  const next = useLeft(told && timed ? view.movesAt! : 0), toBoard = useLeft(told && timed ? view.movesAt! - BOARD_AFTER_MS : 0);
 
   const [chosen, setChosen] = useState<number[]>([]);
   const [said, setSaid] = useState<number[] | string | null>(null);
@@ -159,7 +159,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const before = useRef(told);
   const [from, setFrom] = useState<[number, number]>([50, 70]); // where the colour of the verdict spreads from
   const [seen, setSeen] = useState(false); // the answer: then what comes `after`
-  const itsTime = phase === "board" || (timed && next <= BOARD_AFTER_MS); // with the big screen's leaderboard at once
+  const itsTime = phase === "board" || (timed && toBoard <= 0); // with the big screen's leaderboard at once
   useEffect(() => {
     if (!told || !after) setSeen(false);
     else if (itsTime) setSeen(true); // and it stays, also while somebody holds the game

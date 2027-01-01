@@ -7,7 +7,7 @@ import { cues } from "../cues";
 import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
-import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useSeconds, useLive } from "../live";
+import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
@@ -297,12 +297,12 @@ function WallFilm({ view, say }: { view: View; say: Live["say"] }) {
 /** One scene from the question to its answer: each part has its place from the start, so that nothing jumps when the next one comes. */
 function Question({ view }: { view: View }) {
   const slide = view.slide!, { phase } = view;
-  useLeft(view.opensAt, 250);
+  useLeft(view.opensAt);
   const wait = useWait(view);
   const open = isShown(view, serverNow());
   const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
-  const seconds = Math.min(Math.ceil(all / 1000), useSeconds(phase === "open" ? view.closesAt : 0));
+  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0) / 1000));
   const goes = open && phase === "open", hurry = goes && seconds <= 5;
   const long = pick(slide.reference ?? { ro: "", en: "" }, lang.value).length > 36;
   const right = (n: number) => slide.correct!.includes(n);

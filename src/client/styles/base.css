@@ -31,7 +31,7 @@ body { min-height: 100dvh; -webkit-font-smoothing: antialiased; -webkit-tap-high
 #app > main { flex: 1; }
 h1, h2, h3 { line-height: 1.14; font-weight: 800; text-wrap: balance; }
 /* The game's own voice: what is shouted, pressed, counted, or somebody's name. Everything else is there to be read. */
-h1, h2, h3, .btn, .pill, .tag, .logo, .count, .theme, .code-input, .menu a, .cover .words { font-family: var(--loud); }
+h1, h2, h3, .btn, .pill, .tag, .logo, .count, .theme, .code-input, .menu a, .have-code, .cover .words { font-family: var(--loud); }
 h1 { font-size: 1.7rem; } h2 { font-size: 1.3rem; } h3 { font-size: 1.1rem; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, a, select, summary { touch-action: manipulation; }
@@ -65,14 +65,14 @@ body.page, body.desk, .card, .dialog-in {
 }
 body.page, body.desk { background: var(--page); }
 
-/* The stage: light that comes from below, as from an open book, in rays that turn so slowly that nobody sees them start. */
+/* The stage: light that comes from below, as from an open book, in rays. They are drawn no larger than what they light, and stand still, on every device: turning, they had each page drawn anew up to sixty times a second for as long as it was open, and kept the graphics chip of an iPad at 81% and up to 900 MB of its memory, until its picture froze in the middle of a game. What moves without end, tests/look.test.ts knows by name: only what says that something is on its way. */
 body.stage { background: var(--strip); }
 /* Where small words lie low on it, the light is softer. */
 body.stage:has(.wait), body.stage:has(.host), body.stage:has(.entry), .band:not(.home-band) { --s1: #1f44eb; }
 body.stage::before, .band, body.desk .top { background: radial-gradient(120% 100% at 50% 104%, var(--s1, #2b5efd) 0, var(--s0, #2231d3) 42%, var(--s2, #1020a1) 100%); }
 body.stage::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none; }
-body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; left: 50%; top: 104%; width: 260vmax; height: 260vmax; margin: -130vmax; pointer-events: none; background: repeating-conic-gradient(#ffffff17 0 9deg, #0000 9deg 18deg); border-radius: 50%; mask: radial-gradient(#000 12%, #0000 62%); animation: turn 140s linear infinite; }
-.band { position: relative; isolation: isolate; overflow: hidden; } .band::after { position: absolute; width: 1900px; height: 1900px; margin: -950px; }
+body.stage::after, .band::after { --reach: 1vmax; content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: repeating-conic-gradient(at 50% 104%, #ffffff17 0 9deg, #0000 9deg 18deg); mask: radial-gradient(circle at 50% 104%, #000 calc(var(--reach) * 22), #0000 calc(var(--reach) * 114)); }
+.band { position: relative; isolation: isolate; overflow: hidden; } .band::after { --reach: 7.3px; position: absolute; }
 
 /* Everything that is pressed is a thick key: light on its upper edge, its own shade below, and it goes down under the finger. */
 .btn {
@@ -114,27 +114,37 @@ body.stage::after, .band::after { content: ""; position: fixed; z-index: -1; lef
 .top > .report-open { margin-left: auto; } .top > .language { margin-left: auto; } .top > .report-open + .language { margin-left: 0; }
 .language { width: auto; font-family: var(--loud); min-width: 44px; display: flex; justify-content: center; gap: .35em; padding: 0 .8em 0 .65em; border-radius: 99px; }
 .menu a { text-decoration: none; font-weight: 700; white-space: nowrap; } .menu .count { position: absolute; top: -6px; right: 2px; }
+/* The way into a game by its code: the one golden key of the menu. */
+.have-code { white-space: nowrap; color: var(--ink); } .have-code b { font-weight: 800; } .have-code .icon { rotate: -12deg; } .have-code .long { display: none; }
 @media (min-width: 760px) { /* one track with the places in it, and the open one as a white key; at the end, the person's own and the language */
   .menu { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; } .menu-track { display: flex; gap: 4px; margin-inline: auto; padding: 5px; border-radius: 18px; background: #00000038; }
   .menu a { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 2px; border-radius: 13px; color: var(--pale); transition: background .15s, color .15s; } .menu > a { padding-block: 0; border-radius: 99px; background: var(--round); color: #fff; }
   .menu a:hover { color: #fff; background-color: #ffffff24; } .menu a[aria-current] { background: #fff; color: var(--blue7); box-shadow: inset 0 -4px 0 #c3d1f8; }
   .menu .count { top: -11px; right: -7px; } /* beside its icon, not over it */
+  .have-code { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-right: 4px; padding: 0 16px 4px; border-radius: 13px; background: var(--gold); box-shadow: inset 0 -4px 0 var(--edge, #d68f00); } .have-code .icon { display: block; font-size: 1.2em; } .have-code:hover { background-image: linear-gradient(#ffffff40 0 0); } .have-code:active { transform: translateY(2px); box-shadow: none; }
 }
-@media (min-width: 760px) and (max-width: 1009px) { /* a tablet, a phone held sideways: the words alone, or the bar is wider than the screen */
+@media (min-width: 760px) and (max-width: 1379px) { /* the words alone, or the bar is wider than the screen */
   .top { gap: 8px; } :is(.top, .play-top) .logo { font-size: 1.15rem; } .menu { gap: 8px; } .menu-track { gap: 0; } .menu a { gap: 6px; padding-inline: 11px; } .menu a .icon, .menu a > span:not(:has(.count)) { display: none; } .menu .count { position: static; }
 }
-/* The owner's fifth place takes more room: the words alone for longer, and on the narrowest the site's sign without its name. */
-@media (min-width: 1010px) and (max-width: 1139px) { .menu:has([href$="/admin"]) a { padding-inline: 12px; } .menu:has([href$="/admin"]) a .icon, .menu:has([href$="/admin"]) a > span:not(:has(.count)) { display: none; } .menu:has([href$="/admin"]) .count { position: static; } }
-@media (min-width: 760px) and (max-width: 929px) { .top:has([href$="/admin"]) .logo > :not(img, svg) { display: none; } }
-@media (min-width: 760px) and (max-width: 809px) { .top:has(.menu) .logo > :not(img, svg) { display: none; } }
+/* From here on the page grows no wider, and the bar with it: the icons fit, a little closer. The owner has one place more, so the words alone at every width. */
+@media (min-width: 1380px) { .menu a, .have-code { padding-inline: 12px; } .menu:has([href$="/admin"]) a .icon, .menu:has([href$="/admin"]) a > span:not(:has(.count)) { display: none; } .menu:has([href$="/admin"]) .count { position: static; } }
+/* On the narrowest the site's sign stands without its name, and the code's key without its ticket. */
+@media (min-width: 760px) and (max-width: 1099px) { .top:has([href$="/admin"]) .logo > :not(img, svg) { display: none; } }
+@media (min-width: 760px) and (max-width: 969px) { .top:has(.menu) .logo > :not(img, svg) { display: none; } }
+@media (min-width: 760px) and (max-width: 799px) { .have-code > span { display: none; } }
+@media (min-width: 760px) and (max-width: 909px) { .menu:has([href$="/admin"]) :is(a, .have-code) { padding-inline: 7px; font-size: .9rem; } .menu:has([href$="/admin"]) .have-code > span { display: none; } }
+@media (min-width: 1100px) { .menu:not(:has([href$="/admin"])) .have-code .long { display: inline; } .menu:not(:has([href$="/admin"])) .have-code .short { display: none; } }
+@media (min-width: 1240px) { .have-code .long { display: inline; } .have-code .short { display: none; } }
 @media (max-width: 759px) {
   .menu { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: auto; padding: 7px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); border-radius: 20px 20px 0 0; background: #fff; box-shadow: 0 -2px 0 var(--line), 0 -10px 24px #0918721f; --focus: var(--blue5); } .menu-track { display: contents; }
   /* a long name takes two lines where five places leave no room for one: the bar is as tall either way */
   .menu a { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 66px; padding: 2px; border-radius: 12px; color: var(--soft); font-size: .78rem; line-height: 1.1; text-align: center; white-space: normal; } .menu a > span { display: grid; place-items: center; width: 100%; max-width: 58px; height: 33px; border-radius: 12px; font-size: 1.2rem; transition: background .2s, color .2s; }
   .menu [aria-current] { color: var(--blue6); font-weight: 800; } .menu [aria-current] > span { background: var(--blue6); color: #fff; box-shadow: inset 0 -4px 0 var(--blue8); padding-bottom: 3px; }
+  .have-code { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 66px; padding: 2px; border-radius: 12px; font-size: .78rem; line-height: 1.1; white-space: normal; } .have-code b { min-width: 3.3em; } .have-code > span { display: grid; place-items: center; width: 100%; max-width: 58px; height: 33px; padding-bottom: 3px; border-radius: 12px; background: var(--gold); box-shadow: inset 0 -4px 0 var(--edge, #d68f00); font-size: 1.3rem; }
   #app:has(.menu) { padding-bottom: calc(80px + env(safe-area-inset-bottom)); } :root:has(.menu) { scroll-padding-bottom: 90px; }
 }
-@media (max-width: 359px) { .menu a { font-size: .72rem; } }
+@media (max-width: 359px) { .menu :is(a, .have-code) { font-size: .72rem; } }
+@media (max-width: 389px) { .menu:has([href$="/admin"]) :is(a, .have-code) { padding-inline: 1px; font-size: .68rem; } }
 
 /* A light page: its name on the stage, which begins behind the bar. */
 .band { margin-top: calc(-12px - var(--top)); padding: calc(12px + var(--top)) var(--side) 0; } /* it reaches over the top: the bar above it may be a little taller than usual */
@@ -169,7 +179,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 /* A scrollbar in a window lies in its margin: what is inside stays as wide as without one (100cqw is the window). */
 :where(.dialog-in > :not(.dialog-close)) { margin-right: calc(100% - 100cqw + 44px); }
 .dialog-close { position: absolute; top: 12px; left: calc(100cqw - 56px); z-index: 1; } @media (pointer: fine) { .dialog-close { left: calc(100cqw - 60px); } }
-.dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join > h1 { padding-inline: clamp(36px, 13vw, 48px); }
+.dialog-in > h2, .dialog-in > form > h2, .music > h2, .languages > h2 { padding-right: 52px; } .dialog-in > .join { width: auto; } .dialog-in > .join > :is(h1, h2) { padding-inline: clamp(36px, 13vw, 48px); } .dialog-in > .join > h2 { padding-bottom: 8px; }
 .ask { font-size: 1.25rem; font-weight: 800; line-height: 1.2; padding: 4px 52px 22px 0; } .ask + p { margin-block: -10px 22px; }
 .lost.waits { display: flex; align-items: center; gap: .4em; padding-inline: 14px; font-size: clamp(.8rem, 4vw, 1rem); cursor: pointer; } /* a touch on the words themselves is the first one that people try: it must press nothing under them */ .lost { position: fixed; z-index: 9; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); background: var(--gold); color: var(--ink); border-radius: 99px; padding: 8px 20px; font-weight: 800; animation: rise .3s var(--out); }
 
@@ -188,10 +198,8 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .pop { animation: pop .32s var(--spring) backwards; }
 
 /* Home */
-.home-band { padding-bottom: 26px; } @media (max-width: 899px) { .home-band { padding-bottom: 14px; } }
-.hero { display: grid; gap: 22px; justify-items: center; padding: 4px 0 6px; } .hero .join { padding: 16px; } .join .fine { text-wrap: balance; } .hero .join h2 { font-size: 1.15rem; letter-spacing: 0; }
-/* The verse: beside the code on a computer, below it on a phone, where who comes with a code finds its place first. */
-.hero-says { order: 1; max-width: 34em; text-align: center; } .hero-says figure { margin: 0; } .hero-says blockquote { margin: 0; font-size: 1.05rem; line-height: 1.4; text-wrap: balance; } .hero-says figcaption { margin-top: 4px; font: 800 1rem var(--loud); color: var(--gold); } .hero-says h1 { font: inherit; margin-top: 10px; color: var(--pale); text-wrap: balance; }
+.home-band { padding-bottom: 14px; }
+.join :is(.fine, .error) { text-wrap: balance; }
 .home { padding: 22px var(--side) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .my-games { width: 100%; margin-bottom: 14px; padding: 10px 10px 4px 16px; } .my-games h2 { font-size: .85rem; letter-spacing: 0; color: var(--soft); } .my-games li { display: flex; align-items: center; gap: 10px; padding: 8px 0; } .my-games li + li { border-top: 2px solid var(--line); }
 .my-games a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-decoration: none; } .my-games a > :first-child { flex: 1; min-width: 0; } .my-games strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 800; line-height: 1.15; } .my-games small { display: block; color: var(--soft); font-size: .85rem; line-height: 1.25; white-space: nowrap; } .my-games .btn { flex: none; min-height: 40px; padding-inline: .7em; font-size: .92rem; }
@@ -209,7 +217,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .theme { min-height: 48px; padding: .25em 1.05em calc(.25em + 4px); border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 2px var(--line), inset 0 -5px 0 var(--line); font-weight: 700; white-space: nowrap; transition: background .15s, color .15s; } .theme:hover { background: #f0f5fe; }
 .theme[aria-pressed="true"] { background: var(--blue6); box-shadow: none; color: #fff; }
 .about { max-width: 420px; }
-.find-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; } .find-order select { width: auto; min-height: 44px; } .cover-text b { color: var(--ink); }
+.find-order { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; } .find-order select { width: auto; min-height: 44px; } .find-order:has(.find-open) { flex-wrap: nowrap; gap: 8px; } .find-order:has(.find-open) > .fine { flex: 1; white-space: nowrap; } .find-order:has(.find-open) > select { min-width: 0; } .find-open { flex: none; display: flex; align-items: center; gap: .45em; min-height: 44px; padding: 0 1em; border: 2px solid var(--field); border-radius: 12px; background: #fff; font-weight: 700; } .find-open .icon { color: var(--blue6); } .find-open:hover { background: #f0f5fe; } @media (max-width: 359px) { .find-order:has(.find-open) > .fine { white-space: normal; } } @media (max-width: 599px) { .find-open { width: 44px; padding: 0; justify-content: center; } .find-open > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } } .cover-text b { color: var(--ink); }
 .found-quizzes { transition: opacity .2s; } .found-quizzes[aria-busy="true"] { opacity: .45; transition-delay: .3s; }
 .nothing { display: grid; justify-items: center; gap: 12px; text-align: center; padding: 34px 20px; }
 .more { display: flex; justify-content: center; margin-top: 12px; } .credit { margin-top: 12px; text-align: center; }
@@ -261,12 +269,10 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
   .themes { flex-wrap: nowrap; margin-inline: calc(-1 * var(--side)); padding: 3px var(--side); overflow-x: auto; scrollbar-width: none; } .theme { flex: none; }
 }
 @media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } }
-@media (max-width: 350px) { .logo { font-size: 1.15rem; } .hero .join { padding: 12px; gap: 8px; } }
+@media (max-width: 350px) { .logo { font-size: 1.15rem; } }
 @media (max-height: 640px) { .install { gap: 8px; padding-top: 0; } .install img { width: 68px; height: 68px; } .install h2 { font-size: 1.4rem; } .install li { padding: 7px 12px; } }
 @media (min-width: 900px) {
-  .hero { grid-template-columns: 1fr 380px; gap: 40px; align-items: center; justify-items: stretch; padding: 26px 0 24px; } .hero .join { padding: 20px; }
-  .hero-says { order: 0; max-width: 40rem; text-align: left; } .hero-says blockquote { font: 800 clamp(1.7rem, 2.75vw, 2.25rem)/1.22 var(--loud); text-shadow: 0 .06em 0 #06135e; } .hero-says figcaption { margin-top: 14px; font-size: 1.3rem; } .hero-says h1 { margin-top: 14px; font-size: 1.2rem; }
-  .home { padding-top: 30px; } .home .find { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } .home .find > * { grid-column: 1 / -1; } .home .find > .find-box { grid-area: 1 / 2; } .home .find > .themes { grid-area: 1 / 1; }
+  .home { padding-top: 30px; } .home .find { grid-template-columns: minmax(0, 1fr) 380px; align-items: center; } .home .find > * { grid-column: 1 / -1; } .home .find > .find-box { grid-area: 1 / 2; } .home .find:has(> .find-box) > .themes { grid-area: 1 / 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; /* not a very short one: that makes a transition of every change there is, and who measures at once sees what was before */ }
