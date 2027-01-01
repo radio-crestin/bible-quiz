@@ -15,3 +15,9 @@ export const heldUntil = ({ phase, since, screens }: Pick<View, "phase" | "since
 
 /** Whether the answers are on show. Word that a question opens comes a little before it does, so that every screen shows them in the same moment. */
 export const isShown = ({ phase, opensAt }: Pick<View, "phase" | "opensAt">, now: number) => phase === "reveal" || phase === "board" || (phase === "open" && now >= opensAt);
+
+/** How something goes evenly over so many pixels in so many ms: a pixel at a time, at most 24 times a second, as in a film. Where such a step would be seen, over 4 pixels, it glides: that is fast, and soon over. */
+export function paceOf(px: number, ms: number): string {
+  const steps = Math.ceil(Math.min(px, (ms / 1000) * 24));
+  return steps > 0 && px / steps <= 4 ? `steps(${steps})` : "linear";
+}

@@ -99,7 +99,7 @@ export function Play({ code }: { code: string }) {
   const waiting = !inside || view.phase === "lobby";
   return (
     <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
-      <Walls view={view} />
+      <Walls view={view} once />
       {view.teams && me && <Moved view={view} me={me} />}
       <header class={waiting ? "play-top" : "play-top on"}>
         <Back onBack={inside ? leave : undefined} />

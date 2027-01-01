@@ -10,7 +10,7 @@ import { num, t } from "./words";
 
 const [FIRST, SECOND, THIRD] = PLACES_MS;
 /** The end is on, and the winner not told yet: for as long everywhere, so that no page tells it before another. */
-export const useSuspense = (view: View | null) => useLeft(view ? suspenseUntil(view) : 0, 100) > 0;
+export const useSuspense = (view: View | null) => useLeft(view ? suspenseUntil(view) : 0) > 0;
 
 /** On a phone, until the winner is told: the third and the second place, then the drums. Beside a big screen, which shows them, only the drums, which the hand feels. */
 export function Suspense({ view }: { view: View }) {

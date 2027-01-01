@@ -1,5 +1,5 @@
 .starts-in, .invite strong, .who-is-here li, .rows strong, .rows b { font-family: var(--loud); }
-.live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .45em; border-radius: 50%; background: #2fae5c; animation: breathe 1s infinite alternate; }
+.live-dot { display: inline-block; width: .55em; height: .55em; margin-right: .45em; border-radius: 50%; background: #2fae5c; animation: breathe 1s 10 alternate; }
 
 /* Where people wait now */
 .waiting-now { width: min(560px, 100%); display: grid; gap: 10px; } .waiting-now h2 { font-size: 1.15rem; }
