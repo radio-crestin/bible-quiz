@@ -1,11 +1,6 @@
-/**
- * The recorded sounds, in the app itself: they are there at once, also on a slow line. The game's music, some megabytes, and the hymns come from the site:
- * each tune when it is played for the first time, and from then on it is kept on the phone, under a name that says what is in it, so that another one under the same name is asked for.
- */
-import { Directory, File, Paths } from "expo-file-system";
-import { SITE } from "../../app/site";
+/** The recorded sounds, in the app itself: they are there at once, also on a slow line. The music and the hymns come from the site: app/kept.ts. */
+import { kept } from "../../app/kept";
 
-const TUNES = require("../../app/.made/tunes.json") as Record<string, string>;
 const SOUNDS: Record<string, number> = {
   "alone-answers": require("./sounds/alone-answers.mp3"),
   "alone-board": require("./sounds/alone-board.mp3"),
@@ -34,19 +29,7 @@ const SOUNDS: Record<string, number> = {
   "wrong": require("./sounds/wrong.mp3"),
 };
 
-async function kept(tune: string): Promise<string> {
-  const folder = new Directory(Paths.cache, "tunes"), file = new File(folder, `${tune}-${TUNES[tune]}.mp3`);
-  if (file.exists) return file.uri;
-  folder.create({ idempotent: true, intermediates: true });
-  const coming = new File(folder, `${tune}.part`);
-  await File.downloadFileAsync(`${SITE}/tunes/${tune}.mp3`, coming, { idempotent: true });
-  for (const one of folder.list()) if (one.name.startsWith(`${tune}-`)) one.delete(); // as it was before
-  await coming.move(file);
-  return file.uri;
-}
 /** `name`: "sounds/join", "tunes/think-1". */
-export async function bufferOf(name: string, audio: AudioContext): Promise<AudioBuffer> {
-  const [kind, one] = name.split("/") as [string, string];
-  return audio.decodeAudioData((kind === "tunes" ? await kept(one) : SOUNDS[one]) as unknown as ArrayBuffer);
-}
-export const hymnAt = (name: string) => `/hymns/${name}.mp3`;
+export const bufferOf = async (name: string, audio: AudioContext): Promise<AudioBuffer> => audio.decodeAudioData((name.startsWith("sounds/") ? SOUNDS[name.slice("sounds/".length)] : await kept(name)) as unknown as ArrayBuffer);
+/** For app/song.ts. */
+export const hymnAt = (name: string) => `hymns/${name}`;

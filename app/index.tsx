@@ -31,7 +31,10 @@ function Screen() {
   top.node = app;
   drawn.top = top;
   top.does.look = () => { const now = [html, body, app].map((node) => hasIn(top, node)); if (now.join() !== has.current.join()) (has.current = now), draw(); };
-  top.does.show = (one: Handle) => page.current?.scrollTo({ y: Math.max(0, moved.current + one.getBoundingClientRect().top - edge - 16), animated: true });
+  top.does.show = (one: Handle, block: string) => {
+    const its = one.getBoundingClientRect(), over = { start: its.top - edge - 16, center: its.top + its.height / 2 - height / 2, end: its.bottom - height + bottom + 90 }[block] ?? (its.top < edge ? its.top - edge - 16 : Math.max(0, its.bottom - height + bottom + 90));
+    page.current?.scrollTo({ y: Math.max(0, moved.current + over), animated: true });
+  };
   // The phone's own line at the top is white over the blue band, and dark over the light page under it.
   const scrolled = (y: number) => { moved.current = y; Object.assign(globalThis, { scrollY: y }); const band = look === "stage" ? null : top.querySelector(".band"); setDark(Boolean(band) && band!.getBoundingClientRect().bottom < edge / 2); };
   useEffect(() => setDark(false), [look]);

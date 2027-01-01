@@ -341,7 +341,7 @@ class Reading {
       case "animation": this.moves.animation = value === "none" ? undefined : value; return;
       case "animation-delay": this.moves.animationDelay = value; return;
       case "animation-name": if (this.moves.animation) this.moves.animation = this.moves.animation.replace(/^[\w-]+/, value); return;
-      case "content": this.look.content = value.replace(/^["']|["']$/g, ""); return;
+      case "content": this.look.content = /^counter\(/.test(value) ? /\d+/.exec(Object.keys(this.up?.attrs ?? {}).find((name) => name.startsWith(":nth")) ?? "")?.[0] ?? "" : value.replace(/^["']|["']$/g, ""); return;
       // The letters.
       case "color": text.color = /currentcolor|inherit/i.test(value) ? env.text.color : value; return;
       case "font": this.font(value); return;
@@ -468,6 +468,7 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
   for (const { parts, says, at } of rules) if ((!at || meets(at)) && says.some(([name, value]) => name === "order" || (name === "position" && /absolute|fixed/.test(value)) || (name === "grid-column" && value.includes("-1")))) for (const key of keys(parts.at(-1)!)) placed.add(key);
   for (const { parts, says } of rules) if (says.some(([name, value]) => name === "display" && /^(block|flex|grid)$/.test(value))) for (const key of keys(parts.at(-1)!)) apart.add(key);
   for (const { parts, says } of rules) if (says.some(([name, value]) => name === "position" && /sticky|fixed/.test(value))) for (const key of keys(parts.at(-1)!)) lifted.add(key);
+  for (const { parts, says } of rules) if (says.some(([name, value]) => name === "counter-increment" && value !== "none")) for (const key of keys(parts.at(-1)!)) beside.add(key); // which one it is, they say themselves
   for (const { parts } of rules) parts.forEach((part, i) => {
     if (!part.after && !part.state?.some((name) => BESIDE.test(name))) return;
     if (part.up === ">" && i) for (const key of keys(parts[i - 1]!)) lined.add(key);

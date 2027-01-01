@@ -840,8 +840,7 @@ app.get("*", async (c) => {
   }
   if (!isPaper(here)) {
     // The page that the script draws is the same for all who open one address, as a room's phones do, so it is written once for each version of it.
-    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null;
-    const first = here === "/";
+    const tag = c.req.method === "GET" && page.status === 200 ? page.headers.get("etag") : null, first = here === "/";
     // Games, accounts and the leaderboards with people's names are nobody's to find in a search.
     const kept = (answer: Response) => (first ? answer.headers.set("vary", "accept, accept-language, user-agent") : answer.headers.set("x-robots-tag", "noindex"), answer);
     const key = `${lang} ${first ? reads : ""} ${home} ${here}`, known = drawnOnce.get(key);

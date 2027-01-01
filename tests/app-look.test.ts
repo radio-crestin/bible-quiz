@@ -74,6 +74,13 @@ test("a part of a height that nobody knows is as high as what is in it", () => {
   expect(["window", "known"].map((name) => last(world, ["div", name], ["div", "verse"]).box.height)).toEqual([undefined, 0]);
 });
 
+test("what stands beside its others says which one it is", () => {
+  const world = made(".picked li::before { counter-increment: nth; content: counter(nth); } .picked .out::before { counter-increment: none; content: \"\"; }");
+  expect(last(world, ["ol", "picked"], ["li", "", { ":nth-child(3)": "" }]).before!.content).toBe("3");
+  expect(last(world, ["ol", "picked"], ["li", "out", { ":nth-child(3)": "" }]).before!.content).toBe("");
+  expect([...world.beside]).toContain("li");
+});
+
 test("rules for the big screen are left out, and what only begins with its name is not", () => {
   const world = made(".wall p { color: #111; } .wall-card p { color: #222; } .desk .top p { color: #333; }");
   expect(last(world, ["div", "wall desk"], ["div", "wall-card top"], ["p"]).text.color).toBe("#222");

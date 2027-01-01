@@ -53,7 +53,7 @@ export class Handle {
   get scrollTop(): number { return this.does.scrollTop?.() ?? 0; }
   set scrollTop(y: number) { this.does.scrollTo?.(y); }
   scrollTo(_: number, y: number) { this.scrollTop = y; }
-  scrollIntoView() { this.closest("html")?.does.show?.(this); }
+  scrollIntoView({ block = "start" }: { block?: "start" | "center" | "end" | "nearest" } = {}) { let top: Handle = this; while (top.up) top = top.up; top.does.show?.(this, block); }
   focus() { this.does.focus?.(); }
   blur() { this.does.blur?.(); }
   select() { this.does.select?.(); }
