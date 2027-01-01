@@ -12,9 +12,19 @@ const wants = async (who: Person, count: number, parts: readonly Part[], battle?
   return body.code;
 };
 const named = () => ({ name: `Pool ${crypto.randomUUID().slice(0, 8)}` }); // somebody of a run a moment ago may still wait there
-const partsOf = async (code: string, count: number): Promise<string[]> => {
-  const [room] = await sql(`SELECT value FROM public.live WHERE name = '${code}' AND key = 'slides'`);
-  const ids = (JSON.parse(room.value) as { id: string }[]).map((s) => s.id);
+/** Which parts of the Bible a room's questions are from. The site writes a room down a moment after it changed, and later still on a busy computer: `until` they are these. */
+const partsOf = async (code: string, count: number, until?: string[]): Promise<string[]> => {
+  let parts: string[] = [];
+  for (const end = Date.now() + 10_000; Date.now() < end; await Bun.sleep(200)) {
+    const [room] = await sql(`SELECT value FROM public.live WHERE name = '${code}' AND key = 'slides'`);
+    if (!room) continue;
+    parts = await partsIn(room.value, count);
+    if (!until || parts.join() === until.join()) break;
+  }
+  return parts;
+};
+const partsIn = async (slides: string, count: number): Promise<string[]> => {
+  const ids = (JSON.parse(slides) as { id: string }[]).map((s) => s.id);
   expect(ids).toHaveLength(count);
   return [...new Set((await sql(`SELECT part FROM public.question_rank WHERE question = ANY('{${ids.join()}}')`)).map((r) => r.part as string))].sort();
 };
@@ -28,18 +38,17 @@ local("whoever wants the same parts of the Bible waits together; else those who 
   expect((await partsOf(first, count)).filter((p) => !["b", "j", "k"].includes(p))).toEqual([]);
   // One part in common with the one, two with the other.
   expect(await comes(ion, ["k", "j", "p"])).toBe(first);
-  await Bun.sleep(300);
-  expect(await partsOf(first, count)).toEqual(["j", "k"]);
+  expect(await partsOf(first, count, ["j", "k"])).toEqual(["j", "k"]);
   expect(seats[0]!.view!.title.en).toContain("Heroes and Kings, The Life of Jesus");
   expect(await comes(lea, ["j", "p"])).toBe(first);
-  await Bun.sleep(300);
-  expect([await partsOf(first, count), (await partsOf(other, count)).every((p) => p === "p" || p === "c")]).toEqual([["j"], true]);
+  expect([await partsOf(first, count, ["j"]), (await partsOf(other, count)).every((p) => p === "p" || p === "c")]).toEqual([["j"], true]);
   for (const s of seats) s.leave();
   // Also where nobody is in the lobby at that moment: whoever opened it is on their way back, and finds what they chose.
   await wants(eva, 12, ["j", "p"]); // an empty lobby for just what the next one wants is no company
   await Bun.sleep(5500);
   const mine = await wants(ana, 12, ["j"]);
   expect(await wants(dan, 12, ["j", "p"])).toBe(mine);
+  await Bun.sleep(1500); // what the second one brought would be written down by now
   expect(await partsOf(mine, 12)).toEqual(["j"]);
 });
 
