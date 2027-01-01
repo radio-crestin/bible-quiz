@@ -46,7 +46,7 @@ function Screen() {
   useEffect(() => { const all = [Keyboard.addListener("keyboardDidShow", (e) => setKeys(e.endCoordinates.height)), Keyboard.addListener("keyboardDidHide", () => setKeys(0))]; return () => all.forEach((one) => one.remove()); }, []);
   drawn.down = () => moved.current;
   drawn.sees = () => {
-    const one = drawn.near?.getBoundingClientRect(), hidden = one && keys && !windows.open ? one.bottom + 110 - (height - keys) : 0;
+    const one = drawn.near?.getBoundingClientRect(), form = drawn.near?.closest("form")?.getBoundingClientRect(), hidden = one && keys && !windows.open ? Math.min(one.bottom + 110, (form?.bottom || one.bottom) + 12) - (height - keys) : 0;
     if (hidden > 0) page.current?.scrollTo({ y: moved.current + Math.min(hidden, one!.top - edge - 16), animated: true });
   };
   useEffect(() => drawn.sees(), [keys]);

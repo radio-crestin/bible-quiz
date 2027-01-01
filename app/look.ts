@@ -561,6 +561,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   let around = pseudo ? null : node.up;
   while (around?.look.mode === "contents") around = around.up;
   const parent = around?.look, inRow = parent?.row, self = its["align-self"], across = its["justify-self"];
+  if (parent?.mode === "grid") { delete box.flexGrow; delete box.flexShrink; delete box.flexBasis; } // a grid's children know nothing of "flex"
   if (parent && box.position !== "absolute") {
     if (inRow || parent.mode === "flex") { if (self) box.alignSelf = self; if (parent.spreads) Object.assign(box, { flexGrow: 1, ...(parent.spreads === "even" && { flexBasis: 0, minWidth: 0 }) }); }
     else if (parent.mode === "grid" && !parent.columns) { if (across) box.alignSelf = across; if (parent.shares && box.height === undefined) Object.assign(box, { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: box.minHeight ?? 0 }); }

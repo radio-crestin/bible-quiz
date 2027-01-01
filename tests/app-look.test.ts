@@ -76,6 +76,11 @@ test("a part of a height that nobody knows is as high as what is in it", () => {
   expect(["window", "known"].map((name) => last(world, ["div", name], ["div", "verse"]).box.height)).toEqual([undefined, 0]);
 });
 
+test("what a grid's child says of \"flex\" counts for nothing", () => {
+  const world = made(".go { flex: 1 1 230px; } .line { display: flex; } .write { display: grid; grid-template-columns: minmax(0, 1fr) auto; } .one { display: grid; }");
+  expect(["line", "write", "one"].map((name) => last(world, ["form", name], ["button", "go"]).box.flexBasis)).toEqual([230, undefined, undefined]);
+});
+
 test("a border for all sides takes back what was said of one", () => {
   const world = made(".foot { border-top: 2px solid #ccc; } .here .foot { border: 0; }");
   expect([last(world, ["div", "foot"]).box.borderTopWidth, last(world, ["div", "here"], ["div", "foot"]).box.borderTopWidth]).toEqual([2, undefined]);

@@ -54,7 +54,7 @@ export function RightOne({ typed, right, large }: { typed: Typed; right: Text[];
   return <Said look="right" label={large ? undefined : t.rightText} of={answerSaid(typed, right[0]!, l)} also={more.length ? `${t.orElse} ${more.join(", ")}` : undefined}><i class="shock" /><span class="tick pop"><Icon name="check" /></span></Said>;
 }
 
-/** The answer's place, for a player whose question asks them to write it: what they sent, then the right one and theirs beside it, unless it was right. */
+/** The answer's place, for a player whose question asks them to write it: what they sent, then the right one and theirs beside it, unless it was right. Called, and not put there as a part: these are two cells of a grid, which the app has to see. */
 export function Told({ typed, right, said, result }: { typed: Typed; right: Text[]; said?: string; result: Pick<Result, "right" | "close"> }) {
   return (
     <>
