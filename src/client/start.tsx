@@ -11,7 +11,6 @@ import { Cover, Picture, TILES } from "./art";
 import { CountryList, LandMap, useShapes } from "./battle";
 import { chooseCountry, countryName, useCountry } from "./country";
 import { Credit, Source, namesSources } from "./find";
-import { HowTo } from "./how-to";
 import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
@@ -114,7 +113,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
     <button key={title} type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={taps(then)}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span><Icon name="next" /></button>
   );
   const game = (its: boolean, picture: ComponentChildren, title: string, hint: string, off = false) => (
-    <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span>{!off && <em class="play-it" aria-hidden="true">{t.tabPlay}</em>}</button>
+    <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
   );
   const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, change: t.whatChange, country: t.whichMap }[at];
   const about = !parts || parts.length === EVERY.length ? t.wholeBible : parts.length > 2 ? pick(partsTitle(parts), lang.value) : parts.map((part) => pick(partName(part), lang.value)).join(", ");
@@ -134,7 +133,6 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
       {at === "game" ? <>
         {game(true, <SomeMap country={country} />, t.battle, few ? t.battleFew : t.gameMapHint, few)}
         {game(false, <FourAnswers />, t.gamePoints, t.gamePointsHint)}
-        <HowTo />
       </> : at === "parts" ? <Parts now={parts ?? EVERY} taps={taps} onDone={(some) => (localStorage.setItem(CHOSEN, some.join("")), setParts(some), toWho())} />
       : at === "who" ? <>
         {quiz && alone}

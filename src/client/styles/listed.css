@@ -4,7 +4,7 @@
 .quiz-play > :is(.picture, .face) { width: 100%; height: auto; aspect-ratio: 3 / 2; border-radius: 16px; object-fit: cover; }
 .quiz-play > .face { padding: 16px 20px; }
 @media (max-width: 759px) { .quiz-play { grid-template-columns: minmax(0, 1fr); gap: 16px; } .quiz-play > :is(.picture, .face) { aspect-ratio: auto; height: clamp(90px, 15dvh, 200px); } }
-@media (max-width: 759px) and (max-height: 720px) { .quiz-play > .picture { display: none; } } /* the choice is what people came for: both games are in view */
+@media (max-width: 759px) and (max-height: 860px) { .quiz-play > .picture { display: none; } } /* the choice is what people came for: both games are in view */
 .quiz-page > .card { padding: 20px; } .quiz-page > .card > h2 + * { margin-top: 10px; }
 .quiz-asks { display: grid; gap: 12px; } .quiz-asks summary { width: fit-content; padding: 8px 0; font: 800 1.15rem var(--loud); color: var(--blue6); cursor: pointer; }
 .quiz-text { display: grid; gap: 18px; margin-top: 14px; padding-left: 1.7em; list-style: decimal; } .quiz-text > li::marker { font-weight: 800; color: var(--soft); } .quiz-text p { font-weight: 700; overflow-wrap: anywhere; }
