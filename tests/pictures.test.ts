@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { readdir } from "node:fs/promises";
 import { everyReady } from "../scripts/quizzes/load";
-import { subjectOf } from "../src/shared/subjects";
+import { MADE, subjectOf } from "../src/shared/subjects";
 
 const FOLDER = `${import.meta.dir}/../src/client/pictures`;
 const drawn = (await readdir(FOLDER)).map((f) => f.replace(/\.webp$/, ""));
-const wanted = new Set((await everyReady()).map((q) => subjectOf(q.id)));
+const wanted = new Set([...(await everyReady()).map((q) => subjectOf(q.id)), ...Object.values(MADE)]);
 
 test("every ready quiz has a picture of what it is about, and no picture is there for nothing", () => {
   expect([...wanted].filter((name) => !drawn.includes(name))).toEqual([]);

@@ -148,7 +148,8 @@ describe("before a game", () => {
     const quiz = page.locator(".covers .cover").first(), chosen = () => page.locator(".way:has(:checked) b").innerText();
     await quiz.click();
     await asksHow(page, "How do you want to play?");
-    expect(await chosen()).toBe("With friends");
+    expect(await chosen()).toBe("Just me"); // for whoever never chose
+    await choose(page, "With friends");
     await button(page, "Continue").click();
     await asksHow(page, "Is everyone in the same room?");
     await choose(page, "No, in different places");
@@ -214,6 +215,7 @@ describe("before a game", () => {
     await page.goto(`${SITE}/`);
     await page.locator(".covers .cover").first().click();
     await asksHow(page, "How do you want to play?");
+    await choose(page, "With friends");
     const press = () => page.evaluate(() => document.querySelector<HTMLButtonElement>(".start-foot button")!.click());
     await press();
     await page.locator(".ways h3").filter({ hasText: "Is everyone in the same room?" }).waitFor();
@@ -273,7 +275,7 @@ describe("before a game", () => {
     };
     const name = (await start("Start the game")).at(-1)!;
     await page.goto(`${SITE}/panel`);
-    expect(await start("Start")).toEqual(["With friends", "Just me", 0, name]);
+    expect(await start("Start")).toEqual(["Just me", "With friends", 0, name]);
   }));
 });
 
