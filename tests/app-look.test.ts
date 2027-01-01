@@ -72,6 +72,9 @@ test("a part of what it is in and some points more or less", () => {
   expect(last(world, ["div", "up"]).box).toMatchObject({ bottom: "100%", marginBottom: 16 });
   expect(last(world, ["li"], ["button", "cover"]).box).toMatchObject({ flexGrow: 1, marginBottom: 6 });
   expect(last(world, ["div"], ["p", "wide"]).box).toMatchObject({ marginLeft: -20, marginRight: -20 });
+  // In a grid too, whose children stand in the middle, and after a rule that made it as wide as what is in it.
+  const grid = made(".all { display: grid; justify-items: center; } .ideas { display: flex; width: max-content; } .all .ideas { width: calc(100% + 32px); }");
+  expect(last(grid, ["div", "all"], ["div", "ideas"]).box.alignSelf).toBe("stretch");
 });
 
 test("words take the look of what they are in, and nothing else does", () => {
@@ -108,6 +111,13 @@ test("what a grid's child says of \"flex\" counts for nothing", () => {
 test("where a grid's only column takes all the room, its children are as wide as it, and else as wide as they need", () => {
   const world = made(".turn { display: flex; justify-content: center; } .told { display: grid; grid-template: 1fr auto / minmax(0, 1fr); } .wait { display: grid; justify-content: center; }");
   expect(["turn told", "wait"].map((name) => last(world, ["main", name]).box.alignItems)).toEqual([undefined, "center"]);
+});
+
+test("a shape that is taken back leaves the height to the next rule", () => {
+  const world = made(".picture { width: 100%; aspect-ratio: 3 / 2; } .small .picture { aspect-ratio: auto; height: 200px; }");
+  expect(last(world, ["div"], ["img", "picture"]).box.aspectRatio).toBe(1.5);
+  const { aspectRatio, height, width } = last(world, ["div", "small"], ["img", "picture"]).box;
+  expect([aspectRatio, height, width]).toEqual([undefined, 200, "100%"]);
 });
 
 test("a border for all sides takes back what was said of one", () => {

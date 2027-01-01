@@ -206,7 +206,7 @@ class Reading {
     if (!both && /^(padding|margin)/.test(name)) { const room = sum(value, this.screen, this.env.size, this.screen.holder ?? this.screen.width); return void (room && (box[name] = room.px)); } // "max(16px, calc((100% - 868px) / 2))"
     if (!both?.part) return;
     if (/^(top|left|right|bottom)$/.test(name)) (box[name] = `${both.part}%`), (box[`margin${side(name)}`] = both.px);
-    else if (name === "width" && both.part === 100) delete box.width, (this.its["align-self"] = "stretch");
+    else if (name === "width" && both.part === 100) delete box.width, delete this.its.shrinks, (this.its["align-self"] = this.its["justify-self"] = "stretch");
     else if (name === "height" && both.part === 100) delete box.height, Object.assign(box, { flexGrow: 1, marginBottom: -both.px });
   }
   /** A width or a height: also "min(420px, 90%)", which is one of them and the most it may be. */
@@ -343,7 +343,7 @@ class Reading {
       case "opacity": { const all = sum(value, this.screen, env.size); if (all) box.opacity = all.px; return; }
       case "visibility": Object.assign(box, value === "hidden" ? { opacity: 0, pointerEvents: "none" } : {}); return;
       case "pointer-events": box.pointerEvents = value === "none" ? "none" : "auto"; return;
-      case "aspect-ratio": { const [wide, high = "1"] = words(value, /\//), n = (one: string) => sum(one, this.screen, env.size)?.px ?? 1; if (value !== "auto") box.aspectRatio = n(wide!) / n(high); return; }
+      case "aspect-ratio": { const [wide, high = "1"] = words(value, /\//), n = (one: string) => sum(one, this.screen, env.size)?.px ?? 1; if (value === "auto") delete box.aspectRatio; else box.aspectRatio = n(wide!) / n(high); return; }
       case "object-fit": this.look.fit = value === "cover" ? "cover" : "contain"; return;
       case "translate": case "rotate": case "scale": case "transform": this.turned[name] = value === "none" ? undefined : value; return;
       case "transform-origin": box.transformOrigin = this.within(value); return;
