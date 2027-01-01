@@ -32,6 +32,8 @@ export interface Look {
   order?: number; whole?: boolean;
   /** It stays in sight, so far from the lower edge of the screen. */
   sticks?: number;
+  /** And so far from the upper one, once the page is moved past it. */
+  sticksUp?: number;
   /** Its height is known. */
   firm?: boolean;
   /** A number stands before each of its children. */
@@ -629,7 +631,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   text.lineHeight = Math.round((typeof line === "number" ? line * text.fontSize : Number(line)) * 10) / 10;
   const handed = { ...base.text };
   for (const name of HANDED) if (text[name] !== undefined) handed[name] = text[name];
-  if (its.sticks && typeof box.bottom === "number" && !inWindow(node)) look.sticks = box.bottom;
+  if (its.sticks && typeof box.bottom === "number" && !inWindow(node)) { look.sticks = box.bottom; if (typeof box.top === "number") look.sticksUp = box.top; }
   if (its.sticks) delete box.bottom, delete box.top;
   const { textWrap, ...letters } = { ...handed, ...text }, { dots } = node.world.screen;
   if (textWrap === "balance") look.even = true;

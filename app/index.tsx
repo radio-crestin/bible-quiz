@@ -57,7 +57,6 @@ function Screen() {
   // The keyboard lies over the page: under what is written there, the page has as much more room, and moves until that is in sight, with what comes after it.
   const [keys, setKeys] = useState(0);
   useEffect(() => { const all = [Keyboard.addListener("keyboardDidShow", (e) => setKeys(e.endCoordinates.height)), Keyboard.addListener("keyboardDidHide", () => setKeys(0))]; return () => all.forEach((one) => one.remove()); }, []);
-  drawn.down = () => moved.current;
   drawn.sees = () => {
     const one = drawn.near?.getBoundingClientRect(), form = drawn.near?.closest("form")?.getBoundingClientRect(), hidden = one && keys && !windows.open ? Math.min(one.bottom + 110, (form?.bottom || one.bottom) + 12) - (height - keys) : 0;
     if (hidden > 0) page.current?.scrollTo({ y: moved.current + Math.min(hidden, one!.top - edge - 16), animated: true });
@@ -70,7 +69,7 @@ function Screen() {
         <StatusBar barStyle={dark && look !== "stage" ? "dark-content" : "light-content"} />
         <Ground look={body.look} />
         <OverHost>
-          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => { drawn.longer.forEach((look) => look()); drawn.news(); }} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
+          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => { drawn.moved.forEach((look) => look()); drawn.news(); }} onScroll={({ nativeEvent }) => { drawn.moved.forEach((look) => look()); scrolled(nativeEvent.contentOffset.y); }} scrollEventThrottle={16}>
             <View style={boxOf(app.look)}><Site /></View>
           </ScrollView>
           <Beside />

@@ -416,16 +416,16 @@ function Lifted({ children }: { children: ReactNode }) {
   return null;
 }
 
-/** Something that stays in reach at the lower edge, however long the page is: where its own place is further down, it lies over the page, and an empty place keeps its room. */
-function Stuck({ look: { box, sticks = 0 }, children }: { look: Look; children: ReactNode }) {
-  const [{ x, w, h, low }, set] = useState({ x: 0, w: 0, h: 0, low: false }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, zIndex = 1 } = box, { screen } = useContext(Worlds);
+/** Something that stays in reach at the lower edge, however long the page is: while its own place is further down, it lies over the page, and an empty place keeps its room. So too at the upper edge, if the style sheet says so, once the page is moved past it. */
+function Stuck({ look: { box, sticks = 0, sticksUp }, children }: { look: Look; children: ReactNode }) {
+  const [{ x, w, h, at }, set] = useState({ x: 0, w: 0, h: 0, at: "" }), room = useRef<any>(null), { width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, zIndex = 1 } = box, { screen } = useContext(Worlds);
   const look = () => {
     const its = room.current?.getBoundingClientRect(), high = its?.height || h;
-    if (its?.width) set((was) => { const now = { x: its.x, w: its.width, h: high, low: its.y + page.down() + high > screen.height - sticks + 1 }; return Math.abs(now.x - was.x) + Math.abs(now.w - was.w) + Math.abs(now.h - was.h) < 1 && now.low === was.low ? was : now; });
+    if (its?.width) set((was) => { const now = { x: its.x, w: its.width, h: high, at: its.y + high > screen.height - sticks + 1 ? "low" : sticksUp !== undefined && its.y < sticksUp ? "high" : "" }; return Math.abs(now.x - was.x) + Math.abs(now.w - was.w) + Math.abs(now.h - was.h) < 1 && now.at === was.at ? was : now; });
   };
-  useLayoutEffect(() => { look(); page.longer.add(look); return () => { page.longer.delete(look); }; }, []);
-  useOver(low ? <View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, bottom: sticks, zIndex }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View> : null);
-  return <View ref={room} pointerEvents={low ? "none" : "box-none"} style={{ width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, ...(low && { height: h }) }} onLayout={look}>{low ? null : children}</View>;
+  useLayoutEffect(() => { look(); page.moved.add(look); return () => { page.moved.delete(look); }; }, []);
+  useOver(at ? <View pointerEvents="box-none" style={{ position: "absolute", left: x, width: w, ...(at === "low" ? { bottom: sticks } : { top: sticksUp }), zIndex }} onLayout={({ nativeEvent: { layout } }) => { if (Math.abs(layout.height - h) > 0.5) set((was) => ({ ...was, h: layout.height })); }}>{children}<Shadow /></View> : null);
+  return <View ref={room} pointerEvents={at ? "none" : "box-none"} style={{ width, maxWidth, alignSelf, marginTop, marginRight, marginBottom, marginLeft, ...(at && { height: h }) }} onLayout={look}>{at ? null : children}</View>;
 }
 
 export function Picture({ tag: _, src, alt, ref, ...props }: Props) {

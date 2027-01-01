@@ -131,6 +131,12 @@ test("columns as wide as what is in them stand where they are told to, and else 
   expect([look("both").stand, look("both").columns]).toEqual([undefined, [{ grow: true }, { grow: true }]]);
 });
 
+test("what stays in view says how far from each edge, and has no place of its own there", () => {
+  const world = made(".me { position: sticky; top: max(10px, env(safe-area-inset-top)); bottom: calc(84px + env(safe-area-inset-bottom)); } .press { position: sticky; bottom: 12px; }"), me = last(world, ["li", "me"]), press = last(world, ["div", "press"]);
+  expect([me.sticks, me.sticksUp, me.box.top, me.box.bottom]).toEqual([114, 50, undefined, undefined]);
+  expect([press.sticks, press.sticksUp]).toEqual([12, undefined]);
+});
+
 test("a picture that loses its colours and its light says how much of each", () => {
   const world = made(".off { filter: grayscale(1) brightness(.6); } .on { filter: none; }");
   expect([last(world, ["img", "off"]).faded, last(world, ["img", "on"]).faded]).toEqual([{ grey: 1, dark: 0.4 }, undefined]);
