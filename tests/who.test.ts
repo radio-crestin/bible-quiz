@@ -233,7 +233,9 @@ describe("a quiz whose maker shared its link", () => {
     await ana.send("PUT", `/api/quizzes/${id}/share`, true);
     expect([await play(visitor), (await ana.send("GET", `/api/quizzes/${id}`)).body.shared]).toEqual([201, { standing: "waiting", asked: true, link: true }]);
     expect((await owner.send("POST", `/api/admin/quizzes/${id}/approve`, { version })).status).toBe(200);
-    const changed = await ana.send("PUT", `/api/quizzes/${id}`, { version: version + 1, quiz: quizOf([ask], `${title} 2`) });
+    const now = (await ana.send("GET", `/api/quizzes/${id}`)).body;
+    expect(now.public).toBe(true);
+    const changed = await ana.send("PUT", `/api/quizzes/${id}`, { version: now.version, quiz: quizOf([ask], `${title} 2`) });
     expect([changed.body.public, await play(visitor)]).toEqual([false, 201]);
     await ana.send("PUT", `/api/quizzes/${id}/share`, false);
     expect(await play(visitor)).toBe(201);
