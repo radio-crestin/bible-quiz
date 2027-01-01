@@ -105,7 +105,7 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
   const [sent, setSent] = useState<{ since: number; region: number } | null>(null), came = useRef([0, 0]);
   useEffect(() => void (!live && setSent(null)), [live]); // the line fell before the server had it
   if (came.current[0] !== pick?.since) came.current = [pick?.since ?? 0, Date.now()];
-  const left = Math.ceil(useLeft(pick?.from ? pick.until : 0, 100) / 1000);
+  const left = Math.ceil(useLeft(pick?.from ? pick.until : 0) / 1000);
   const mine = pick && sent?.since === pick.since ? sent.region : pick?.mine;
   const take = (region: number) => {
     if (!live || region === mine || Date.now() - came.current[1]! < TOO_SOON_MS) return;

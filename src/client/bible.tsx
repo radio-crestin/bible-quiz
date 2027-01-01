@@ -122,7 +122,7 @@ function Pages({ places, view, onPlace }: { places: Place[]; view: View; onPlace
 
 /** With others the game goes on meanwhile: how long there is to read. Alone it waits, and at the end nothing comes any more. */
 function NextIn({ view }: { view: View }) {
-  const { movesAt = 0 } = view, left = useLeft(movesAt, 200);
+  const { movesAt = 0 } = view, left = useLeft(movesAt);
   if (view.way === "alone" || (view.phase !== "reveal" && view.phase !== "board") || (!movesAt && !view.held)) return null;
   return <p class="next-in">{view.held ? t.isPaused : fill(t.goesOnIn, { n: Math.ceil(left / 1000) })}</p>;
 }
