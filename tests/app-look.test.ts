@@ -66,7 +66,7 @@ test("places: rows, grids, turns, and what has no place of its own", () => {
 
 test("letters measured by the box they are in, once it is known how wide that is", () => {
   const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } strong { font-size: min(40px, 10cqi); }");
-  expect([{}, { ":wide": "220" }].map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
+  expect(([{}, { ":wide": "220" }] as Record<string, string>[]).map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
 });
 
 test("words that have lines of their own", () => {

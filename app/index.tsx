@@ -1,9 +1,9 @@
 /** @jsxImportSource react */
-import { media, canGoBack, ground, scrolls } from "./browser";
+import { media, canGoBack, ground, scrolls, windows } from "./browser";
 import "./sound";
 import { registerRootComponent } from "expo";
 import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { BackHandler, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, experimental_LayoutConformance as AsInCSS, useWindowDimensions } from "react-native";
+import { BackHandler, Keyboard, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, experimental_LayoutConformance as AsInCSS, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMe } from "../src/client/api";
 import { App } from "../src/client/app";
@@ -36,6 +36,14 @@ function Screen() {
   const scrolled = (y: number) => { moved.current = y; Object.assign(globalThis, { scrollY: y }); const band = look === "stage" ? null : top.querySelector(".band"); setDark(Boolean(band) && band!.getBoundingClientRect().bottom < edge / 2); };
   useEffect(() => setDark(false), [look]);
   useEffect(stands, []);
+  // The keyboard lies over the page: under what is written there, the page has as much more room, and moves until that is in sight, with what comes after it.
+  const [keys, setKeys] = useState(0);
+  useEffect(() => { const all = [Keyboard.addListener("keyboardDidShow", (e) => setKeys(e.endCoordinates.height)), Keyboard.addListener("keyboardDidHide", () => setKeys(0))]; return () => all.forEach((one) => one.remove()); }, []);
+  drawn.sees = () => {
+    const one = drawn.near?.getBoundingClientRect(), hidden = one && keys && !windows.open ? one.bottom + 110 - (height - keys) : 0;
+    if (hidden > 0) page.current?.scrollTo({ y: moved.current + Math.min(hidden, one!.top - edge - 16), animated: true });
+  };
+  useEffect(() => drawn.sees(), [keys]);
   const where = useMemo<Around>(() => ({ node: app, inWords: false, in: top }), [app]);
   return (
     <Worlds.Provider value={world}>
@@ -43,7 +51,7 @@ function Screen() {
         <StatusBar barStyle={dark && look !== "stage" ? "dark-content" : "light-content"} />
         <Ground look={body.look} screen={world.screen} />
         <OverHost>
-          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
+          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
             <View style={boxOf(app.look)}><Site /></View>
           </ScrollView>
         </OverHost>

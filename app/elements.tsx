@@ -4,9 +4,10 @@ import { Children, Fragment, cloneElement, type ReactElement, type ReactNode, cr
 import { Image, Keyboard, type LayoutChangeEvent, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
 import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
+import { lang } from "../src/client/words";
 import { leaves, windows } from "./browser";
 import { htmlOf } from "./html";
-import { Handle, type Made, type Moving } from "./handle";
+import { Handle, type Made, type Moving, page } from "./handle";
 import { type Look, type Node, type Play, type Way, type World, inRowOf, meets, nodeOf, playOf } from "./look";
 import { Moves, steadyOf } from "./moves";
 import { localPicture } from "./pictures";
@@ -275,7 +276,7 @@ function useNode(tag: string, props: Props, state?: string): { node: Node; up: A
 
 /** What a page's code hears of a press: it may say that this was all of it. */
 const happened = (target: unknown) => { const event = { defaultPrevented: false, preventDefault() { event.defaultPrevented = true; }, stopPropagation() {}, target, currentTarget: target, button: 0 }; return event; };
-const Forms = createContext<{ send(): void; fields: Map<string, string> } | null>(null);
+const Forms = createContext<{ send(): void; fields: Map<string, string>; /** Where something is written, from the top down. */ writers(): Handle[]; all: Set<Handle> } | null>(null);
 /** What a press on a label does: the thing in it that is chosen. */
 const Labels = createContext<{ act: (() => void) | null } | null>(null);
 
@@ -411,26 +412,32 @@ export const Field = (props: Props) => (props.type === "radio" || props.type ===
 
 /** Where somebody writes. */
 function Writing({ tag, ref, ...props }: Props) {
-  const [text, setText] = useState(String(props.value ?? props.defaultValue ?? "")), [near, setNear] = useState(false), form = useContext(Forms), input = useRef<TextInputInstance>(null);
+  const [text, setText] = useState(String(props.value ?? props.defaultValue ?? "")), [near, setNear] = useState<"next" | "go" | null>(null), [wrong, setWrong] = useState(""), form = useContext(Forms), input = useRef<TextInputInstance>(null);
   const { node: { look }, me } = useNode(tag, props), value = props.value === undefined ? text : String(props.value), now = useRef(value), target = me as any;
   now.current = value;
   Object.assign(me.does, { value: () => now.current, select: () => input.current?.setSelection(0, now.current.length), focus: () => input.current?.focus(), blur: () => input.current?.blur() });
   useImperativeHandle(ref, () => me, []);
+  useEffect(() => { form?.all.add(me); return () => { form?.all.delete(me); if (page.near === me) page.near = null; }; }, []);
+  // What a browser asks for by itself before it sends a form.
+  me.does.lacks = () => { const is = now.current, says = props.disabled ? "" : props.required && !is.trim() ? NEEDS.some() : is && props.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(is.trim()) ? NEEDS.email() : is && props.minLength && is.length < props.minLength ? NEEDS.more(props.minLength) : ""; setWrong(says); return Boolean(says); };
   if (props.name && form) form.fields.set(props.name, value);
   if (look.hidden) return null;
-  return <TextInput ref={(one) => { input.current = one; me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, textAlignVertical: tag === "textarea" ? "top" : "center" }, boxOf(look), near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }]} value={value} editable={!props.disabled} multiline={tag === "textarea"}
-    placeholder={props.placeholder} placeholderTextColor="#626f8b" maxLength={props.maxLength} secureTextEntry={props.type === "password"} keyboardType={(props.inputMode === "numeric" ? "number-pad" : KEYBOARD[props.type] ?? "default") as "default"} autoCapitalize={props.type === "email" || props.type === "password" ? "none" : props.autoCapitalize ?? "sentences"} autoCorrect={props.type === "email" || props.spellcheck === false ? false : undefined} autoComplete={props.autoComplete === "nickname" ? "off" : props.autoComplete} returnKeyType={props.enterKeyHint ?? (form ? "go" : undefined)}
-    onChangeText={(next) => { now.current = next; setText(next); props.onInput?.({ currentTarget: target, target }); props.onChange?.({ currentTarget: target, target }); }}
-    onFocus={() => { setNear(true); props.onFocus?.({ currentTarget: target, target }); }} onBlur={() => { setNear(false); props.onBlur?.({ currentTarget: target, target }); }}
-    onSubmitEditing={() => { props.onKeyDown?.({ ...happened(target), key: "Enter" }); form?.send(); }} />;
+  const field = <TextInput ref={(one) => { input.current = one; me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, textAlignVertical: tag === "textarea" ? "top" : "center" }, boxOf(look), /* Android has its own at the "start", which counts before "left" */ { paddingStart: look.box.paddingLeft, paddingEnd: look.box.paddingRight }, wrong ? { borderColor: "#b3132b" } : null, near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }]} value={value} editable={!props.disabled} multiline={tag === "textarea"}
+    placeholder={props.placeholder} placeholderTextColor="#626f8b" maxLength={props.maxLength} secureTextEntry={props.type === "password"} keyboardType={(props.inputMode === "numeric" ? "number-pad" : KEYBOARD[props.type] ?? "default") as "default"} autoCapitalize={props.type === "email" || props.type === "password" ? "none" : props.autoCapitalize ?? "sentences"} autoCorrect={props.type === "email" || props.spellcheck === false ? false : undefined} autoComplete={props.autoComplete === "nickname" ? "off" : props.autoComplete} returnKeyType={near === "next" ? "next" : props.enterKeyHint ?? (form ? "go" : undefined)} submitBehavior={tag === "textarea" ? undefined : near === "next" ? "submit" : "blurAndSubmit"}
+    onChangeText={(next) => { now.current = next; setText(next); if (wrong) setWrong(""); props.onInput?.({ currentTarget: target, target }); props.onChange?.({ currentTarget: target, target }); }}
+    onFocus={() => { page.near = me; page.sees(); setNear(form && form.writers().at(-1) !== me ? "next" : "go"); props.onFocus?.({ currentTarget: target, target }); }} onBlur={() => { setNear(null); props.onBlur?.({ currentTarget: target, target }); }}
+    onSubmitEditing={() => { props.onKeyDown?.({ ...happened(target), key: "Enter" }); const all = form?.writers() ?? [], next = all[all.indexOf(me) + 1]; if (next) next.focus(); else form?.send(); }} />;
+  return wrong ? <>{field}<Text role="alert" style={{ color: "#b3132b", fontFamily: "Calm", fontWeight: "700", fontSize: 15, lineHeight: 20 }}>{wrong}</Text></> : field;
 }
+const NEEDS = { some: () => says("Completează aici.", "Fill this in."), email: () => says("Scrie adresa de email întreagă.", "Write the whole email address."), more: (n: number) => says(`Cel puțin ${n} caractere.`, `At least ${n} characters.`) };
+const says = (ro: string, en: string) => (lang.value === "ro" ? ro : en);
 
 /** What is filled in and sent together. */
 export function Form({ children, onSubmit, ref, ...props }: Props) {
   const fields = useRef(new Map<string, string>()).current, send = useRef(() => {}), own = useRef<Handle>(null);
   useImperativeHandle(ref, () => own.current, []);
-  send.current = () => { Keyboard.dismiss(); if (own.current) own.current.does.fields = fields; onSubmit?.(happened(own.current)); };
-  const its = useMemo(() => ({ send: () => send.current(), fields }), []);
+  send.current = () => { const lacks = its.writers().filter((one) => one.does.lacks?.())[0]; if (lacks) return lacks.focus(); Keyboard.dismiss(); if (own.current) own.current.does.fields = fields; onSubmit?.(happened(own.current)); };
+  const its = useMemo(() => { const all = new Set<Handle>(); return { send: () => send.current(), fields, all, writers: () => [...all].map((one) => ({ one, at: one.getBoundingClientRect() })).sort((a, b) => a.at.top - b.at.top || a.at.left - b.at.left).map(({ one }) => one) }; }, []);
   return <Forms.Provider value={its}><Part {...props} ref={own}>{children}</Part></Forms.Provider>;
 }
 

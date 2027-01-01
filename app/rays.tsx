@@ -1,22 +1,10 @@
 /** @jsxImportSource react */
-import { PixelRatio, View } from "react-native";
-import Svg, { Defs, Path, RadialGradient, Stop } from "react-native-svg";
+import { Image } from "react-native";
 import { Moves } from "./moves";
 
-const RAYS = 20, DOTS = 900;
-/** Light from below in rays that turn very slowly, as `body.stage::after` in base.css draws it: a phone has no rays of its own, so they are drawn once, in few dots and made larger, as they are soft, and then only turned. */
-export function Rays({ size }: { size: number }) {
-  const small = Math.min(size, DOTS / PixelRatio.get()), r = small / 2, point = (deg: number) => `${r + r * Math.sin((deg * Math.PI) / 180)} ${r - r * Math.cos((deg * Math.PI) / 180)}`;
-  const d = Array.from({ length: RAYS }, (_, i) => `M${r} ${r}L${point(i * 18)}A${r} ${r} 0 0 1 ${point(i * 18 + 9)}Z`).join("");
-  return (
-    <Moves turn={360} ms={140_000} style={{ width: size, height: size }}>
-      <View style={{ width: small, height: small, left: (size - small) / 2, top: (size - small) / 2, transform: [{ scale: size / small }] }}>
-        <Svg width={small} height={small} viewBox={`0 0 ${small} ${small}`}>
-          <Defs><RadialGradient id="rays" cx="50%" cy="50%" r="50%"><Stop offset="0.12" stopColor="#fff" stopOpacity={0.09} /><Stop offset="0.62" stopColor="#fff" stopOpacity={0} /></RadialGradient></Defs>
-          <Path d={d} fill="url(#rays)" />
-        </Svg>
-      </View>
-    </Moves>
-  );
-}
-
+/** Light from below in rays that turn very slowly, as `body.stage::after` in base.css draws it: a phone has no rays of its own. They are a picture, in few dots and made larger, as they are soft, and only turned. scripts/make/app-rays.ts draws it. */
+export const Rays = ({ size }: { size: number }) => (
+  <Moves turn={360} ms={140_000} style={{ width: size, height: size }}>
+    <Image source={require("./pictures/rays.png")} resizeMode="stretch" resizeMethod="none" fadeDuration={0} style={{ width: size, height: size }} />
+  </Moves>
+);

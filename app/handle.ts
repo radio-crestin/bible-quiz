@@ -135,4 +135,4 @@ export class Moving {
 }
 
 /** The whole page, once it is drawn: `document.querySelector` looks from here. */
-export const page: { top: Handle | null } = { top: null };
+export const page: { top: Handle | null; /** Where somebody writes now, which must stay in sight over the keyboard: `sees` moves the page so. */ near: Handle | null; sees(): void } = { top: null, near: null, sees: () => {} };
