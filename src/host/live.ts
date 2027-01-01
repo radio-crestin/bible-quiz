@@ -976,7 +976,11 @@ export class LiveHost {
     // One whose whole server is gone may seem to listen for minutes. The browsers that are led on to it would hear nothing and not know why.
     for (const [copy, since] of this.missing) {
       if (seen.there.has(copy)) this.missing.delete(copy);
-      else if (now - since > this.graceFor || !(await isThere(copy))) this.missing.delete(copy), link.gone(copy);
+      else if (now - since > this.graceFor || !(await isThere(copy))) {
+        this.missing.delete(copy);
+        await link.heardAll(); // its last answers may still be on their way
+        link.gone(copy);
+      }
     }
     const free: number[] = [], odd: number[] = [];
     for (let n = 0; n < SHARES; n++) {
