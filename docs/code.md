@@ -23,11 +23,11 @@
 "The end of the year" is in none of our questions. So, in `src/worker/choose.ts`:
 
 1. A subject of ours, as "Moses", or the name of a public quiz brings its questions at once, and no model is asked.
-2. Else a model says where to look: places in the Bible, our subjects, words in both languages.
+2. Else a model says where to look: places in the Bible, our subjects, words in both languages. In the same answer it names the quiz in both languages; where that can't be used, the name comes from our subjects.
 3. The database gives the 50 questions that come closest (`src/worker/seek.ts`): by their verses, their subject, the words in the question, in its verses and in the public quizzes that ask it. `question_verse` says which verses a question is about; the database fills it itself.
 4. The model says which of the 50 fit. It is asked twice at the same moment, the second time with the list turned round: what both answers have comes first. That takes no longer than once, and fits about as well as letting it think, which took 5 seconds more. Where all that is in a place fits, as for "Exodus 1-5", it isn't asked again.
 
-The model never writes a word that anyone sees. An assistant that searches for itself (`closest` in `search_questions`) gets step 3 alone.
+Of the model's own words people see only the quiz's name, and they can change it. An assistant that searches for itself (`closest` in `search_questions`) gets step 3 alone.
 
 After a change to the prompts, try narrow wishes several times with the real model, such as "Tihic", "măslini", "5 about Ruth, 5 about Esther, 5 about Deborah"; one good run proves nothing.
 
