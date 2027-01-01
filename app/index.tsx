@@ -36,8 +36,9 @@ function Screen() {
     page.current?.scrollTo({ y: Math.max(0, moved.current + over), animated: true });
   };
   // The phone's own line at the top is white over the blue band, and dark over the light page under it.
-  const scrolled = (y: number) => { moved.current = y; Object.assign(globalThis, { scrollY: y }); const band = look === "stage" ? null : top.querySelector(".band"); setDark(Boolean(band) && band!.getBoundingClientRect().bottom < edge / 2); };
-  useEffect(() => setDark(false), [look]);
+  const scrolled = (y: number) => { moved.current = y; Object.assign(globalThis, { scrollY: y }); const band = top.querySelector(".band"); setDark(look !== "stage" && (!band || band.getBoundingClientRect().bottom < edge / 2)); };
+  drawn.news = () => scrolled(moved.current);
+  useEffect(() => drawn.news(), [look]);
   useEffect(stands, []);
   // The keyboard lies over the page: under what is written there, the page has as much more room, and moves until that is in sight, with what comes after it.
   const [keys, setKeys] = useState(0);
@@ -55,7 +56,7 @@ function Screen() {
         <StatusBar barStyle={dark && look !== "stage" ? "dark-content" : "light-content"} />
         <Ground look={body.look} screen={world.screen} />
         <OverHost>
-          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => drawn.longer.forEach((look) => look())} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
+          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height, paddingBottom: keys }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onContentSizeChange={() => { drawn.longer.forEach((look) => look()); drawn.news(); }} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
             <View style={boxOf(app.look)}><Site /></View>
           </ScrollView>
         </OverHost>

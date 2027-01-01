@@ -135,4 +135,4 @@ export class Moving {
 }
 
 /** The whole page, once it is drawn: `document.querySelector` looks from here. */
-export const page: { top: Handle | null; /** Where somebody writes now, which must stay in sight over the keyboard: `sees` moves the page so. */ near: Handle | null; sees(): void; /** How far down it is moved, and who wants to know that it is longer now, or shorter. */ down(): number; readonly longer: Set<() => void> } = { top: null, near: null, sees: () => {}, down: () => 0, longer: new Set() };
+export const page: { top: Handle | null; /** Where somebody writes now, which must stay in sight over the keyboard: `sees` moves the page so. */ near: Handle | null; sees(): void; /** What it shows is another now. */ news(): void; /** How far down it is moved, and who wants to know that it is longer now, or shorter. */ down(): number; readonly longer: Set<() => void> } = { top: null, near: null, sees: () => {}, news: () => {}, down: () => 0, longer: new Set() };
