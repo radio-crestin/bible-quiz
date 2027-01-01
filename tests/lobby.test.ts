@@ -6,7 +6,7 @@ import type { Slide } from "../src/shared/quiz";
 const { GameRoom } = await import("../src/worker/room");
 const { ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
 const { Online } = await import("../src/worker/online");
-const { secretHash } = await import("../src/worker/hashes");
+const { accountKey, ratingFor, secretHash } = await import("../src/worker/hashes");
 
 const t = (s: string) => ({ ro: s, en: s });
 const slides: Slide[] = [{ type: "question", text: t("One"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] }];
@@ -40,6 +40,7 @@ let rooms: Map<string, Kept>, meeting: Kept, running: Map<Kept, any>;
 const awake = (Kind: any, kept: Kept) => running.get(kept) ?? (running.set(kept, new Kind(kept.ctx, env)), running.get(kept));
 const one = (kinds: Map<string, Kept>, name: string) => kinds.get(name) ?? (kinds.set(name, new Kept()), kinds.get(name)!);
 const env = {
+  BETTER_AUTH_SECRET: "a secret of these tests",
   ROOMS: { idFromName: (code: string) => code, get: (code: string) => awake(GameRoom, one(rooms, code)) },
   ONLINE: { idFromName: () => "all", get: () => awake(Online, meeting) },
 };
@@ -196,6 +197,100 @@ test("whoever is left alone in the last seconds gets robots at once; who came la
     expect([now.names!.filter(isRobot).length > 1, now.movesAt]).toEqual(leaves ? [true, Date.now() + 5000] : [false, START + 100_000]);
     clean();
   }
+});
+
+/** What the game did to everybody's rating, by their names. */
+const rated = (room: Kept) => {
+  const { rated = {} } = room.kv.get("state") as { rated?: Record<string, [number, number]> }, players = room.kv.get("players") as { id: string; name: string }[];
+  return Object.fromEntries(Object.entries(rated).map(([id, [from, to]]) => [players.find((p) => p.id === id)!.name, to - from]));
+};
+test("whoever is losing loses also when they leave: the others play on, and with robots alone it is over", async () => {
+  const code = await env.ONLINE.get().enter("quiz", { ...quiz, slides: Array<Slide>(2).fill(slides[0]!) }, "http://here"), room = rooms.get(code)!;
+  for (const name of ["Ruth", "Boaz"]) await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, shown: true });
+  const [ruth, boaz] = room.sockets as [Phone, Phone];
+  await pass(room, 65_000);
+  await says(room, ruth, { t: "answer", index: 0, choice: [0] });
+  await says(room, boaz, { t: "answer", index: 0, choice: [1] });
+  await says(room, boaz, { t: "leave" }); // not by the page's own way, which says "gone"
+  await pass(room, 120_000);
+  expect(ruth.views.at(-1)).toMatchObject({ phase: "podium", me: { rating: { from: 1000 } } });
+  expect([rated(room).Ruth! > 0, rated(room).Boaz! < 0]).toEqual([true, true]);
+  clean();
+  const alone = await comes("Noah", { battle: "RO" }), [noah] = alone.sockets as [Phone];
+  await pass(alone, 65_000);
+  while (noah.views.at(-1)!.phase !== "open") await pass(alone, 1000);
+  await says(alone, noah, { t: "answer", index: 0, choice: [1] });
+  await drops(alone, noah);
+  await pass(alone, 10 * 60_000);
+  expect([(alone.kv.get("state") as { phase: string }).phase, rated(alone).Noah! < 0]).toEqual(["podium", true]);
+});
+
+test("whoever plays for an account's place on the leaderboard plays for that account's rating, whatever other one they show", async () => {
+  const room = await comes("Noah"), code = [...rooms.keys()][0]!, key = (who: string, what: string) => accountKey(env.BETTER_AUTH_SECRET, who, what);
+  for (const [name, points, rating] of [["Ruth", "ana", "dan"], ["Boaz", undefined, "eva"], ["Eva", "ion", undefined]] as const)
+    await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, key: points && key(points, "quiz"), rated: rating && key(rating, ratingFor(code)) });
+  expect((room.kv.get("players") as { account?: string; rated?: string }[]).map((p) => [p.account, p.rated])).toEqual([[undefined, undefined], ["ana", "ana"], [undefined, "eva"], ["ion", "ion"]]);
+});
+
+test("a rating moves however the game comes to its end: also by the last one who saw a video through, and where the site stopped in the middle of it", async () => {
+  const id = "1".repeat(32), film: Slide = { type: "video", text: t(""), media: { id, kind: "video" } }, files = { [id]: { kind: "video" as const, large: "/l", small: "/s", poster: "/p", width: 1280, height: 720, seconds: 30, sound: true } };
+  for (const stops of [false, true]) {
+    const code = await env.ONLINE.get().enter("quiz", { ...quiz, slides: [slides[0]!, film], files }, "http://here"), room = rooms.get(code)!;
+    for (const name of ["Ruth", "Boaz"]) await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, shown: true });
+    const phones = room.sockets as [Phone, Phone];
+    await pass(room, 65_000);
+    for (const [i, phone] of phones.entries()) await says(room, phone, { t: "answer", index: 0, choice: [i] });
+    for (let n = 0; n < 60 && phones[0].views.at(-1)!.phase !== "watch"; n++) await pass(room, 500);
+    expect(phones[0].views.at(-1)!.phase).toBe("watch");
+    for (const phone of phones) await says(room, phone, { t: "watched", index: 1 });
+    if (stops) {
+      room.kv.set("state", { ...(room.kv.get("state") as object), rated: undefined }); // as it was kept a moment before
+      wakes(room);
+      for (let n = 0; n < 3; n++) await Promise.all(room.told);
+    }
+    expect([(room.kv.get("state") as { phase: string }).phase, rated(room).Ruth! > 0, rated(room).Boaz! < 0]).toEqual(["podium", true, true]);
+    clean();
+  }
+});
+
+test("a lobby that is gone keeps nobody waiting, and nobody comes into a room that has become something else", async () => {
+  // As the versions before kept them, by the quiz: nobody clears those away any more.
+  meeting.kv.set("lobby:quiz", { code: "123456", quizId: "quiz", title: quiz.title, waiting: 2, startsAt: START + 9000 });
+  expect(await waiting()).toEqual([]);
+  expect([...meeting.kv.keys()]).toEqual([]);
+  // Its last word was lost, and so it seems to wait for ever.
+  const room = await comes("Noah"), [key, lobby] = [...meeting.kv][0]! as [string, { code: string }];
+  await pass(room, 70_000);
+  expect(meeting.kv.size).toBe(0);
+  meeting.kv.set(key, { ...lobby, waiting: 1, startsAt: START + 60_000 });
+  expect([await waiting(), await comes("Ruth") === room]).toEqual([[1], false]); // that room takes nobody, and is no lobby from then on
+  expect(meeting.kv.has(key)).toBe(false);
+  meeting.kv.set(key, { ...lobby, waiting: 1, startsAt: START + 60_000 });
+  setSystemTime(START + 120_000);
+  expect(await waiting()).toEqual([1]); // Ruth's
+  // The same number is a game among friends now.
+  const friends = new Kept();
+  rooms.set("111111", friends);
+  await awake(GameRoom, friends).create("111111", quiz, "", "http://here", "friends");
+  expect([await awake(GameRoom, friends).takes({ ...quiz, title: t("Another") }), await awake(GameRoom, friends).takes()]).toEqual([false, false]);
+  expect((friends.kv.get("state") as { title: unknown }).title).toEqual(quiz.title);
+  // One that doesn't answer is passed over, and may be there again.
+  clean();
+  const first = await comes("Noah"), real = GameRoom.prototype.takes;
+  GameRoom.prototype.takes = async () => { throw new Error("on purpose"); };
+  const second = await comes("Ruth").finally(() => void (GameRoom.prototype.takes = real));
+  expect([second === first, await waiting()]).toEqual([false, [1, 1]]);
+});
+
+test("a rematch keeps the questions that were drawn for it, also where the second one asks before the first one came", async () => {
+  const room = await comes("Noah"), code = [...rooms.keys()][0]!;
+  await pass(room, 200_000);
+  const next = await env.ONLINE.get().again(code, "http://here"), its = rooms.get(next)!;
+  const drawn = [{ ...slides[0]!, text: t("Another one") }];
+  running.delete(its);
+  its.kv.set("slides", drawn);
+  expect(await env.ONLINE.get().again(code, "http://here")).toBe(next);
+  expect(its.kv.get("slides")).toEqual(drawn);
 });
 
 test("a phone that lets go of the page for a moment keeps its place, and so does one that was locked", async () => {

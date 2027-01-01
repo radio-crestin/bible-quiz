@@ -101,7 +101,7 @@ export interface State extends Played {
   again?: string[]; // online, at the end: who wants a rematch, by their ids
   battle?: BattleState; // the game is for the regions of a map
   tally?: Record<string, Asked>; // by the site's own questions: how many people were asked and how many were right, until the site has counted it
-  rated?: Record<string, [from: number, to: number]>; // online, at the end: what the game did to the rating of each player, by their ids
+  rated?: Record<string, [from: number, to: number, place: number]>; // online, at the end: what the game did to the rating of each player, by their ids
   suggested?: Record<string, { title: Text; questions: number }>; // the quizzes that players would like next, by their ids, the first one first
 }
 
@@ -502,15 +502,19 @@ export class Game {
 
   /**
    * Online, once every question was played: who finished where, for their ratings. On a map a side is one, however many are in it. Only who answered something, and the robots; also who left before the end.
-   * Null: it ended before, or was counted already.
+   * Where everybody left before it, the robots that were winning have won: nobody gets out of losing by leaving. Null: there were none, or it was counted already.
    */
   ranked(): { place: number; who: Player[] }[] | null {
-    const { way, phase, index, slides, battle, rated } = this.state;
-    if (way !== "online" || phase !== "podium" || index !== slides.length - 1 || rated) return null;
+    const { way, phase, index, slides, battle, rated, left } = this.state;
+    if (way !== "online" || phase !== "podium" || rated) return null;
     const all = this.order().filter((p) => p.robot !== undefined || p.plays);
+    if (index !== slides.length - 1) return left && all.some((p) => p.robot !== undefined) ? all.map((p) => ({ place: p.robot !== undefined ? 1 : all.length, who: [p] })) : null;
     if (battle?.land) return this.battle!.standings(this.teams!.standings(this.order(), false), true).flatMap(({ n, rank }) => { const who = all.filter((p) => p.team === n); return who.length ? [{ place: rank, who }] : []; });
-    return all.map((p) => ({ place: all.filter((other) => other.score > p.score).length + 1, who: [p] }));
+    return all.map((p) => ({ place: all.filter((other) => other.score > p.score).length + 1, who: [p] })); // also behind whoever is hidden, who takes no place from the others on the leaderboard
   }
+
+  /** Which of the games that were played in this room this one is: the room's number is given again later. */
+  get name(): string { return `${this.state.code}-${this.state.started ?? 0}`; }
 
   /** Alone or online, once every slide was played: how it went for this player. Null: it is not that far, was ended before, or is somebody else's. */
   finished(id: string): Finished | null {
@@ -803,7 +807,7 @@ export class Game {
       const seen = s.phase === "reveal" || s.phase === "board" || s.phase === "podium";
       view.me = { id: me.id, name: me.name, score: me.score, rank: me.rank, choice: this.answers.get(me.id)?.choice ?? null, said: this.answers.get(me.id)?.said, result: seen ? me.result : null, hits: seen ? me.hits : 0, shown: !me.hidden, ready: me.ready === true, leads: false, team: me.team, moved: me.moved, asks: me.asks, unmet: me.unmet };
       const moved = s.phase === "podium" && s.rated?.[me.id];
-      if (moved) view.me.rating = { from: moved[0], to: moved[1], ...(me.rated && { kept: true as const }) };
+      if (moved) view.me.rating = { from: moved[0], to: moved[1], place: moved[2], ...(me.rated && { kept: true as const }) };
       const others = s.phase === "podium" ? (s.again ?? []).flatMap((id) => (id === me.id ? [] : this.players.get(id) ?? [])) : [];
       if (others.length) {
         const names = others.filter((p) => !p.hidden).slice(0, WISHERS).map((p) => p.name);

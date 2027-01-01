@@ -134,7 +134,7 @@ export const questionPlay = pgTable("question_play", { question: text().primaryK
 export const questionRank = shared.table("question_rank", { question: text().primaryKey(), part: text().$type<Part>(), level: smallint().$type<Level>().notNull() }, (t) => [index("question_rank_part").on(t.part)]);
 
 /** How good each account is at playing online: migrations/0016_rating.sql. */
-export const rating = pgTable("rating", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), points: integer().notNull(), games: integer().notNull(), at: whole().notNull() }, (t) => [index("rating_points").on(t.points.desc())]);
+export const rating = pgTable("rating", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), points: integer().notNull(), games: integer().notNull(), at: whole().notNull(), game: text().notNull(), was: integer().notNull() }, (t) => [index("rating_points").on(t.points.desc())]);
 
 /** Questions of the ready quizzes that are wrong or doubtful, and what the site's owner decided about them. What each part holds: migrations/0009_doubts.sql. */
 export const doubt = pgTable("doubt", {

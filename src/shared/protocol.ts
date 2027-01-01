@@ -119,7 +119,7 @@ export interface View {
   me?: {
     id: string; name: string; score: number; rank: number; choice: number[] | null; /** What they wrote themselves: `choice` is then empty. */ said?: string; result: Result | null;
     hits: number; // right answers so far
-    rating?: { from: number; to: number; kept?: true }; // online, at the end: what the game did to theirs; `kept`: with their account
+    rating?: { from: number; to: number; place: number; kept?: true }; // online, at the end: what the game did to theirs, by this place among all, with those who are not shown; `kept`: with their account
     again?: { names: string[]; more: number }; // online, at the end: which of the others want a rematch
     ready: boolean; // online: in the lobby, would rather not wait for more people
     shown: boolean; // false: the others do not see this player, whose place is then the one they would have

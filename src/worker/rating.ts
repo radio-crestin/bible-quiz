@@ -1,5 +1,5 @@
 /** How good each account is at playing online, and where it stands among all. What a game does to it: src/shared/rating.ts. */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { rating, user } from "../db/schema";
 import { type Database, list } from "../host/db";
 import { type Ladder, type Rung, START } from "../shared/rating";
@@ -13,15 +13,23 @@ export async function ratingsOf(db: Database, ids: string[]): Promise<Map<string
   return new Map(ids.map((id) => [id, all.get(id) ?? START]));
 }
 
-/** Adds what a game brought to what they have by now: another one may have ended meanwhile. `first`: only for an account that has played none yet. Of one that is gone nothing is kept. */
-export async function moveRatings(db: Database, moves: { userId: string; by: number }[], now: number, first = false): Promise<void> {
-  if (!moves.length) return;
-  await db.write(async (orm) => {
+/**
+ * Adds what a game brought to what they have by now: another one may have ended meanwhile. `first`: only for an account that has played none yet. Of one that is gone nothing is kept.
+ * The same game is added once, however often it is told. What comes back is what each of them had before it and has since, for those whose last game it is.
+ */
+export async function moveRatings(db: Database, game: string, moves: { userId: string; by: number }[], now: number, first = false): Promise<Map<string, [was: number, points: number]>> {
+  if (!moves.length) return new Map();
+  return db.write(async (orm) => {
     const there = await orm.select({ id: user.id }).from(user).where(sql`${user.id} = ANY(${list(moves.map((m) => m.userId))}::text[])`).for("key share");
-    const rows = there.map(({ id }) => ({ userId: id, points: Math.max(0, START + moves.find((m) => m.userId === id)!.by), games: 1, at: now })).sort((a, b) => (a.userId < b.userId ? -1 : 1)); // in one order, so that two games never wait for each other
-    if (!rows.length) return;
+    const rows = there.map(({ id }) => ({ userId: id, points: Math.max(0, START + moves.find((m) => m.userId === id)!.by), games: 1, at: now, game, was: START })).sort((a, b) => (a.userId < b.userId ? -1 : 1)); // in one order, so that two games never wait for each other
+    if (!rows.length) return new Map();
     const put = orm.insert(rating).values(rows);
-    await (first ? put.onConflictDoNothing() : put.onConflictDoUpdate({ target: rating.userId, set: { points: sql`greatest(0, ${rating.points} + excluded.points - ${START})`, games: sql`${rating.games} + 1`, at: sql`excluded.at` } }));
+    await (first ? put.onConflictDoNothing() : put.onConflictDoUpdate({
+      target: rating.userId, set: { points: sql`greatest(0, ${rating.points} + excluded.points - ${START})`, games: sql`${rating.games} + 1`, at: sql`excluded.at`, game: sql`excluded.game`, was: sql`${rating.points}` },
+      setWhere: sql`${rating.game} <> excluded.game`,
+    }));
+    const moved = await orm.select({ id: rating.userId, was: rating.was, points: rating.points }).from(rating).where(and(sql`${rating.userId} = ANY(${list(rows.map((r) => r.userId))}::text[])`, eq(rating.game, game)));
+    return new Map(moved.map(({ id, was, points }): [string, [number, number]] => [id, [was, points]]));
   });
 }
 

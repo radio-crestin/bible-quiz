@@ -4,20 +4,22 @@ import type { Country } from "../shared/battle";
 import { NEW } from "../shared/memory";
 import { EVERY, common } from "../shared/parts";
 import type { Way } from "../shared/protocol";
-import { type Draw, drawName, drawOf } from "../shared/random";
+import { type Draw, drawName, drawOf, isGeneral } from "../shared/random";
 import type { OpenLobby } from "../shared/results";
 import { notAsked } from "../shared/warm-up";
 import type { Played } from "./game";
 import { newSecret, secretHash } from "./hashes";
-import { drawn } from "./random";
+import { drawFor, drawn } from "./random";
 import { roomOf } from "./stubs";
 
-const KEY = "lobby:";
+const KEY = "waits:", BEFORE = "lobby:"; // by the room's code; the versions before kept them by the quiz, under the other word, and nobody would clear those away
+const LOST_MS = 30_000; // one that should have started so long ago is gone, and could not say so
+const PATIENCE_MS = 2000; // for one room's answer, while everybody else who wants to play waits too
 /** So long those who played the last game together come first, before others may come to their rematch. */
 const AMONG_THEM_MS = 10_000;
-const COMING_MS = 5000; // whoever opened a lobby a moment ago is on their way to it
+const COMING_MS = 5000; // whoever was sent to a lobby a moment ago is on their way to it
 /** `again`: the rematch of the game with this code, which is for those who were in it until then. */
-interface Lobby extends OpenLobby { code: string; opened: number; again?: { of: string; until: number } }
+interface Lobby extends OpenLobby { code: string; came: number; again?: { of: string; until: number } }
 /** The parts of the Bible that a game's questions come from, or null where it is about something else, or is a certain quiz. */
 const partsOf = (its: Draw | null) => (its && !its.about ? (its.parts ?? EVERY) : null);
 
@@ -33,8 +35,12 @@ export class Online extends LiveObject<Env> {
     this.last = turn.catch(() => {});
     return turn;
   }
+  private cleared = false;
   private get lobbies(): Lobby[] {
-    return [...this.ctx.storage.kv.list<Lobby>({ prefix: KEY })].map(([, lobby]) => lobby);
+    const { kv } = this.ctx.storage, now = Date.now();
+    if (!this.cleared) for (const [key] of [...kv.list({ prefix: BEFORE })]) kv.delete(key);
+    this.cleared = true;
+    return [...kv.list<Lobby>({ prefix: KEY })].flatMap(([key, lobby]) => (lobby.startsAt && now - lobby.startsAt > LOST_MS ? (kv.delete(key), []) : [lobby]));
   }
   private keep(lobby: Lobby) {
     this.ctx.storage.kv.put<Lobby>(KEY + lobby.code, lobby);
@@ -44,16 +50,18 @@ export class Online extends LiveObject<Env> {
   enter(quizId: string, quiz: Played, at: string, battle?: Country): Promise<string> {
     return this.turn(async () => {
       const now = Date.now(), open = this.lobbies.filter((l) => l.battle === battle && !(l.again && l.again.until > now)), want = drawOf(quizId), mine = partsOf(want);
-      for (const lobby of open.filter((l) => l.quizId === quizId)) if (await this.goes(lobby, { ...quiz, quizId })) return lobby.code;
+      const same = open.filter((l) => l.quizId === quizId), company = (l: Lobby) => l.waiting > 0 || now - l.came < COMING_MS;
+      for (const lobby of same.filter(company)) if (await this.goes(lobby, { ...quiz, quizId })) return lobby.code;
       // Nobody waits for the same: with whoever has the most in common. An empty lobby is no company.
       const near = mine ? open.flatMap((lobby) => {
-        const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && (lobby.waiting > 0 || now - lobby.opened < COMING_MS) ? common(mine, parts) : [];
+        const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [];
         return both.length ? [{ lobby, both, name: drawName({ count: its!.count, about: null, parts: both }) }] : [];
       }).sort((a, b) => b.both.length - a.both.length || b.lobby.waiting - a.lobby.waiting) : [];
       for (const { lobby, name } of near) {
-        const other = name === lobby.quizId ? null : await this.draws(name, quiz);
+        const other = name === quizId ? null : await this.draws(name, quiz); // what this one brought may hold what the others left out
         if (await this.goes(lobby, other ?? { ...quiz, quizId: name })) return lobby.code;
       }
+      for (const lobby of same.filter((l) => !company(l))) if (await this.goes(lobby, { ...quiz, quizId })) return lobby.code;
       return this.opens({ ...quiz, quizId }, at, battle);
     });
   }
@@ -64,30 +72,34 @@ export class Online extends LiveObject<Env> {
       const last = await roomOf(this.env, of).played();
       if (!last) return null;
       const { quiz, battle } = last, there = this.lobbies.find((l) => l.again?.of === of);
-      if (there && (await roomOf(this.env, there.code).takes({ ...quiz, quizId: there.quizId }))) return there.code;
+      if (there && (await this.goes(there))) return there.code; // with the questions that were drawn for it
       const ids = quiz.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
       return this.opens((await this.draws(quiz.quizId!, quiz, ids)) ?? quiz, at, battle, { of, until: Date.now() + AMONG_THEM_MS });
     });
   }
 
   /** Questions by this name, or null where they are not drawn for each game. */
-  private async draws(name: string, { warmUp }: Played, seen: string[] = []): Promise<(Played & { quizId: string }) | null> {
-    const other = await drawn(this.env.DB, name, { level: NEW.level, seen, missed: [] });
+  private async draws(name: string, { warmUp, slides, title }: Played, seen: string[] = []): Promise<(Played & { quizId: string }) | null> {
+    const taste = { level: NEW.level, seen, missed: [] };
+    const other = isGeneral(name) ? { quizId: name, title, auto: true, ...(await drawFor(this.env.DB, { count: slides.filter((s) => s.type === "question").length, about: null }, taste)) } : await drawn(this.env.DB, name, taste);
     return other && { ...other, files: (await this.env.MEDIA.toPlay(other.slides)).files, warmUp: warmUp && notAsked(warmUp, other.slides) };
   }
 
-  /** Whether that room takes one more, for this quiz. */
-  private async goes(lobby: Lobby, quiz: Played & { quizId: string }): Promise<boolean> {
-    if (!(await roomOf(this.env, lobby.code).takes(quiz))) return false;
-    const now = this.ctx.storage.kv.get<Lobby>(KEY + lobby.code); // it may have said something meanwhile
-    if (now) this.keep({ ...now, quizId: quiz.quizId, title: quiz.title });
+  /** Whether that room takes one more, for this quiz or, without one, for its own. One that takes nobody is no lobby any more; of one that doesn't answer nothing is known, and it keeps nobody waiting. */
+  private async goes(lobby: Lobby, quiz?: Played & { quizId: string }): Promise<boolean> {
+    const { kv } = this.ctx.storage, key = KEY + lobby.code;
+    const takes = await Promise.race([roomOf(this.env, lobby.code).takes(quiz), Bun.sleep(PATIENCE_MS)]).catch((error) => console.error("A lobby does not answer", error));
+    if (takes === false) kv.delete(key);
+    if (!takes) return false;
+    const now = kv.get<Lobby>(key); // it may have said something meanwhile
+    if (now) this.keep({ ...now, came: Date.now(), ...(quiz && { quizId: quiz.quizId, title: quiz.title }) });
     return true;
   }
 
   private async opens(quiz: Played & { quizId?: string }, at: string, battle?: Country, again?: Lobby["again"]): Promise<string> {
     const code = await newRoom(this.env, quiz, secretHash(newSecret()), at, "online", false, undefined, undefined, battle, Boolean(again)); // a host nobody can be
     for (const old of this.lobbies) if (!old.waiting && old.quizId === quiz.quizId && old.battle === battle && !old.again) this.ctx.storage.kv.delete(KEY + old.code);
-    this.keep({ code, quizId: quiz.quizId!, title: quiz.title, opened: Date.now(), waiting: 0, startsAt: 0, battle, again });
+    this.keep({ code, quizId: quiz.quizId!, title: quiz.title, came: Date.now(), waiting: 0, startsAt: 0, battle, again });
     return code;
   }
 
@@ -101,7 +113,7 @@ export class Online extends LiveObject<Env> {
 
   async list(): Promise<OpenLobby[]> {
     const now = Date.now();
-    return this.lobbies.filter((l) => l.waiting > 0 && !(l.again && l.again.until > now)).map(({ code: _, again: __, opened: ___, ...l }) => l).sort((a, b) => b.waiting - a.waiting);
+    return this.lobbies.filter((l) => l.waiting > 0 && !(l.again && l.again.until > now)).map(({ code: _, again: __, came: ___, ...l }) => l).sort((a, b) => b.waiting - a.waiting);
   }
 }
 

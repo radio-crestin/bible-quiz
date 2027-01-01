@@ -3,7 +3,9 @@ CREATE TABLE rating (
   user_id TEXT PRIMARY KEY REFERENCES "user"(id) ON DELETE CASCADE,
   points INTEGER NOT NULL,
   games INTEGER NOT NULL,
-  at BIGINT NOT NULL -- the last one
+  at BIGINT NOT NULL, -- the last one
+  game TEXT NOT NULL, -- and which one it was: no game counts twice, also where its room starts again in the middle of its end
+  was INTEGER NOT NULL -- what they had before it
 );
 CREATE INDEX rating_points ON rating (points DESC);
 

@@ -119,7 +119,7 @@ test("nobody who took themselves off is put on a board, also when a game was goi
 });
 
 /** What their online games brought these accounts, each in one game. */
-const moves = (d1: Database, by: Record<string, number>) => moveRatings(d1, Object.entries(by).map(([userId, by]) => ({ userId, by })), NOW);
+const moves = (d1: Database, by: Record<string, number>, game: string = crypto.randomUUID()) => moveRatings(d1, game, Object.entries(by).map(([userId, by]) => ({ userId, by })), NOW);
 const around = async (d1: Database, who: string, from?: number) => (await ladderOf(d1, who, from)).rungs.map((r) => `${r.place} ${r.name} ${r.points}${r.me ? " me" : ""}${r.passed ? " passed" : ""}`);
 
 test("the place among all goes by the rating that online games move: everybody begins with the same, each game adds to what there is by then, and it never falls under nothing", async () => {
@@ -133,8 +133,11 @@ test("the place among all goes by the rating that online games move: everybody b
   await moves(d1, { d: -5000 });
   expect(await place("d")).toEqual([0, 4]);
   // The first game of a new account counts for it only once.
-  for (const by of [15, 30]) await moveRatings(d1, [{ userId: "e", by }], NOW, true);
+  for (const by of [15, 30]) await moveRatings(d1, `first ${by}`, [{ userId: "e", by }], NOW, true);
   expect(await ratingOf(d1, "e")).toEqual({ points: 1015, games: 1, at: NOW });
+  // A game counts once, however often its room tells of it: it may have stopped in the middle of its end. Each time it hears the same.
+  for (const by of [7, 7, 3]) expect([...(await moves(d1, { b: by, e: -by }, "one game"))].sort()).toEqual([["b", [995, 1002]], ["e", [1015, 1008]]]);
+  expect([(await ratingOf(d1, "b"))!.games, (await ratingOf(d1, "e"))!.points]).toEqual([2, 1008]);
   await db.run(`DELETE FROM "user" WHERE id = 'a'`);
   expect(await ladderOf(d1, "a")).toEqual({ rungs: [], of: 0 });
 });
@@ -163,7 +166,7 @@ test("both places are found quickly among very many players", async () => {
   await db.run(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") SELECT 'u' || n, '', 'u' || n || '@example.com', true, now(), now() FROM generate_series(1, 20000) n`);
   await db.run(`INSERT INTO quiz (id, owner_id, public, questions, data, created_at, updated_at) SELECT 'q' || n, 'ana', 1, 1, '${JSON.stringify(quiz())}', 0, 0 FROM generate_series(1, 9) n`);
   await db.run(`INSERT INTO result (quiz_id, player, user_id, name, score, hits, at) SELECT 'q' || q, 'u' || n, 'u' || n, 'N', 20001 - n, 1, ${NOW} FROM generate_series(1, 20000) n, generate_series(1, 9) q`);
-  await db.run(`INSERT INTO rating (user_id, points, games, at) SELECT 'u' || n, 20001 - n, 1, ${NOW} FROM generate_series(1, 20000) n`);
+  await db.run(`INSERT INTO rating (user_id, points, games, at, game, was) SELECT 'u' || n, 20001 - n, 1, ${NOW}, '', 1000 FROM generate_series(1, 20000) n`);
   await db.run(`UPDATE "user" SET "topName" = id WHERE id LIKE 'u%'`);
   await db.run("ANALYZE result");
   const began = performance.now();

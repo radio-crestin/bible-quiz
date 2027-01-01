@@ -305,6 +305,20 @@ describe("before a game", () => {
     expect(await page.evaluate(() => [localStorage.getItem("bq:country"), localStorage.getItem("bq:parts")])).toEqual(["RO", "b"]);
   }));
 
+  test("somebody whose name is taken in the lobby comes in under a playful one, and still plays for their own rating", () => visit(async (page) => {
+    await signUp(page, "Miriam");
+    const taken = `Brave ${crypto.randomUUID().slice(0, 8)}`, { code } = (await new Person().send("POST", "/api/online", { quizId: "random-8" })).body, other = await Seat.player(code, { name: taken, shown: true });
+    await page.evaluate((name) => localStorage.setItem("bq:seen-as", name), taken);
+    await page.goto(`${SITE}/${code}`);
+    await page.locator(".who-is-here .me").waitFor();
+    const mine = await called(page), me = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id);
+    expect(mine).not.toBe(taken);
+    let kept: { name: string; rated?: string }[] = [];
+    for (const end = Date.now() + 5000; !kept.some((p) => p.name === mine) && Date.now() < end; await Bun.sleep(100)) kept = JSON.parse((await sql(`SELECT value FROM public.live WHERE name = '${code}' AND key = 'players'`))[0]?.value ?? "[]");
+    expect(kept.find((p) => p.name === mine)?.rated).toBe(me);
+    other.leave();
+  }));
+
   test("the gear of the waiting room changes the name that the strangers there see, and says so only there", () => visit(async (page) => {
     await online(page, "random-9");
     const given = await called(page);
@@ -1314,8 +1328,8 @@ describe("in a game", () => {
       const under = page.locator(".graph-names > span");
       await under.nth(dans).getByText("Dan", { exact: true }).waitFor();
       expect([await under.count(), await under.nth(0).innerText()]).toEqual([answers, "You"]);
-      await Bun.sleep(600);
-      await page.locator(".graph-sheet").dispatchEvent("click");
+      await Bun.sleep(750); // sooner, a press is taken for the one that was still meant for an answer
+      await button(page, "Who chose what").dispatchEvent("click"); // the graph itself, which also keys reach
       const lists = page.locator(".who-chose section");
       await lists.nth(dans).getByText("Dan", { exact: true }).waitFor();
       expect(await lists.locator("h3 .words").allInnerTexts()).toEqual(names.slice(0, answers));

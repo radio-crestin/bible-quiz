@@ -35,6 +35,12 @@ local("whoever wants the same parts of the Bible waits together; else those who 
   await Bun.sleep(300);
   expect([await partsOf(first, count), (await partsOf(other, count)).every((p) => p === "p" || p === "c")]).toEqual([["j"], true]);
   for (const s of seats) s.leave();
+  // Also where nobody is in the lobby at that moment: whoever opened it is on their way back, and finds what they chose.
+  await wants(eva, 12, ["j", "p"]); // an empty lobby for just what the next one wants is no company
+  await Bun.sleep(5500);
+  const mine = await wants(ana, 12, ["j"]);
+  expect(await wants(dan, 12, ["j", "p"])).toBe(mine);
+  expect(await partsOf(mine, 12)).toEqual(["j"]);
 });
 
 local("an online game moves the ratings of those with an account, once; the first game of somebody who signs in at its end counts too; and whoever wants it gets a rematch, where the others find them", async () => {
@@ -55,12 +61,16 @@ local("an online game moves the ratings of those with an account, once; the firs
   for (const s of [a, d, g]) await s.until((x) => x.view?.phase === "podium" && Boolean(x.view.me?.rating), 30_000);
   const [won, lost, second] = [a, d, g].map((s) => s.view!.me!.rating!) as [any, any, any];
   expect([won.from, won.to > 1000, won.kept, lost.from, lost.to < 1000, lost.kept, second.from, second.to - 1000 > 0 && second.to - 1000 < 9, second.kept]).toEqual([1000, true, true, 1000, true, true, 1000, true, undefined]);
+  expect([won.place, second.place, lost.place]).toEqual([1, 2, 3]); // also among people whose names nobody sees
   const points = async (who: Person) => (await who.send("GET", "/api/me/rank?from=1000")).body.rungs.find((r: { me: boolean }) => r.me)?.points;
   expect([await points(ana), await points(dan)]).toEqual([won.to, lost.to]);
   // The guest makes an account now: once, and for nobody else's game.
   const made = await Person.signedUp("rang3"), claim = (who: Person, s: Seat) => who.send("POST", `/api/games/${code}/rating`, s.joined!).then((r) => r.status);
   expect([await claim(guest, g), await claim(made, { joined: { ...g.joined!, token: a.joined!.token } } as Seat), await claim(made, g), await claim(made, g), await claim(made, a)]).toEqual([401, 404, 204, 404, 404]);
   expect(await points(made)).toBe(second.to);
+  // Nor do its points go to another account than its rating.
+  const other = await Person.signedUp("rang4"), top = (who: Person, name: string) => who.send("POST", `/api/games/${code}/top`, { ...g.joined!, name }).then((r) => r.status);
+  expect([await top(other, `Other ${crypto.randomUUID().slice(0, 8)}`), await top(made, `Made ${crypto.randomUUID().slice(0, 8)}`)]).toEqual([404, 204]);
 
   // The rematch: who asks is seen by the others, who come to the same lobby; for a moment nobody else does.
   const again = (who: Person, s: Seat) => who.send("POST", "/api/online/again", { code, ...s.joined! }), next = (await again(dan, d)).body.code;

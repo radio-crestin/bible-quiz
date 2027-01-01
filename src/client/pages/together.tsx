@@ -52,7 +52,7 @@ export function Entry({ view, game }: { view: View; game: Live }) {
   const live = game.link === "live", who = useWho(), onTop = useOnTop(), ranked = Boolean(who) && !view.battle && !isRandom(view.quizId ?? "");
   const [asks, setAsks] = useState(false), asked = useRef(false), known = who !== undefined && onTop !== undefined;
   const enter = async () => {
-    if (game.refused === "taken") return game.say({ t: "join", name: funnyName(lang.value), shown: onTop });
+    if (game.refused === "taken") return game.say({ t: "join", name: funnyName(lang.value), rated: who ? await ratedFor(view.code) : undefined, shown: onTop });
     // A leaderboard has the name that the account has there and no other: one written for strangers in a game stood beside other words, and may be somebody else's who used this browser.
     const shown = ranked && onTop ? await onTopNow() : onTop, top = ranked && shown ? account.value?.topName : undefined;
     if (ranked && shown && !top) return setAsks(true);
@@ -282,9 +282,9 @@ function ShareEnd({ view: { quizId, code, title, way } }: { view: View }) {
 }
 
 /** Online the first one won, the second was close where there are more than two, and everybody after them lost: their points in the ranking say the same (src/shared/rating.ts). */
-function howItWent({ players }: View, me: Me): { won: boolean; says: string } {
-  const won = me.rank === 1 && me.score > 0;
-  return { won, says: won ? t.wonIt : me.rank === 2 && players > 2 ? t.secondIt : t.lostIt };
+function howItWent(score: number, { place, from, to }: NonNullable<Me["rating"]>): { won: boolean; says: string } {
+  const won = place === 1 && score > 0;
+  return { won, says: won ? t.wonIt : place === 2 && to > from ? t.secondIt : t.lostIt };
 }
 
 /** The same players again: whoever presses waits for the others, who see here that somebody wants it. Where the last game's room is gone, whoever else plays the same. */
@@ -318,9 +318,9 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   useHold(signs !== "" && kept.who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
-  const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(view, me) : null;
+  const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(me.score, me.rating) : null;
   return (
-    <Finish view={view} me={me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
       {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (
