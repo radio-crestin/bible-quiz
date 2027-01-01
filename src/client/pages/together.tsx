@@ -139,7 +139,7 @@ function Playing({ view: { battle, title, quizId = "" } }: { view: View }) {
 
 /** Waiting for whoever else is online: one clock, and the game starts by itself. Under the players, small, a way not to wait for it. Robots that come shortly before the start are in the list as the others are, each with the sign of one. */
 function OnlineLobby({ view, me, say, onWarmUp }: Props) {
-  const here = view.names!.length + view.unnamed! + (view.moreNames ?? 0), left = Math.ceil(useLeft(view.movesAt || 0, 200) / 1000), battle = view.battle?.country;
+  const here = view.names!.length + view.unnamed! + (view.moreNames ?? 0), left = Math.ceil(useLeft(view.movesAt || 0) / 1000), battle = view.battle?.country;
   const { act, busy, failed } = useAct();
   const alone = () => act(async () => (wakeAlone(), await startGame(view.quizId!, { alone: true, battle, replace: true })));
   return (

@@ -569,9 +569,12 @@ app.get("/api/now", async (c) => c.json(await crowdOf(c.env), 200, { "cache-cont
 app.post("/api/online/again", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);
   const { code, id, token } = z.object({ code: z.string().regex(/^\d{6}$/), id: z.string().max(100), token: z.string().max(100) }).parse(await body(c));
-  const next = (await roomOf(c.env, code).wantsAgain(id, token)) ? await meeting(c.env).again(code, homeOf(c)) : null;
-  if (!next) throw new Refused("missing");
-  return c.json({ code: next });
+  const last = await roomOf(c.env, code).wantsAgain(id, token), there = meeting(c.env);
+  if (!last) throw new Refused("missing");
+  const { quizId, seen, battle } = last;
+  // The quiz as it is now, and only while it is public, as for whoever comes to play it for the first time; other questions where they are drawn.
+  const open = async () => ({ quiz: { ...(await toBattle(c, null, quizId, battle, { taste: { level: NEW.level, seen, missed: [] }, byLink: false })), quizId }, at: homeOf(c), battle });
+  return c.json({ code: (await there.again(code)) ?? (await there.again(code, await open())) });
 });
 app.post("/api/online", async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) return c.json({ error: "slow" }, 429);

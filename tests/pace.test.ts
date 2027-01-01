@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { View } from "../src/shared/protocol";
-import { HOLD_MS, PLACES_MS, heldUntil, isShown, suspenseUntil } from "../src/client/pace";
+import { HOLD_MS, PLACES_MS, heldUntil, isShown, paceOf, suspenseUntil } from "../src/client/pace";
 import { LEAD_MS, READY_MS } from "../src/worker/game";
 
 test("the answers are on show from the moment the question opens, not from the word that it will", () => {
@@ -24,4 +24,18 @@ test("at the end nobody is told who won before the drums are over; where nobody 
   expect([end({}), end(teams(700, 0)), end({ role: "host", me: undefined })]).toEqual(Array(3).fill(5000 + PLACES_MS[0]));
   expect(end({ screens: 1 })).toBeGreaterThan(5000 + PLACES_MS[0]); // the big screen first
   expect([end({ top: [{ score: 0 }, { score: 0 }] }), end(teams(0, 0)), end({ me: { solo: true } }), end({ phase: "board" })]).toEqual([0, 0, 0, 0]);
+});
+
+test("the bar of a question's time is drawn no more often than the eye needs: at most 24 times a second and never for less than a pixel; only where such a step would be seen does it glide", () => {
+  for (let px = 1; px <= 4000; px += 37) for (const ms of [1, 700, 3000, 12_000, 20_000, 60_000, 240_000]) {
+    const pace = paceOf(px, ms), steps = Number(/^steps\((\d+)\)$/.exec(pace)?.[1] ?? NaN);
+    if (pace === "linear") expect(px / (ms / 1000)).toBeGreaterThan(4 * 23); // it is fast
+    else {
+      expect(px / steps).toBeLessThanOrEqual(4);
+      expect(steps).toBeLessThanOrEqual(px);
+      expect(steps / (ms / 1000)).toBeLessThanOrEqual(24 + 1000 / ms);
+    }
+  }
+  expect([paceOf(366, 20_000), paceOf(656, 20_000), paceOf(1766, 20_000)]).toEqual(["steps(366)", "steps(480)", "steps(480)"]); // a phone, an iPad, a big screen
+  expect(paceOf(0, 20_000)).toBe("linear"); // not on show
 });

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "bun:test";
+import { h, render } from "preact";
 
 /** What a browser keeps of its games. The browser itself is played here, and taken away again for the other tests. */
 const names = ["localStorage", "location", "history", "document", "addEventListener", "matchMedia", "navigator"] as const;
@@ -7,7 +8,7 @@ class Kept { getItem(k: string) { return (this as any)[k] ?? null; } setItem(k: 
 const nothing = () => {};
 beforeEach(() => void Object.defineProperty(globalThis, "localStorage", { value: new Kept(), configurable: true, writable: true }));
 for (const [name, value] of Object.entries({ location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, addEventListener: nothing, querySelector: () => ({}), title: "" }, addEventListener: nothing, matchMedia: () => ({ matches: false, addEventListener: nothing }), localStorage: new Kept(), navigator: { languages: ["en"], language: "en" } })) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { dropGame, keepPass, passes } = await import("../src/client/live");
+const { dropGame, keepPass, passes, serverNow, useLeft } = await import("../src/client/live");
 const { signedOut } = await import("../src/client/api");
 afterAll(() => {
   for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name);
@@ -37,4 +38,14 @@ test("a game taken off the home page does not come back, also for whoever opened
   dropGame("111111");
   expect(passes().map((p) => [p.code, p.as])).toEqual([["222222", "player"]]);
   expect(Object.keys(localStorage)).toEqual(["bq:player:222222"]);
+});
+
+test("the time left is drawn once for each of its seconds and at its end, not many times in between", async () => {
+  const seen: number[] = [], until = serverNow() + 2400;
+  const page = { nodeType: 1, childNodes: [], firstChild: null, insertBefore: nothing };
+  const Left = () => (seen.push(useLeft(until)), null);
+  render(h(Left, {}), page as never);
+  await Bun.sleep(2700);
+  expect(seen.map((left) => Math.ceil(left / 1000))).toEqual([3, 2, 1, 0]);
+  render(null, page as never);
 });

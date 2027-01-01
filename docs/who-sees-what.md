@@ -95,7 +95,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/games/:code/top` | signed in | | Puts a finished game, as whoever has its player's key, on the quiz's leaderboard: once, for one account, under the name that stood beside the words that say so. The points come from the game |
 | `GET /api/online` | anyone | The public quizzes where people wait to play, for which map, and how many | |
 | `POST /api/online` | anyone | The code of the lobby to wait in | Opens a lobby for a public quiz, for a country's map, or for questions from the parts of the Bible that they chose; or leaves one that others wait in with only the parts that all of them chose |
-| `POST /api/online/again` | anyone | The code of the lobby where the rematch starts | As whoever has its player's key: says to the others of an online game that is over that they want a rematch |
+| `POST /api/online/again` | anyone | The code of the lobby where the rematch starts | As whoever has its player's key: says to the others of an online game that is over that they want a rematch, and opens its lobby if the quiz is still public |
 | `POST /api/results/key` | signed in | The key that says to an online game of one quiz which account plays, unless it took itself off the leaderboards | The name it is shown under there, typed beside the words that say so |
 | `GET /api/results` | anyone | The account's own results on the leaderboards, and those that this browser won before they belonged to accounts | |
 | `DELETE /api/results` | anyone | | The same: takes them off. An account's only from a page that was drawn for it, and while it is signed in |
