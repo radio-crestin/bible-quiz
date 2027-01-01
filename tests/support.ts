@@ -89,8 +89,8 @@ export async function sql(statement: string): Promise<any[]> {
   }
 }
 
-/** How a socket is asked for: by /api/ or by the way of the site's own pages, and from which internet address. */
-type Asked = { way?: string; from?: Record<string, string> };
+/** How a socket is asked for: by /api/ or by the way of the site's own pages, and from which internet address. `also`: said in the same breath as who they are. */
+type Asked = { way?: string; from?: Record<string, string>; also?: ToServer };
 
 let people = 0;
 /** One socket in a game. `heard` keeps every message exactly as it came. */
@@ -115,11 +115,14 @@ export class Seat {
     };
   }
 
-  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE, { way = "/-/", from }: Asked = {}): Promise<Seat> {
+  /** A host and a big screen are here once they see something, or are refused: a page has no buttons before that, and a host's key is looked at first. */
+  static async open(code: string, hello: Omit<Extract<ToServer, { t: "hello" }>, "t">, site = SITE, { way = "/-/", from, also }: Asked = {}): Promise<Seat> {
     const ws = new WebSocket(`${site.replace("http", "ws")}${way}games/${code}/ws`, { headers: from ?? {} } as unknown as string[]); // Bun takes headers here, which the browser's types do not know
     const seat = new Seat(ws);
     await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
     seat.say({ t: "hello", ...hello });
+    if (also) seat.say(also);
+    if (hello.role !== "player") await seat.until((s) => s.heard.length > 0 || s.closed !== null);
     return seat;
   }
 
