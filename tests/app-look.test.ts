@@ -40,6 +40,13 @@ test("what is in an element, and what stands beside it, can be asked for", () =>
   expect(world.wanted.has(":checked") && world.beside.has("li") && world.lined.has(".x")).toBe(true);
 });
 
+test("a part of what it is in and some points more or less", () => {
+  const world = made(".up { position: absolute; bottom: calc(100% + 16px); } .cover { height: calc(100% - 6px); } .wide { width: calc(100% + 40px); margin: 0 -20px; }");
+  expect(last(world, ["div", "up"]).box).toMatchObject({ bottom: "100%", marginBottom: 16 });
+  expect(last(world, ["li"], ["button", "cover"]).box).toMatchObject({ flexGrow: 1, marginBottom: 6 });
+  expect(last(world, ["div"], ["p", "wide"]).box).toMatchObject({ marginLeft: -20, marginRight: -20 });
+});
+
 test("words take the look of what they are in, and nothing else does", () => {
   const world = made(".card { color: #123; font: 600 1rem Atkinson; padding: 8px; } h1 { font-size: 40px; } .says h1 { font: inherit; }");
   const words = last(world, ["div", "card"], ["p"], ["b"]);

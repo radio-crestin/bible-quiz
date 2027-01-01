@@ -2,7 +2,7 @@
 import { media, canGoBack, ground, scrolls } from "./browser";
 import "./sound";
 import { registerRootComponent } from "expo";
-import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from "react";
+import { type ComponentType, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { BackHandler, PixelRatio, Platform, ScrollView, type ScrollViewInstance, StatusBar, View, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from "react-native-safe-area-context";
 import { loadMe } from "../src/client/api";
@@ -18,7 +18,7 @@ const sheet = require("./.made/sheet.json") as Sheet, Site = App as unknown as C
 
 /** The website's screens, in place of a page: what is under them, they themselves, and what lies over them. */
 function Screen() {
-  const { width, height } = useWindowDimensions(), { top: edge, right, bottom, left } = useSafeAreaInsets(), [, draw] = useReducer((n: number) => n + 1, 0), page = useRef<ScrollViewInstance>(null), moved = useRef(0);
+  const { width, height } = useWindowDimensions(), { top: edge, right, bottom, left } = useSafeAreaInsets(), [, draw] = useReducer((n: number) => n + 1, 0), page = useRef<ScrollViewInstance>(null), moved = useRef(0), [dark, setDark] = useState(false);
   const world = useMemo(() => worldOf(sheet, { width, height, top: edge, right, bottom, left, ...(Platform.OS === "android" && { dots: PixelRatio.get() }) }), [width, height, edge, right, bottom, left]);
   media.meets = world.meets;
   scrolls.to = (y) => page.current?.scrollTo({ y, animated: false });
@@ -31,14 +31,17 @@ function Screen() {
   drawn.top = top;
   top.does.look = () => { const now = [html, body, app].map((node) => hasIn(top, node)); if (now.join() !== has.current.join()) (has.current = now), draw(); };
   top.does.show = (one: Handle) => page.current?.scrollTo({ y: Math.max(0, moved.current + one.getBoundingClientRect().top - edge - 16), animated: true });
+  // The phone's own line at the top is white over the blue band, and dark over the light page under it.
+  const scrolled = (y: number) => { moved.current = y; Object.assign(globalThis, { scrollY: y }); const band = look === "stage" ? null : top.querySelector(".band"); setDark(Boolean(band) && band!.getBoundingClientRect().bottom < edge / 2); };
+  useEffect(() => setDark(false), [look]);
   const where = useMemo<Around>(() => ({ node: app, inWords: false, in: top }), [app]);
   return (
     <Worlds.Provider value={world}>
       <Where.Provider value={where}>
-        <StatusBar barStyle="light-content" />
+        <StatusBar barStyle={dark && look !== "stage" ? "dark-content" : "light-content"} />
         <Ground look={body.look} screen={world.screen} />
         <OverHost>
-          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => { moved.current = nativeEvent.contentOffset.y; Object.assign(globalThis, { scrollY: moved.current }); }} scrollEventThrottle={100}>
+          <ScrollView ref={page} style={{ flex: 1 }} contentContainerStyle={{ minHeight: height }} bounces={look !== "stage"} overScrollMode="never" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={({ nativeEvent }) => scrolled(nativeEvent.contentOffset.y)} scrollEventThrottle={100}>
             <View style={boxOf(app.look)}><Site /></View>
           </ScrollView>
         </OverHost>

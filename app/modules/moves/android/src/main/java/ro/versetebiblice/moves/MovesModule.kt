@@ -9,7 +9,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.views.ExpoView
 
-/** One long, even movement of a view: it turns, or goes sideways. The phone moves the finished picture of it; nothing in it is drawn again for a frame. */
+/** One long, even movement of a view: it turns, or goes sideways. Android's animator carries it on by itself, so the app does nothing at all for its frames. */
 class MovesModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("Moves")
@@ -38,7 +38,6 @@ class MovesView(context: Context, appContext: AppContext) : ExpoView(context, ap
   private var move: ObjectAnimator? = null
 
   init {
-    setLayerType(View.LAYER_TYPE_HARDWARE, null)
     clipChildren = false
   }
 

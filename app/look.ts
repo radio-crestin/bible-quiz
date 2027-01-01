@@ -5,7 +5,7 @@
 import { BESIDE, type Part, type Rule, type Sheet } from "./css";
 
 /** The phone's screen in its own points, and how much of each edge its notch and its bars take. */
-export interface Screen { width: number; height: number; top: number; right: number; bottom: number; left: number; /** Android makes each size of letters a whole number of its dots, always the larger one: so many dots a point has. */ dots?: number }
+export interface Screen { width: number; height: number; top: number; right: number; bottom: number; left: number; /** Android makes each size of letters a whole number of its dots, always the larger one: so many dots a point has. */ dots?: number; /** How wide the window is that an element is in, where the style sheets measure by it. */ holder?: number }
 type Style = Record<string, any>;
 type Mode = "block" | "flex" | "grid" | "contents";
 export interface Look {
@@ -13,7 +13,7 @@ export interface Look {
   box: Style; text: Style;
   hidden?: boolean; mode: Mode; row: boolean;
   /** The columns of a grid, as parts of the room or by what is in them. */
-  columns?: { flex?: number; width?: number }[];
+  columns?: { flex?: number; width?: number; grow?: boolean }[];
   /** What each of a grid's children does across its cell. */
   across?: string;
   /** Whether its children share the height. */
@@ -37,7 +37,7 @@ export interface Look {
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
 }
-interface Env { size: number; vars: Record<string, string>; text: Style; line: number | string }
+interface Env { /** How wide what measures its own inside is. */ holder?: number; size: number; vars: Record<string, string>; text: Style; line: number | string }
 type Attrs = Record<string, string>;
 
 export interface Node { tag: string; id?: string; classes: string[]; attrs: Attrs; up: Node | null; env: Env; look: Look; kids: Map<string, Node>; world: World; /** Inside a line of words, where a part has no place of its own. */ words?: { node: Node; inWords: true }; box: { node: Node; inWords: false } }
@@ -50,7 +50,7 @@ const FAMILIES: [like: RegExp, family: string | undefined][] = [[/Rubik|--loud/,
 interface Sum { px: number; part: number }
 const units = (screen: Screen, size: number): Record<string, number> => ({
   px: 1, "": 1, em: size, rem: REM, vw: screen.width / 100, vh: screen.height / 100, dvh: screen.height / 100, svh: screen.height / 100, lvh: screen.height / 100, vmin: Math.min(screen.width, screen.height) / 100, vmax: Math.max(screen.width, screen.height) / 100,
-  cqw: (screen.width - 24) / 100, cqh: screen.height / 100, ch: size * 0.6, ms: 1, s: 1000, deg: 1, turn: 360, rad: 180 / Math.PI, fr: 1,
+  cqw: (screen.holder ?? screen.width) / 100, cqh: screen.height / 100, ch: size * 0.6, ms: 1, s: 1000, deg: 1, turn: 360, rad: 180 / Math.PI, fr: 1,
 });
 /** Works out "calc(100vw - 2 * max(16px, env(safe-area-inset-left)))". Nothing, if there is a word in it that is no number. */
 export function sum(text: string, screen: Screen, size: number): Sum | null {
@@ -163,11 +163,12 @@ class Reading {
   its: Record<string, string | undefined> = {};
   moves: Record<string, any> = {};
   turned: { translate?: string; rotate?: string; scale?: string; transform?: string } = {};
-  constructor(readonly env: Env, readonly world: World, readonly up: Node | null) {}
+  readonly screen: Screen;
+  constructor(readonly env: Env, readonly world: World, readonly up: Node | null) { this.screen = env.holder ? { ...world.screen, holder: env.holder } : world.screen; }
 
   px(value: string): number | string | undefined {
     if (value === "auto") return "auto";
-    const all = sum(value, this.world.screen, this.env.size);
+    const all = sum(value, this.screen, this.env.size);
     if (!all) return undefined;
     if (all.part && !all.px) return `${all.part}%`;
     return all.part ? undefined : all.px;
@@ -177,8 +178,14 @@ class Reading {
     return words(value, /,/).map((layer) => words(layer).map((word) => (/^-?[\d.]|^(calc|min|max|clamp|env)\(/.test(word) ? this.px(word) ?? word : word)).map((word) => (typeof word === "number" ? `${Math.round(word * 100) / 100}px` : word)).join(" ")).join(", ");
   }
   set(name: string, value: string) {
-    const px = this.px(value);
-    if (px !== undefined) this.look.box[name] = px;
+    const px = this.px(value), { box } = this.look;
+    if (px !== undefined) return void (box[name] = px);
+    // "calc(100% + 2px)": a part of what it is in, and points. The phone takes one of them, so the points go where they come to the same.
+    const both = sum(value, this.screen, this.env.size);
+    if (!both?.part) return;
+    if (/^(top|left|right|bottom)$/.test(name)) (box[name] = `${both.part}%`), (box[`margin${side(name)}`] = both.px);
+    else if (name === "width" && both.part === 100) delete box.width, (this.its["align-self"] = "stretch");
+    else if (name === "height" && both.part === 100) delete box.height, Object.assign(box, { flexGrow: 1, marginBottom: -both.px });
   }
   /** A width or a height: also "min(420px, 90%)", which is one of them and the most it may be. */
   length(name: "width" | "height", value: string) {
@@ -237,6 +244,7 @@ class Reading {
       case "grid-template-columns": this.tracks = value; return;
       case "grid-template": { const [rows, columns] = words(value, /\//); this.lines = rows; if (columns) this.tracks = columns; return; }
       case "grid-template-rows": case "grid-auto-rows": this.lines = value; return;
+      case "container-type": this.its.holds = value; return;
       case "grid-auto-flow": this.flow = value; return;
       case "grid-auto-columns": this.wide = value; return;
       case "clip-path": { if (value.startsWith("polygon(")) return void (this.look.shape = words(value.slice(8, -1), /,/).map((one) => words(one).map(parseFloat) as [number, number])); const [, radius, x, y] = /^circle\((\S+) at ([\d.]+)% ([\d.]+)%\)$/.exec(value) ?? []; if (radius) this.look.opens = parseFloat(radius) ? { x: Number(x) / 100, y: Number(y) / 100, ms: 550, ease: "cubic-bezier(.2, .8, .3, 1)", colour: env.vars["--s0"] } : undefined; return; }
@@ -247,7 +255,7 @@ class Reading {
       case "flex": {
         if (value === "none") return void Object.assign(box, { flexGrow: 0, flexShrink: 0, flexBasis: "auto" });
         const [grow = "1", shrink = "1", basis = "0"] = words(value);
-        const n = (one: string) => sum(one, this.world.screen, env.size)?.px ?? 0;
+        const n = (one: string) => sum(one, this.screen, env.size)?.px ?? 0;
         return void Object.assign(box, value === "auto" ? { flexGrow: 1, flexShrink: 1, flexBasis: "auto" } : { flexGrow: n(grow), flexShrink: n(shrink), flexBasis: this.px(basis) ?? "auto" });
       }
       case "flex-grow": case "flex-shrink": box[camel(name)] = Number(value); return;
@@ -288,6 +296,7 @@ class Reading {
       case "border": case "border-top": case "border-bottom": case "border-left": case "border-right": {
         const edge = name === "border" ? "" : side(name.slice(7)), all = words(value), wide = all.map((word) => this.px(word)).find((one) => typeof one === "number"), colour = all.find((word) => /^#|^rgb|^currentcolor/i.test(word));
         box[`border${edge}Width`] = value === "none" ? 0 : wide ?? 0;
+        if (!edge && /dashed|dotted/.test(value)) box.borderStyle = /dashed/.test(value) ? "dashed" : "dotted";
         if (colour) box[`border${edge}Color`] = /current/i.test(colour) ? env.text.color : colour;
         return;
       }
@@ -305,10 +314,10 @@ class Reading {
       case "background": case "background-image": this.background(value); return;
       case "background-color": box.backgroundColor = value; return;
       case "box-shadow": if (value === "none") delete box.boxShadow; else box.boxShadow = this.within(value); return;
-      case "opacity": { const all = sum(value, this.world.screen, env.size); if (all) box.opacity = all.px; return; }
+      case "opacity": { const all = sum(value, this.screen, env.size); if (all) box.opacity = all.px; return; }
       case "visibility": Object.assign(box, value === "hidden" ? { opacity: 0, pointerEvents: "none" } : {}); return;
       case "pointer-events": box.pointerEvents = value === "none" ? "none" : "auto"; return;
-      case "aspect-ratio": { const [wide, high = "1"] = words(value, /\//), n = (one: string) => sum(one, this.world.screen, env.size)?.px ?? 1; if (value !== "auto") box.aspectRatio = n(wide!) / n(high); return; }
+      case "aspect-ratio": { const [wide, high = "1"] = words(value, /\//), n = (one: string) => sum(one, this.screen, env.size)?.px ?? 1; if (value !== "auto") box.aspectRatio = n(wide!) / n(high); return; }
       case "object-fit": this.look.fit = value === "cover" ? "cover" : "contain"; return;
       case "translate": case "rotate": case "scale": case "transform": this.turned[name] = value === "none" ? undefined : value; return;
       case "transform-origin": box.transformOrigin = this.within(value); return;
@@ -344,8 +353,8 @@ class Reading {
   /** The turning, the moving and the growing of a part, one after the other. */
   transform(): Style[] | undefined {
     const { translate, rotate, scale, transform } = this.turned, all: Style[] = [];
-    const both = (name: string, one = "0"): Style[] => { const all = sum(one, this.world.screen, this.env.size); return !all ? [{ [name]: 0 }] : all.part && all.px ? [{ [name]: `${all.part}%` }, { [name]: all.px }] : [{ [name]: all.part ? `${all.part}%` : all.px }]; };
-    const n = (one = "0") => this.px(one) ?? 0, plain = (one = "1") => sum(one, this.world.screen, 1)?.px ?? 1;
+    const both = (name: string, one = "0"): Style[] => { const all = sum(one, this.screen, this.env.size); return !all ? [{ [name]: 0 }] : all.part && all.px ? [{ [name]: `${all.part}%` }, { [name]: all.px }] : [{ [name]: all.part ? `${all.part}%` : all.px }]; };
+    const n = (one = "0") => this.px(one) ?? 0, plain = (one = "1") => sum(one, this.screen, 1)?.px ?? 1;
     if (translate) { const [x, y] = words(translate); all.push(...both("translateX", x), ...both("translateY", y)); }
     if (rotate) all.push({ rotate: `${n(rotate)}deg` });
     if (scale) { const [x, y = x] = words(scale); all.push(...(x === y ? [{ scale: plain(x) }] : [{ scaleX: plain(x) }, { scaleY: plain(y) }])); }
@@ -437,11 +446,11 @@ export function worldOf({ rules, asks, frames }: Sheet, screen: Screen): World {
   const attrs = new Set<string>(["aria-pressed", "aria-checked", "aria-current"]);
   const needs = (parts: Part[]) => { for (const { attrs: its = [], is = [], not = [] } of parts) { for (const [name] of its) attrs.add(name); for (const among of [...is, not]) among.forEach(needs); } };
   const askers = new Map<string, Set<string>>(), wanted = new Set<string>();
-  const asking = (parts: Part[], outer?: Part) => { for (const part of parts) { for (const key of part.has ? keys(part.classes || part.tag || !outer ? part : outer) : []) for (const name of part.has!.flat()) (askers.get(key) ?? askers.set(key, new Set()).get(key)!).add(name); for (const among of [...(part.is ?? []), part.not ?? []]) among.forEach((all) => asking(all, part)); } };
+  const asking = (parts: Part[], outer?: Part) => { for (const part of parts) { for (const key of !part.has ? [] : part.id ? [`#${part.id}`] : part.state?.includes("root") ? ["html"] : keys(part.classes || part.tag || !outer ? part : outer)) for (const name of part.has!.flat()) (askers.get(key) ?? askers.set(key, new Set()).get(key)!).add(name); for (const among of [...(part.is ?? []), part.not ?? []]) among.forEach((all) => asking(all, part)); } };
   for (const { parts } of rules) (needs(parts), asking(parts));
   for (const parts of Object.values(asks)) (needs(parts), (parts.at(-1)!.state ? parts.at(-1)!.state!.map((name) => `:${name}`) : keys(parts.at(-1)!)).forEach((key) => wanted.add(key)));
   for (const { parts, says } of rules) if (says.some(([name, value]) => /^(animation|transition)$/.test(name) && value !== "none")) for (const key of keys(parts.at(-1)!)) moving.add(key);
-  for (const { parts, says, at } of rules) if ((!at || meets(at)) && says.some(([name, value]) => name === "order" || (name === "grid-column" && value.includes("-1")))) for (const key of keys(parts.at(-1)!)) placed.add(key);
+  for (const { parts, says, at } of rules) if ((!at || meets(at)) && says.some(([name, value]) => name === "order" || (name === "position" && /absolute|fixed/.test(value)) || (name === "grid-column" && value.includes("-1")))) for (const key of keys(parts.at(-1)!)) placed.add(key);
   for (const { parts } of rules) parts.forEach((part, i) => {
     if (!part.after && !part.state?.some((name) => BESIDE.test(name))) return;
     if (part.up === ">" && i) for (const key of keys(parts[i - 1]!)) lined.add(key);
@@ -471,7 +480,7 @@ export function nodeOf(up: Node | null, world: World, tag: string, named = "", a
     for (const all of says) for (const [name, value] of all) if (name.startsWith("--")) names.set(name, value);
     const named = names.size > 0, raw = { ...vars, ...Object.fromEntries(names) };
     for (const [name, value] of names) { const is = told(value, { ...raw, [name]: base.vars[name] ?? "" }); if (is !== null) vars[name] = is; }
-    const reading = new Reading({ size: base.size, vars: named ? vars : base.vars, text: base.text, line: base.line }, world, parent);
+    const reading = new Reading({ holder: base.holder, size: base.size, vars: named ? vars : base.vars, text: base.text, line: base.line }, world, parent);
     for (const all of says) for (const [name, value] of all) if (name === "font-size" || name === "font") reading.say(name, value);
     const size = reading.look.text.fontSize ?? base.size;
     Object.assign(reading.env, { size });
@@ -493,7 +502,10 @@ export function nodeOf(up: Node | null, world: World, tag: string, named = "", a
 /** What was read, put together: how its children lie, and what its letters are. */
 function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: Env; look: Look } {
   const { look, its, display, env } = reading, { box, text } = look;
-  const mode: Mode = /flex/.test(display) ? "flex" : /grid/.test(display) ? "grid" : display === "contents" ? "contents" : "block";
+  // A button of no other kind holds its words in its middle.
+  const plain = node.tag === "button" && !pseudo && !/flex|grid|contents/.test(display);
+  if (plain) (its["align-items"] ??= "center"), (its["justify-content"] ??= "center");
+  const mode: Mode = plain || /flex/.test(display) ? "flex" : /grid/.test(display) ? "grid" : display === "contents" ? "contents" : "block";
   look.mode = mode;
   if (mode === "flex") {
     const row = !/^column/.test(reading.direction ?? "row");
@@ -508,7 +520,9 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
       else if ((its["justify-content"] ?? "stretch") === "stretch") look.spreads = "rest";
       Object.assign(box, { flexDirection: "row", alignItems: its["align-items"] ?? "stretch", ...(its["justify-content"] && { justifyContent: its["justify-content"] }) });
     } else {
-      if (tracks.length > 1) look.columns = tracks;
+      // Columns as wide as what is in them share what room is left, unless another takes it.
+      const shares = tracks.every((one) => !one.flex) && (its["justify-content"] ?? "stretch") === "stretch";
+      if (tracks.length > 1) look.columns = shares ? tracks.map((one) => (one.width === undefined ? { grow: true } : one)) : tracks;
       look.across = its["justify-items"];
       // One under the other: across is what CSS calls "justify", down is "align".
       Object.assign(box, { flexDirection: "column", ...(tracks.length < 2 && its["justify-items"] && { alignItems: its["justify-items"] }), ...(its["align-content"] && { justifyContent: its["align-content"] }), ...(tracks.length < 2 && its["align-items"] === "center" && !its["align-content"] && { justifyContent: "center" }) });
@@ -548,7 +562,8 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   if (textWrap === "balance") look.even = true;
   if (dots) for (const name of ["fontSize", "lineHeight"]) letters[name] = Math.round(letters[name] * dots) / dots - 0.001;
   look.text = letters;
-  return { env: { ...env, text: handed, line }, look };
+  const holder = !its.holds ? env.holder : typeof box.width === "number" ? Math.min(box.width, Number(box.maxWidth) || Infinity) : node.world.screen.width;
+  return { env: { ...env, holder, text: handed, line }, look };
 }
 
 /** "minmax(0, 1fr) auto", "repeat(3, 1fr)": a grid's columns. */

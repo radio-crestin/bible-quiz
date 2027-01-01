@@ -90,10 +90,12 @@ function flat(children: ReactNode): ReactNode[] {
 const keyedAs = (one: ReactNode, i: number) => (isValidElement(one) ? <Fragment key={one.key ?? i}>{one}</Fragment> : one);
 const keyed = (all: ReactNode[]) => all.map(keyedAs);
 
+/** Where a line of words breaks: as in a browser, after the last word that has room, or so that all its lines are about as long. */
+const breaks = ({ even }: Look) => ({ textBreakStrategy: even ? "balanced" : "simple", lineBreakStrategyIOS: even ? "push-out" : "none" }) as const;
 /** Words, and what stands among them, in one line that breaks where it must. */
 const Line = ({ node, me, children }: { node: Node; me: Handle; children: ReactNode }) => {
   const where = useMemo(() => ({ node, inWords: true, in: me }), [node]);
-  return <Text style={node.look.text} numberOfLines={node.look.lines} textBreakStrategy={node.look.even ? "balanced" : "simple"}><Where.Provider value={where}>{children}</Where.Provider></Text>;
+  return <Text style={node.look.text} numberOfLines={node.look.lines} {...breaks(node.look)}><Where.Provider value={where}>{children}</Where.Provider></Text>;
 };
 const isBlank = (all: ReactNode[]) => all.every((one) => typeof one === "string" && !one.trim());
 
@@ -116,8 +118,8 @@ function placeOf(one: ReactNode, node: Node): { order: number; whole: boolean } 
   if (!tag) return null;
   const props = (one as ReactElement<Props>).props, named: string = props.class ?? props.className ?? "";
   if (!world.placed.has(tag) && !named.split(" ").some((name) => world.placed.has(`.${name}`))) return null;
-  const { order = 0, whole = false } = nodeOf(node, world, tag, named, attrsOf(tag, props, undefined, "", world), props.style).look;
-  return { order, whole };
+  const { order = 0, whole = false, hidden, box } = nodeOf(node, world, tag, named, attrsOf(tag, props, undefined, "", world), props.style).look;
+  return { order, whole: whole || hidden === true || box.position === "absolute" }; // what lies over the others has no cell of its own
 }
 /** What is in a box, each at its place: words that lie bare in it get a line of their own. */
 function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
@@ -144,7 +146,7 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
       while (i < kids.length && i - from < columns.length && !kids[i]!.place?.whole) i++;
       placed.push(
         <View key={`r${from}`} style={{ position: "static", flexDirection: "row", columnGap: look.box.columnGap, alignItems: look.box.gridAlign, ...(look.shares && { flex: 1, minHeight: 0 }) }}>
-          {columns.map(({ flex, width }, n) => <View key={n} style={{ position: "static", ...(flex ? { flex, minWidth: 0 } : { width, flexShrink: 1 }), alignItems: (look.across ?? "stretch") as "stretch" }}>{from + n < i ? kids[from + n]!.one : null}</View>)}
+          {columns.map(({ flex, width, grow }, n) => <View key={n} style={{ position: "static", ...(flex ? { flex, minWidth: 0 } : { width, flexShrink: 1, ...(grow && { flexGrow: 1 }) }), alignItems: (look.across ?? "stretch") as "stretch" }}>{from + n < i ? kids[from + n]!.one : null}</View>)}
         </View>,
       );
     }
@@ -209,7 +211,7 @@ function attrsOf(tag: string, props: Props, state: string | undefined, has: stri
 const keysOf = ({ tag, classes }: Pick<Node, "tag" | "classes">) => [tag, ...classes.map((name) => `.${name}`)];
 /** Which of the things that style sheets ask about what is in this element are so: ":has(> .btn)". */
 export function hasIn(me: Handle, node: Node): string {
-  const { askers, asks } = node.world, names = new Set(keysOf(node).flatMap((key) => [...(askers.get(key) ?? [])]));
+  const { askers, asks } = node.world, names = new Set([...keysOf(node), `#${node.id}`].flatMap((key) => [...(askers.get(key) ?? [])]));
   if (!names.size) return "";
   const any = (one: Handle, is: (kid: Node) => boolean, deep: boolean): boolean => { for (const kid of one.kids) if ((kid.node && is(kid.node)) || (deep && any(kid, is, deep))) return true; return false; };
   let all = "";
@@ -284,7 +286,7 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   if (up.inWords && !boxy) return <Text ref={native} testID={id} {...spoken} style={look.text} onPress={acts ? act : undefined}><Where.Provider value={worded}>{children}</Where.Provider></Text>;
   const all = flat(children), line = look.mode === "block" && all.some(isWord) && !isBlank(all.filter(isWord)) && all.every(goesWithWords);
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
-  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
+  if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines} {...breaks(look)}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
   const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
   const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
   if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
@@ -362,7 +364,7 @@ function Writing({ tag, ref, ...props }: Props) {
   if (props.name && form) form.fields.set(props.name, value);
   if (look.hidden) return null;
   return <TextInput ref={(one) => { input.current = one; me.native = one; }} testID={props.id ?? props.name ?? props.class} aria-label={props["aria-label"]} style={[look.text, { lineHeight: undefined, textAlignVertical: tag === "textarea" ? "top" : "center" }, boxOf(look), near && { borderColor: "#2758ec", boxShadow: "0 0 0 3px #2758ec40" }]} value={value} editable={!props.disabled} multiline={tag === "textarea"}
-    placeholder={props.placeholder} placeholderTextColor="#626f8b" maxLength={props.maxLength} secureTextEntry={props.type === "password"} keyboardType={(props.inputMode === "numeric" ? "number-pad" : KEYBOARD[props.type] ?? "default") as "default"} autoCapitalize={props.type === "email" || props.type === "password" ? "none" : props.autoCapitalize ?? "sentences"} autoCorrect={props.type === "email" || props.spellcheck === false ? false : undefined} autoComplete={props.autoComplete === "nickname" ? "off" : props.autoComplete} autoFocus={props.autoFocus} returnKeyType={props.enterKeyHint ?? (form ? "go" : undefined)}
+    placeholder={props.placeholder} placeholderTextColor="#626f8b" maxLength={props.maxLength} secureTextEntry={props.type === "password"} keyboardType={(props.inputMode === "numeric" ? "number-pad" : KEYBOARD[props.type] ?? "default") as "default"} autoCapitalize={props.type === "email" || props.type === "password" ? "none" : props.autoCapitalize ?? "sentences"} autoCorrect={props.type === "email" || props.spellcheck === false ? false : undefined} autoComplete={props.autoComplete === "nickname" ? "off" : props.autoComplete} returnKeyType={props.enterKeyHint ?? (form ? "go" : undefined)}
     onChangeText={(next) => { now.current = next; setText(next); props.onInput?.({ currentTarget: target, target }); props.onChange?.({ currentTarget: target, target }); }}
     onFocus={() => { setNear(true); props.onFocus?.({ currentTarget: target, target }); }} onBlur={() => { setNear(false); props.onBlur?.({ currentTarget: target, target }); }}
     onSubmitEditing={() => { props.onKeyDown?.({ ...happened(target), key: "Enter" }); form?.send(); }} />;
@@ -384,7 +386,7 @@ export function Choice({ tag, children, ref, ...props }: Props) {
   const target = { value: "", blur() {}, focus() {} };
   const pick = (value: unknown) => { setOpen(false); target.value = String(value); props.onChange?.({ currentTarget: target, target }); };
   const list = open && (
-      <Pressable style={{ position: "absolute", inset: 0, backgroundColor: "#121735b8", justifyContent: "flex-end" }} onPress={() => setOpen(false)}>
+      <Pressable style={{ position: "absolute", inset: 0, zIndex: 21, backgroundColor: "#121735b8", justifyContent: "flex-end" }} onPress={() => setOpen(false)}>
         <Animated.View style={{ backgroundColor: "#fff", borderTopLeftRadius: 22, borderTopRightRadius: 22, maxHeight: "70%", paddingBottom: world.screen.bottom + 8, animationName: { from: { transform: [{ translateY: 300 }] } }, animationDuration: 220 }}>
           <ScrollView contentContainerStyle={{ padding: 10 }}>
             {options.map((one, i) => <Pressable key={i} role="radio" aria-checked={one === chosen} onPress={() => pick(one.value)} style={{ minHeight: 52, justifyContent: "center", paddingHorizontal: 16, borderRadius: 12, backgroundColor: one === chosen ? "#dfeaff" : undefined }}><Text style={{ fontFamily: "Calm", fontWeight: "700", fontSize: 18, color: "#121735" }}>{flat(one.children).join("")}</Text></Pressable>)}
@@ -394,7 +396,7 @@ export function Choice({ tag, children, ref, ...props }: Props) {
   );
   useOver(list || null);
   if (node.look.hidden) return null;
-  return <Pressable role="combobox" aria-label={props["aria-label"]} disabled={props.disabled} onPress={() => setOpen(true)} style={[boxOf(node.look), { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }]}><Text numberOfLines={1} style={[node.look.text, { flexShrink: 1 }]}>{chosen ? flat(chosen.children).join("") : ""}</Text><Text style={[node.look.text, { fontSize: 13 }]}>▾</Text></Pressable>;
+  return <Pressable role="combobox" aria-label={props["aria-label"]} disabled={props.disabled} onPress={() => setOpen(true)} style={[boxOf(node.look), { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }]}><Text numberOfLines={1} style={[node.look.text, { flexShrink: 1 }]}>{chosen ? flat(chosen.children).join("") : ""}</Text><Svg viewBox="0 0 12 12" width={12} height={12}><Path d="M2 4l4 4 4-4" fill="none" stroke={node.look.text.color as string} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg></Pressable>;
 }
 
 /** A window over the page: src/client/ui.tsx opens and closes it as in a browser. */
@@ -410,7 +412,7 @@ export function Window({ tag, children, ref, onClose, onCancel: _, onClick: __, 
   }, []);
   const whole = typeof box.height === "number", low = box.marginTop === "auto" && box.marginBottom === 0;
   useOver(open ? (
-    <View style={{ position: "absolute", inset: 0, paddingBottom: keys }}>
+    <View style={{ position: "absolute", inset: 0, zIndex: 20, paddingBottom: keys }}>
       <Animated.View style={{ position: "absolute", inset: 0, backgroundColor: "#121735b8", animationName: { from: { opacity: 0 } }, animationDuration: 200 }}><Pressable aria-hidden style={{ flex: 1 }} onPress={close} /></Animated.View>
       <View pointerEvents="box-none" style={{ flex: 1, justifyContent: low ? "flex-end" : "center", alignItems: "center", ...(!whole && { paddingTop: screen.top + 8, paddingBottom: screen.bottom + 8 }) }}>
         <Animated.View role="dialog" aria-modal aria-label={props["aria-label"]} style={{ width: box.width ?? "100%", ...(whole ? { height: box.height, maxHeight: "100%" } : { maxHeight: "100%" }), animationName: low || whole ? { from: { transform: [{ translateY: screen.height / 2 }], opacity: 0 } } : { from: { opacity: 0, transform: [{ translateY: 26 }, { scale: 0.94 }] } }, animationDuration: 300, animationTimingFunction: curve(low || whole ? "cubic-bezier(.2, .8, .3, 1)" : "cubic-bezier(.3, 1.4, .5, 1)") }}><Where.Provider value={where}>{children}</Where.Provider></Animated.View>
