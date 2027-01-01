@@ -15,6 +15,7 @@
     "ios": {
       "bundleIdentifier": "ro.versetebiblice.concurs",
       "supportsTablet": true,
+      "requireFullScreen": true,
       "associatedDomains": ["applinks:concurs.versete-biblice.ro", "webcredentials:concurs.versete-biblice.ro"],
       "config": { "usesNonExemptEncryption": false }
     },

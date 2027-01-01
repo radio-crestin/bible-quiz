@@ -157,6 +157,7 @@ const WORDS = {
   leaveHostAuto: ["Jocul continuă automat.", "The game goes on by itself."],
   leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare.", "The game waits for you. Only a question that is already open ends by itself, on its own time."],
   leaveBackHere: ["Poți reveni de pe pagina principală, din același browser.", "Come back to it from the home page, in this browser."],
+  leaveBackApp: ["Poți reveni de pe pagina principală a aplicației.", "Come back to it from the app's home page."],
   leaveBackAnywhere: ["Poți reveni de pe pagina principală, din contul tău, și de pe alt dispozitiv.", "Come back to it from the home page, on any device where you're signed in."],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
