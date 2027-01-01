@@ -495,7 +495,7 @@ export class LiveHost {
   private made = 0;
   private readonly answers = new Map<string, (...asked: any[]) => unknown>();
   /** Errors that mean the same at whichever copy they happened, by their class's name. */
-  readonly errors: Record<string, (said: any) => Error> = { Crowded: () => new Crowded(), Away: () => new Away() };
+  readonly errors: Record<string, (said: any) => Error> = { Crowded: () => new Crowded(), Away: () => new Away(), Unheard: () => new Away() };
 
   /** `most`: letters that all objects in memory may keep, 50 million being about 500 MB. `link`: to the other copies of the site; without one there may be none. */
   constructor(private readonly db: Database, private readonly most = 50_000_000, readonly link?: Link) {
@@ -529,7 +529,7 @@ export class LiveHost {
       if (this.mine.has(share)) return this.call(kind, id, method, given);
       const at = this.seen.holders[share];
       if (at && at !== link.me) {
-        if (!link.up) throw new Away(); // at once: their next try may come to that copy itself
+        if (!link.up) throw new Unheard(); // at once: their next try may come to that copy itself
         const said = await (method === "fetch" ? this.openThere(at, kind, id.name, given[0] as Request) : this.callThere(at, kind, id.name, method, given)).catch((error) => {
           if (error instanceof Unheard) return MOVED;
           throw error;

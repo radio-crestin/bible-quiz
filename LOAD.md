@@ -6,6 +6,7 @@ bun run load --only play,halls                 # some of it
 bun run load --only none --more 10000,15000    # more people, to see where it ends, then 200 to see that it is well again
 bun run load --cpus 4                          # the site with more processors than online
 bun run load --copies 3                        # three copies of the site, with a Redis between them; one after another is replaced, and one is killed
+bun run load --copies 3 --only redis,full --away 360   # Redis goes away in the middle of the games, for so many seconds; then it is full
 bun run load --image ghcr.io/…:1f43327b        # another version, to compare with
 ```
 
@@ -60,6 +61,19 @@ What 1,000 people see when something stops in the middle of their games, the usu
 | A copy is killed, and people are still led to it for 2 seconds | not measured: all wait until it runs again | the others take its games; back after 0.6 s, 4.6 s |
 
 What was answered in the last quarter of a second before a copy is killed is not saved yet: in one of these rounds 32 of the 1,000 had to answer again, and the question had its time again. This test also found that a phone led to a dead server could wait for two minutes; it now gives up after 8 seconds (`src/client/live.ts`).
+
+### Without Redis, and with a full one
+Measured on 2026-12-31 on a Ryzen 9 5900X with other work on it, three copies, round after round of 1,000 people in 56 games (`--only redis --away 360`, `--only full`).
+
+| | what 1,000 people saw |
+| --- | --- |
+| Redis ends in the middle of their games | all played to the end, every answer and point right. Two in three lost their connection, as their phone was at another copy than their game: back after 1.3 s, the slowest 1 in 100 after 42 s, the last after 76 s |
+| They come while it is away, for 8 minutes in all | new games begin at once. Half are in after 1.4 s, the slowest 1 in 100 after 42 s. Of 3,000, one did not find their game |
+| It comes back in the middle of their games | nobody loses their connection by it; one who had looked for their game for 20 s came after its start. The next round was as fast as ever |
+| It is full and throws away old keys (`allkeys-lru`), 5.6 million in a minute | nothing went wrong: no game has anything there. Joined after 50, 310 ms |
+| It is full and refuses to write (`noeviction`), 176,000 times | nothing went wrong either. Joined after 18, 92 ms |
+
+A phone finds its copy in a third of its tries, and waits up to 5 seconds between them: so a few are unlucky. Trying faster would take a hall on one Wi-Fi past the limit for one address. Full, Redis used up to 134 MB with its 100 MB of keys, so it gets 256.
 
 ## Before and after, on a faster machine
 Measured on 2026-12-30 on a Ryzen 9 5900X, a good deal faster than the live server, so its times are only for comparing. Before is the version that was online (`1f43327b`), after is the one this file came with, together with the live numbers and leaderboards. One ran after the other, with nothing heavy beside them. For 10,000 people, after is, line by line, the worse of two runs of the finished version: the rush at the door differs from run to run (the slowest 1 in 100 joined within 419 and 904).

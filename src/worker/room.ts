@@ -1,3 +1,5 @@
+import { inArray } from "drizzle-orm";
+import { session } from "../db/schema";
 import { Crowded, LiveObject, type LiveSocket, type LiveState, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "../host/live";
 import { CLOSED, type Phase, type Reportable, type Role, type ToClient, type ToServer, type Tune, type Way } from "../shared/protocol";
 import { type Place, isPlace } from "../shared/bible";
@@ -90,6 +92,8 @@ export class GameRoom extends LiveObject<Env> {
   /** Somebody looked away or came back in the middle of a game, and the phones were not told yet. */
   private looked = false;
   private pace = new WeakMap<LiveSocket, { from: number; count: number }>();
+  /** Whose key's sign-in is being looked at. */
+  private readonly looksAt = new Map<LiveSocket, Promise<void>>();
 
   constructor(ctx: LiveState, env: Env) {
     super(ctx, env);
@@ -179,6 +183,14 @@ export class GameRoom extends LiveObject<Env> {
     if (theirs.length) this.crowd(now); // another one may lead now
   }
 
+  /** Takes back the keys whose sign-in is over. Whoever signed out could not always tell this game so: see takeKeys in hosting.ts. */
+  async takeEnded(): Promise<void> {
+    const from = [...new Set([this.from, ...[...this.lent, ...this.seats.values()].map((its) => its.from ?? "")])].filter(Boolean);
+    if (!this.game || !this.by || !from.length) return;
+    const stand = new Set((await this.env.DB.read.select({ id: session.id }).from(session).where(inArray(session.id, from))).map(({ id }) => id));
+    for (const one of from) if (!stand.has(one)) await this.takeBack(this.by, one);
+  }
+
   /** A quiz may be large, and all the games share one memory. */
   private fits(quiz: Pick<Played, "slides" | "warmUp">) {
     if (this.ctx.crowded(JSON.stringify([quiz.slides, quiz.warmUp]).length)) throw new Crowded();
@@ -194,6 +206,7 @@ export class GameRoom extends LiveObject<Env> {
 
   /** Another quiz for the people already here, once this one is over. */
   async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
+    if (this.keyOf(token)?.from) await this.takeEnded().catch(console.error);
     if (!this.game) return "missing";
     if (!this.isHost(token)) return "host";
     if (this.game.state.phase !== "podium" && this.game.state.phase !== "lobby") return "playing";
@@ -356,15 +369,19 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   override async webSocketMessage(ws: LiveSocket, raw: string | ArrayBuffer) {
-    const now = Date.now();
-    if (typeof raw !== "string" || raw.length > MAX_MESSAGE || this.tooFast(ws, now)) return ws.close(1008, "too much");
+    if (typeof raw !== "string" || raw.length > MAX_MESSAGE || this.tooFast(ws, Date.now())) return ws.close(1008, "too much");
     let message: ToServer;
     try {
       message = JSON.parse(raw);
     } catch {
       return ws.close(1008, "not understood");
     }
-    const seat = this.seats.get(ws);
+    // Who comes with a host's key waits until its sign-in was looked at, and so does what they say meanwhile, in its order.
+    if (message?.t === "hello" && (this.keyOf(message.token) ?? this.keyOf(message.host))?.from && !this.looksAt.has(ws))
+      this.looksAt.set(ws, this.takeEnded().catch(console.error).finally(() => this.looksAt.delete(ws))); // a database that does not answer keeps no host out of their game
+    const looks = this.looksAt.get(ws);
+    if (looks) await looks;
+    const now = Date.now(), seat = this.seats.get(ws);
     if (!this.game || !seat) return ws.close(CLOSED.gone, "no such game");
     this.handle(ws, seat, message, now);
   }
