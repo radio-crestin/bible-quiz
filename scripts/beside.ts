@@ -12,10 +12,12 @@ if (!pages.length) throw new Error("Which pages? bun run beside /en/play /en/qui
 const run = async (...all: string[]) => { const its = Bun.spawn(all, { stdout: "pipe", stderr: "ignore" }), out = Buffer.from(await new Response(its.stdout).arrayBuffer()); return (await its.exited) ? null : out; };
 const said = async (...all: string[]) => String((await run(...all).catch(() => null)) ?? "");
 
+/** Of the phones that are on, one with the app in it: another may be somebody else's. */
+const having = async (names: string[], ask: (name: string) => string[]) => { for (const name of names) if (await said(...ask(name))) return name; };
 /** A phone that is on: how large it is in points, what its bars take, and how it opens a page and is photographed. */
 interface Phone { wide: number; high: number; dots: number; top: number; bottom: number; open(link: string): Promise<unknown>; photo(): Promise<Buffer | null> }
 async function android(): Promise<Phone | null> {
-  const name = /^(\S+)\tdevice$/m.exec(await said("adb", "devices"))?.[1], shell = (...all: string[]) => said("adb", "-s", name!, "shell", ...all);
+  const name = await having([...(await said("adb", "devices")).matchAll(/^(\S+)\tdevice$/gm)].map(([, one]) => one!), (one) => ["adb", "-s", one, "shell", "pm", "path", APP]), shell = (...all: string[]) => said("adb", "-s", name!, "shell", ...all);
   if (!name) return null;
   const [size, density, bars] = await Promise.all([shell("wm", "size"), shell("wm", "density"), shell("dumpsys", "window")]);
   const [, x, y] = /(\d+)x(\d+)\s*$/.exec(size)!.map(Number) as [number, number, number], dots = Number(/(\d+)\s*$/.exec(density)![1]) / 160;
@@ -24,7 +26,7 @@ async function android(): Promise<Phone | null> {
   return { wide: x / dots, high: y / dots, dots, top: (edge("statusBars", 2) || 0) / dots, bottom: (y - (edge("navigationBars", 1) || y)) / dots, open: (link) => shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", link, APP), photo: () => run("adb", "-s", name, "exec-out", "screencap", "-p") };
 }
 async function iphone(): Promise<Phone | null> {
-  const name = /\(([0-9A-F-]{36})\) \(Booted\)/.exec(await said("xcrun", "simctl", "list", "devices", "booted"))?.[1];
+  const name = await having([...(await said("xcrun", "simctl", "list", "devices", "booted")).matchAll(/\(([0-9A-F-]{36})\) \(Booted\)/g)].map(([, one]) => one!), (one) => ["xcrun", "simctl", "get_app_container", one, APP]);
   if (!name) return null;
   const [dots, x, y] = (await Promise.all(["SCALE", "WIDTH", "HEIGHT"].map((one) => said("xcrun", "simctl", "getenv", name, `SIMULATOR_MAINSCREEN_${one}`)))).map(Number) as [number, number, number], file = join(TO, "iphone.png");
   // Else it asks each time whether the app may open the link.
@@ -34,7 +36,7 @@ async function iphone(): Promise<Phone | null> {
 
 await mkdir(TO, { recursive: true });
 const phone = (await android()) ?? (await iphone());
-if (!phone) throw new Error("No emulator and no simulator is on: docs/app.md says how to open the app on one");
+if (!phone) throw new Error("No emulator and no simulator with the app is on: docs/app.md says how to open the app on one");
 const browser = await chromium.launch({ channel: "chrome" }).catch(() => chromium.launch()), { wide, high, dots, top, bottom } = phone;
 const site = await browser.newPage({ viewport: { width: Math.round(wide), height: Math.round(high) }, deviceScaleFactor: dots, isMobile: true, hasTouch: true }), both = await browser.newPage({ viewport: { width: 2 * Math.round(wide) + 20, height: Math.round(high) }, deviceScaleFactor: 2 });
 await (await site.context().newCDPSession(site)).send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top, bottom, left: 0, right: 0 } } as never);
