@@ -15,7 +15,7 @@ function open() {
     <Dialog label={t.howTo} onClose={() => (render(null, place), place.remove())}>
       <div class="how-film">
         <h2>{t.howTo}</h2>
-        <video src={films()[`./films/how-to-play.${lang.value}.mp4`]} width="720" height="900" autoplay={!still} muted playsInline controls preload="auto" disablePictureInPicture />
+        <video aria-label={t.howToSaid} src={films()[`./films/how-to-play.${lang.value}.mp4`]} width="720" height="1280" autoplay={!still} muted playsInline controls preload="auto" disablePictureInPicture />
       </div>
     </Dialog>,
     place,

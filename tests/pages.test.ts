@@ -121,6 +121,37 @@ describe("before a game", () => {
     await asksFor(page, "What would you like to play?");
   }));
 
+  test("where a game is chosen a small button opens a film of how each is played, in the person's language; nothing of it is asked for before, and once it is closed the same question stands there, also in the window of a quiz", () => visit(async (page) => {
+    const films: string[] = [];
+    page.on("request", (asked) => void (asked.url().includes(".mp4") && films.push(asked.url())));
+    const watches = async (lang: "ro" | "en", name: string, close: string, question: string) => {
+      await asksFor(page, question);
+      await button(page, name).dispatchEvent("click"); // this browser has no top layer: the window of a quiz would lie under its page
+      const film = page.locator(".how-film video");
+      await film.waitFor({ state: "attached" });
+      const src = (await film.getAttribute("src"))!, whole = await fetch(SITE + src), part = await fetch(SITE + src, { headers: { range: "bytes=0-1" } }); // an iPhone plays only what comes in parts
+      expect([src.includes(`how-to-play.${lang}`), whole.headers.get("content-type"), (await whole.arrayBuffer()).byteLength < 3_000_000, part.status, part.headers.get("content-range")?.split("/")[0]]).toEqual([true, "video/mp4", true, 206, "bytes 0-1"]);
+      await page.locator("dialog", { has: page.locator(".how-film") }).last().getByRole("button", { name: close, exact: true }).last().dispatchEvent("click");
+      await film.waitFor({ state: "detached" });
+      await asksFor(page, question);
+      expect(await page.locator(".pick").count()).toBe(2);
+    };
+    await page.goto(`${SITE}/play`);
+    await asksFor(page, "What would you like to play?");
+    expect([await page.locator("video").count(), films.length]).toEqual([0, 0]);
+    await watches("en", "How do you play?", "Close", "What would you like to play?");
+    await page.goto(`${SITE}/quizzes`);
+    await page.locator(".covers .cover").first().click();
+    await watches("en", "How do you play?", "Close", "What would you like to play?");
+    expect(await page.locator("dialog[open] .quiz-dialog").count()).toBe(1); // the quiz's own window is still there
+    await page.evaluate(() => localStorage.setItem("bq:lang", "ro"));
+    await page.goto(`${SITE}/play`);
+    await watches("ro", "Cum se joacă?", "Închide", "Ce vrei să joci?");
+    await answer(page, "Cucerește harta");
+    await asksFor(page, "Din ce vrei întrebări?");
+    expect(await page.locator(".how-to").count()).toBe(0); // only where the game is chosen
+  }));
+
   test("the way in by a code is in the bar of every page outside a game, and leads from there too", () => visit(async (page) => {
     const { code } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
     await page.goto(`${SITE}/en/results`);
