@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
-import { Link } from "./link";
+import { Link, Unheard } from "./link";
 import { Crowded, LiveHost, LiveObject, type LiveSocket, type LiveState, type Namespace, WebSocketPair, WebSocketRequestResponsePair, upgrade } from "./live";
 import { atOnce, files, limiter, serve } from "./serve";
 import { SHARES, deal, shareOf } from "./shares";
@@ -87,6 +87,7 @@ async function copies(n: number, where?: Place) {
   for (const { live } of all) live.steadyFor = 1e9; // from now on nothing moves by itself
   return all;
 }
+function startRedisFor() { const redis = startRedis(); stops.push(redis.stop); return redis; }
 /** Every share is somewhere, and each copy has about as many. */
 const dealt = (all: Copy[]) => until(() => all.reduce((n, c) => n + c.has().live_shares!, 0) === SHARES && all.every((c) => c.has().live_shares! >= Math.floor(SHARES / all.length) && c.has().live_copies === all.length));
 /** The name of an object that is at this copy. */
@@ -294,6 +295,31 @@ describe("several copies", () => {
     await a.counters.getByName(name).add(5);
     await until(() => again.heard.at(-1) === "4" && here.heard.at(-1) === "4");
     expect(await b.counters.getByName(name).all()).toEqual([1, 2, 4, 5]);
+  });
+
+  test("a copy that stops answers all it heard, and whatever it did not hear may be asked of the next one: nobody is left with a question that Redis passed on to nobody", async () => {
+    const { url } = startRedisFor(), asks = new Link(url), ends = { answered: 0, unheard: 0, other: 0 };
+    await asks.start();
+    for (let round = 0; round < 20; round++) {
+      const stops = new Link(url), done = new Set<number>();
+      stops.on.call = (from, _, n: number) => (done.add(n), stops.answer(from, n, 0));
+      await stops.start();
+      await asks.heardAll(); // its greeting, which ends whatever was asked before it
+      const all: Promise<unknown>[] = [];
+      let on = true;
+      const asking = (async () => { for (; on; await new Promise((ok) => setImmediate(ok))) all.push(asks.ask(stops.me, "call", "", []).then(() => ends.answered++, (error) => (error instanceof Unheard ? ends.unheard++ : ends.other++))); })();
+      await Bun.sleep(5);
+      await stops.close();
+      await Bun.sleep(5);
+      on = false;
+      await asking;
+      await asks.heardAll();
+      asks.gone(stops.me); // as src/host/live.ts does when it sees that a copy is gone
+      await Promise.all(all);
+    }
+    await asks.close();
+    expect(ends.other).toBe(0);
+    expect(Math.min(ends.answered, ends.unheard)).toBeGreaterThan(0);
   });
 
   test("a Redis that keeps its connections and says nothing counts as gone after some seconds, and nobody waits for it: neither a visitor nor a limit", async () => {
