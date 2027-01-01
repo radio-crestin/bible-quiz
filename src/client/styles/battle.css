@@ -17,7 +17,7 @@
 /* On a phone: what happens, the time to choose, the map with all the room there is, the sides. Nothing moves from one moment to the next. */
 .map-scene { flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; justify-items: center; gap: 10px; width: min(680px, 100%); margin: 0 auto; padding: 6px 14px 16px; text-align: center; }
 .play:has(.map-scene) { flex: none; height: 100dvh; min-height: 0; }
-.map-says { display: grid; align-content: center; gap: 4px; min-height: 98px; } .map-says h1 { font-size: 1.95rem; font-weight: 900; line-height: 1.08; text-shadow: 0 .08em 0 #06135e; text-wrap: balance; } .map-says .some { font-size: 1.6rem; } .map-says .long { font-size: 1.3rem; } .map-says p { font-size: 1.05rem; line-height: 1.25; color: var(--pale); font-weight: 600; }
+.map-says { display: grid; align-content: center; gap: 4px; min-height: 98px; } .map-says h1 { font-size: 1.95rem; font-weight: 900; line-height: 1.08; text-shadow: 0 .08em 0 #06135e; text-wrap: balance; } .map-says .some { font-size: 1.6rem; } .map-says .long { font-size: 1.3rem; } .map-says p { text-wrap: balance; font-size: 1.05rem; line-height: 1.25; color: var(--pale); font-weight: 600; }
 .map-time { display: grid; align-items: center; width: min(420px, 92%); height: 44px; } .map-scene .land-map { max-height: 560px; }
 .map-scene.suspense { grid-template-rows: auto minmax(0, 1fr); } .map-end { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 14px; width: 100%; min-height: 0; } .finish .map-end .land-map { height: auto; max-height: 44dvh; }
 @media (max-width: 359px) { .map-says h1 { font-size: 1.6rem; } .map-says .some { font-size: 1.35rem; } .map-says .long { font-size: 1.15rem; } }

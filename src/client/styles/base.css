@@ -190,7 +190,7 @@ dialog::backdrop { background: #121735b8; } dialog[open] { animation: open .32s 
 .home { padding: 22px var(--side) 48px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .my-games { width: 100%; margin-bottom: 14px; padding: 10px 10px 4px 16px; } .my-games h2 { font-size: .85rem; letter-spacing: 0; color: var(--soft); } .my-games li { display: flex; align-items: center; gap: 10px; padding: 8px 0; } .my-games li + li { border-top: 2px solid var(--line); }
 .my-games a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-decoration: none; } .my-games a > :first-child { flex: 1; min-width: 0; } .my-games strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 800; line-height: 1.15; } .my-games small { display: block; color: var(--soft); font-size: .85rem; line-height: 1.25; white-space: nowrap; } .my-games .btn { flex: none; min-height: 40px; padding-inline: .7em; font-size: .92rem; }
-.covers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 270px)); justify-content: center; gap: 16px; }
+.covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 232px), 1fr)); gap: 16px; } .covers:not(:has(> :nth-child(4))) { grid-template-columns: repeat(auto-fit, minmax(0, 270px)); justify-content: center; } /* three or fewer stand in the middle */
 .covers li { animation: rise .35s var(--out) backwards; animation-delay: calc(min(var(--n), 11) * 25ms); }
 .cover { display: flex; flex-direction: column; width: 100%; height: calc(100% - 6px); overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 6px 0 #c0cce6; text-align: left; transition: transform .16s var(--spring), box-shadow .16s var(--out); }
 .cover:hover { transform: translateY(-4px) rotate(-.7deg); box-shadow: 0 10px 0 #c0cce6; } .cover:active { transform: translateY(5px); box-shadow: 0 1px 0 #c0cce6; }
@@ -253,7 +253,7 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 
 @media (max-width: 620px) {
   .covers { grid-template-columns: 1fr 1fr; gap: 12px; } .cover .face { min-height: 112px; padding: 10px 12px; font-size: 1.08rem; } .cover-text { padding: 8px 12px 10px; } .cover-text strong { font-size: 1.05rem; }
-  .covers > :only-child { grid-column: 1 / -1; justify-self: center; width: min(270px, 100%); } .themes { gap: 7px; } .theme { padding-inline: .8em; font-size: .95rem; }
+  .covers:not(:has(> :nth-child(4))) { grid-template-columns: 1fr 1fr; } .covers > :only-child { grid-column: 1 / -1; justify-self: center; width: min(270px, 100%); } .themes { gap: 7px; } .theme { padding-inline: .8em; font-size: .95rem; }
 }
 @media (max-width: 389px) { .top { gap: 6px; padding-inline: 10px; } }
 @media (max-width: 350px) { .logo { font-size: 1.15rem; } }
