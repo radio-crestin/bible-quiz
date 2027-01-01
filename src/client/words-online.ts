@@ -31,6 +31,7 @@ export const ONLINE = {
   topNo: ["Nu, fără clasament", "No, don't show it"],
   topNoHint: ["Dacă alegi „Nu, fără clasament”, joci la fel, iar ceilalți nu îți văd numele. Rezultatele tale de până acum dispar din clasament. Poți schimba alegerea din „Cont”.", "If you choose “No, don't show it”, you play as usual and the others don't see your name. Your results so far leave the leaderboard. Change your choice under “Account”."],
   nameOnTop: ["Numele va apărea în clasament.", "This name will be displayed on the leaderboard."],
+  topAs: ["Vei apărea în clasament ca {name}.", "You'll be displayed on the leaderboard as {name}."],
   topOff: ["Nu apari în clasament.", "You won't be on the leaderboard."],
   // What strangers see them as, where no leaderboard does
   seenOn: ["Ceilalți jucători îți văd numele.", "The other players see your name."],

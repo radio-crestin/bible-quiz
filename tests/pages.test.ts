@@ -137,7 +137,8 @@ describe("before a game", () => {
       expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Win the map", "Quiz for points"]);
       await answer(page, "Quiz for points");
       await asksFor(page, "Who are you playing with?");
-      expect(await page.locator(".pick b").allInnerTexts()).toEqual(["With other players", "With my friends"]);
+      expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Just me", "With other players", "With my friends"]);
+      expect(await page.locator(".pick.usual b").innerText()).toBe(where === "Online" ? "Just me" : "With my friends"); // for whoever never chose, and then what they chose last
       await answer(page, "With my friends");
       await asksFor(page, "Where are your friends?");
       expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Online", "In the same room"]);
@@ -157,6 +158,7 @@ describe("before a game", () => {
     await answer(page, "Win the map");
     await asksFor(page, "Who are you playing with?");
     await page.locator(".with-what").getByText("Questions from the whole Bible").waitFor();
+    expect([await page.locator(".pick b").allInnerTexts(), await page.locator(".pick.usual b").innerText()]).toEqual([["With other players", "With my friends"], "With other players"]); // alone is a press away there
     await page.locator(".with-what button").click(); // a map that no other test waits on
     await asksFor(page, "What do you want to change?");
     await page.locator(".pick").first().click();
@@ -956,7 +958,7 @@ describe("in a game", () => {
     expect(row.score).toBeGreaterThan(500);
   })), 60_000);
 
-  test("an account from before, whose name never stood beside those words, sees it so before the lobby, and comes on with the game it then starts alone, not with older ones", () => visit((page) => withQuiz(async (quizId, board) => {
+  test("an account from before, whose name never stood beside those words, sees it so where a game alone starts, and comes on with that game, not with older ones", () => visit((page) => withQuiz(async (quizId, board) => {
     await signUp(page, "Old Oak");
     const id = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id);
     await sql(`UPDATE "user" SET "topName" = NULL WHERE id = '${id}'`);
@@ -966,16 +968,29 @@ describe("in a game", () => {
     await asksFor(page, "Which game do you want to play?");
     await answer(page, "Quiz for points");
     await asksFor(page, "Who are you playing with?");
-    await answer(page, "With other players");
-    await page.locator("form.entry").getByText("This name will be displayed on the leaderboard.").waitFor();
-    await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
-    expect(await page.inputValue("#name")).toBe("Old Oak");
-    await goIn(page);
-    await page.locator(".press button").click();
+    await page.getByText("You'll be displayed on the leaderboard as Old Oak.").waitFor();
+    await answer(page, "Just me");
     await plays(page);
     await end(page).locator(".my-rank").waitFor();
     const [row, ...more] = await board();
     expect([row.name, row.score <= 500, more]).toEqual(["Old Oak", true, []]);
+  })), 60_000);
+
+  test("or it is asked before the lobby, and then goes straight in", () => visit((page) => withQuiz(async (quizId) => {
+    await signUp(page, "Older Oak");
+    const id = await page.evaluate(async () => (await (await fetch("/api/me")).json()).id), topName = async () => (await sql(`SELECT "topName" AS name FROM "user" WHERE id = '${id}'`))[0].name;
+    await sql(`UPDATE "user" SET "topName" = NULL WHERE id = '${id}'`);
+    const waits = async () => { await page.goto(`${SITE}/en/quiz/${quizId}`); await asksFor(page, "Which game do you want to play?"); await answer(page, "Quiz for points"); await asksFor(page, "Who are you playing with?"); await answer(page, "With other players"); };
+    await waits();
+    await page.locator("form.entry").getByText("This name will be displayed on the leaderboard.").waitFor();
+    await page.waitForFunction("document.querySelector('#name').value"); // the form is there before the site has said who is signed in
+    expect([await page.inputValue("#name"), await topName()]).toEqual(["Older Oak", null]);
+    await goIn(page);
+    await page.locator(".online-lobby").waitFor();
+    expect([await called(page), await topName()]).toEqual(["Older Oak", "Older Oak"]);
+    await waits();
+    await page.locator(".online-lobby, form").first().waitFor();
+    expect([await page.locator("form").count(), await called(page)]).toEqual([0, "Older Oak"]);
   })), 60_000);
 
   test("another language keeps the player in the game with the answers they chose, and is offered where the game is elsewhere or none", () => visit(async (page) => {
@@ -2606,7 +2621,7 @@ test("a quiz's own page says its name in the browser, keeps its questions closed
   await asksFor(page, "Which game do you want to play?");
   await answer(page, "Quiz for points");
   await asksFor(page, "Who are you playing with?");
-  await answer(page, "With other players");
+  await answer(page, "Just me");
   await page.waitForURL(/\/en\/\d{6}$/);
 }));
 

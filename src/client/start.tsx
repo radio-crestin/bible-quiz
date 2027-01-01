@@ -6,11 +6,12 @@ import { drawName, isRandom } from "../shared/random";
 import type { OpenLobby } from "../shared/results";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
-import { Failed, type QuizCard, type Subject, me, quizzes, startGame } from "./api";
+import { Failed, type QuizCard, type Subject, call, me, quizzes, startGame } from "./api";
 import { Cover, Picture, TILES } from "./art";
 import { CountryList, LandMap, useShapes } from "./battle";
 import { chooseCountry, countryName, useCountry } from "./country";
 import { Credit, Source, namesSources } from "./find";
+import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
 import { back, go, useHold } from "./route";
@@ -18,10 +19,11 @@ import { tell } from "./steps";
 import { useStore } from "./store";
 import { Back, Dialog, Icon, type IconName, LanguageButton, Words, useTitle } from "./ui";
 import { counted, lang, t } from "./words";
+import { fill } from "./words-look";
 
 /** The way into a game: which one, who with, and it begins. One question on each screen, and a tap on its answer goes on by itself. */
 
-/** Alone is asked only where a quiz is somebody's own: with any other, whoever waits for players may start at once without them. */
+/** Alone is asked only about a certain quiz: behind Play, whoever waits for players may start at once without them. */
 type Who = "alone" | "room" | "apart" | "online";
 /** How somebody played last with questions at random: kept in this browser, so that one press plays the same again. `about`: a theme, or null for the whole Bible. */
 interface Last { map: boolean; who: Exclude<Who, "alone">; about: string | null }
@@ -30,6 +32,11 @@ export const lastPlayed = (): Last | null => JSON.parse(localStorage.getItem(LAS
 const ASKS = 15; // questions in a random quiz; for a map the server says how many it needs
 const ABOUT = ["people", "events", "books", "topics"] as const satisfies Theme[];
 const ENOUGH = 3; // ready quizzes of a theme, for questions from it alone
+
+/** How a certain quiz was played last, whichever it was, in this browser; whoever never chose plays alone. */
+const CHOICE = "bq:start";
+interface Choice { way: "friends" | "online" | "alone" }
+const kept = (): Choice => ({ way: "alone", ...JSON.parse(localStorage.getItem(CHOICE) ?? "{}") });
 
 /** Starts it, with other questions each time. Online it goes where somebody waits already for the same game, if there is somebody. */
 export async function playRandom(how: Last, country: Country, lobbies: OpenLobby[]) {
@@ -89,11 +96,15 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   /** The answer to what is asked: not the second press of a double tap, nor a key that is still held down. */
   const taps = (then: () => void) => (e: MouseEvent) => { if (!busy && !(e.detail > 0 && performance.now() - since.current < TOO_SOON_MS)) then(); };
 
-  const open = !quiz || quiz.public, waits = waitingFor(lobbies, how, country, quiz?.id), battle = how.map ? country : undefined;
+  // Alone nobody types a name: whoever has one that never stood beside the words that it is shown on the leaderboard sees it so here, and from then on it is.
+  const account = useStore(me), onTop = useOnTop(), named = quiz?.public && !isRandom(quiz.id) && account && onTop ? account.topName ?? account.name : "";
+  const seen = () => named && !account!.topName && void call<{ name: string }>("POST", `/api/me/name?of=${account!.id}`, { name: named, top: true }).then(({ name }) => me.value?.id === account!.id && me.set({ ...me.value, topName: name }), () => {}); // the end of the game asks, then
+  const last = kept().way, open = !quiz || quiz.public, waits = waitingFor(lobbies, how, country, quiz?.id), battle = how.map ? country : undefined;
   const start = (who: Who) => act(async () => {
     if (!quiz) return who !== "alone" && playRandom({ ...how, who }, country, lobbies);
+    localStorage.setItem(CHOICE, JSON.stringify({ way: who === "online" || who === "alone" ? who : "friends" } satisfies Choice));
     if (who === "online") return playOnline(quiz.id, { battle });
-    if (who === "alone") wakeAlone();
+    if (who === "alone") (wakeAlone(), how.map || seen());
     await startGame(quiz.id, { alone: who === "alone", apart: who === "apart", battle }).catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); });
   });
 
@@ -120,8 +131,10 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
         {game(true, <SomeMap country={country} />, t.battle, few ? t.battleFew : t.gameMapHint, few)}
         {game(false, <FourAnswers />, t.gamePoints, t.gamePointsHint)}
       </> : at === "who" ? <>
-        {open ? answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), waits && <em class="live">{counted(waits.waiting, "waiting")}</em>, true) : answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"), undefined, true)}
-        {answer("people", t.whoFriends, t.whoFriendsHint, () => on("where"))}
+        {quiz && answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"), undefined, last === "alone" || (last === "online" && !open))}
+        {open && answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), waits && <em class="live">{counted(waits.waiting, "waiting")}</em>, !quiz || last === "online")}
+        {answer("people", t.whoFriends, t.whoFriendsHint, () => on("where"), undefined, quiz !== null && last === "friends")}
+        {named && !how.map && <p class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></p>}
       </> : at === "where" ? <>
         {answer("phone", t.friendsOnline, t.friendsOnlineHint, () => void start("apart"), undefined, true)}
         {answer("people", t.friendsHere, t.friendsHereHint, () => void start("room"))}
