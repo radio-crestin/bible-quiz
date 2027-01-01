@@ -11,7 +11,7 @@ import { Graph } from "./graph";
 import { isNext } from "./keys";
 import { useLetters } from "./letters";
 import { Look } from "./film";
-import { type Live, serverNow, useHeld, useLeft } from "./live";
+import { type Live, serverNow, useHeld, useLeft, useSeconds } from "./live";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
 import { LOOKS, Sent, Told, Write, kindsOf } from "./typed";
@@ -131,11 +131,11 @@ function useRoom(scene: RefObject<HTMLElement | null>, told: boolean) {
  */
 export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, team, others }: { view: View; me: Me; live: boolean; onAnswer: (choice: number[] | string) => void; standing?: ComponentChildren; after?: ComponentChildren; goOn?: ComponentChildren; pause?: ComponentChildren; team?: ComponentChildren; others?: Others }) {
   const slide = view.slide!, { phase } = view, timed = view.movesAt! > 0 && !goOn;
-  useLeft(view.opensAt, 250);
+  useSeconds(view.opensAt);
   const open = isShown(view, serverNow()), goes = open && phase === "open";
   const told = useTold(view), result = me.result;
   const all = view.closesAt - view.opensAt;
-  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
+  const seconds = Math.min(Math.ceil(all / 1000), useSeconds(phase === "open" ? view.closesAt : 0));
   const next = useLeft(told && timed ? view.movesAt! : 0, 200);
 
   const [chosen, setChosen] = useState<number[]>([]);

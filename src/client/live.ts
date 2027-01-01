@@ -245,6 +245,18 @@ export function useLeft(until: number, every = 100): number {
   return left;
 }
 
+/** The seconds left until then by the server's clock, each drawn once, as it comes: a screen with a countdown has nothing to do in between. */
+export function useSeconds(until: number): number {
+  const [, draw] = useState(0);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = () => { const left = until - serverNow(); if (left > 0) timer = setTimeout(() => (draw((n) => n + 1), next()), (left % 1000 || 1000) + 1); };
+    next();
+    return () => clearTimeout(timer);
+  }, [until]);
+  return Math.ceil(Math.max(0, until - serverNow()) / 1000);
+}
+
 /** Keeps the screen lit while a game is on, where the browser can. */
 export function useAwake() {
   useEffect(() => {

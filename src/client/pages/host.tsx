@@ -9,7 +9,7 @@ import { type QuizCard, changeGame, loadMe, me, quizzes, startGame, takePlace, w
 import { Window } from "../art";
 import { Reading, Verse, Why } from "../bible";
 import { played } from "../install";
-import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
+import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useSeconds, useLive } from "../live";
 import { isNext } from "../keys";
 import { CopyLink, WhatsApp } from "../online";
 import { openProjector } from "../projector";
@@ -164,7 +164,7 @@ export function PickQuiz({ code, alone, onClose }: { code: string; alone?: boole
 
 /** The seconds left until the game takes this step by itself. */
 function Countdown({ until }: { until: number }) {
-  return <b class="countdown" aria-hidden="true">{Math.ceil(useLeft(until, 200) / 1000)}</b>;
+  return <b class="countdown" aria-hidden="true">{useSeconds(until)}</b>;
 }
 
 /** Before the start: how people come in, who came, and the big screen. All that is set once is in the settings. */

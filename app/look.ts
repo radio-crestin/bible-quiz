@@ -30,6 +30,10 @@ export interface Look {
   even?: boolean;
   /** The stage's rays of light are drawn in it. */
   rays?: boolean;
+  /** Its corners, in hundredths of its width and height, where it is no box. */
+  shape?: [x: number, y: number][];
+  /** It opens as a circle from a point of it, in parts of its width and height; and what colour most of it has. */
+  opens?: { x: number; y: number; ms: number; ease: string; colour?: string };
   scroll?: "x" | "y"; fixed?: boolean; lines?: number; fit?: "contain" | "cover";
   before?: Look; after?: Look; content?: string;
 }
@@ -191,11 +195,17 @@ class Reading {
     const all = words(value), [top = "0", right = top, bottom = top, left = right] = all;
     for (const [edge, its] of [["Top", top], ["Right", right], ["Bottom", bottom], ["Left", left]] as const) this.set(`${name}${edge}${end}`, its);
   }
+  /** A gradient in a phone's own words: lengths in points, and each colour once for each of its places. */
+  gradient(layer: string): string {
+    const plain = layer.replace(/(-?[\d.]+)(em|rem|vmax|vmin|vw|dvh)\b/g, (one) => `${this.px(one)}px`).replace(/calc\([^()]*\)/g, (one) => { const px = this.px(one); return typeof px === "number" ? `${px}px` : px ?? "0px"; }).replace(/ 0(?=[ ,)])/g, " 0%");
+    const [, how, inner] = /^([\w-]+)\((.*)\)$/s.exec(plain)!, stops = words(inner!, /,/).flatMap((stop) => { const [colour, from, to] = words(stop); return to && /^(#|rgb|[a-z]+$)/.test(colour!) && /^-?[\d.]/.test(from!) ? [`${colour} ${from}`, `${colour} ${to}`] : [stop]; });
+    return `${how}(${stops.join(", ")})`;
+  }
   background(value: string) {
     const layers = words(value, /,/), images = layers.filter((layer) => /^(linear|radial)-gradient\(/.test(layer)), last = words(layers.at(-1)!), { box } = this.look;
     delete box.experimental_backgroundImage;
     if (value.startsWith("repeating-conic-gradient(")) return void (this.look.rays = true);
-    if (images.length) box.experimental_backgroundImage = images.map((layer) => layer.replace(/\)[^)]*$/, ")").replace(/(-?[\d.]+)(em|rem|vmax|vmin|vw|dvh)\b/g, (one) => `${this.px(one)}px`).replace(/calc\([^()]*\)/g, (one) => { const px = this.px(one); return typeof px === "number" ? `${px}px` : px ?? "0px"; }).replace(/ 0(?=[ ,)])/g, " 0%")).join(", ");
+    if (images.length) box.experimental_backgroundImage = images.map((layer) => this.gradient(layer.replace(/\)[^)]*$/, ")"))).join(", ");
     const colour = last.find((word) => /^#|^rgb|^hsl|^(white|black|transparent|currentColor)$/i.test(word) || word === "none");
     if (colour === "none" || (!colour && !images.length)) delete box.backgroundColor;
     else if (colour) box.backgroundColor = /currentcolor/i.test(colour) ? this.env.text.color : colour;
@@ -229,6 +239,7 @@ class Reading {
       case "grid-template-rows": case "grid-auto-rows": this.lines = value; return;
       case "grid-auto-flow": this.flow = value; return;
       case "grid-auto-columns": this.wide = value; return;
+      case "clip-path": { if (value.startsWith("polygon(")) return void (this.look.shape = words(value.slice(8, -1), /,/).map((one) => words(one).map(parseFloat) as [number, number])); const [, radius, x, y] = /^circle\((\S+) at ([\d.]+)% ([\d.]+)%\)$/.exec(value) ?? []; if (radius) this.look.opens = parseFloat(radius) ? { x: Number(x) / 100, y: Number(y) / 100, ms: 550, ease: "cubic-bezier(.2, .8, .3, 1)", colour: env.vars["--s0"] } : undefined; return; }
       case "list-style": if (value === "decimal") this.look.numbered = true; return;
       case "text-wrap": text.textWrap = value; return;
       case "order": this.look.order = Number(value); return;
@@ -524,10 +535,10 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   const least = parent?.row ? "minWidth" : "minHeight";
   if (box.flexBasis === 0 && box.flexGrow > 0 && box[least] < node.world.screen.height / 3) box[least] = 0;
   box.position ??= "static";
-  // Whether its height is known before what is in it. The phone keeps what it once worked out for a part that shares the height, also when what it is in has one only now (":has(.turn)"): said a little otherwise, it works it out anew.
-  const firm = typeof box.height === "number" || Boolean(around?.look.firm && !parent?.row && box.flexBasis === 0 && box.flexGrow > 0);
-  if (firm) look.firm = true;
-  if (!parent?.row && box.flexBasis === 0 && !around?.look.firm) box.flexBasis = 0.01;
+  // Whether its height is known before what is in it. The phone works out only once where the growing of a part begins, and keeps it when the part around it gets a height later (":has(.turn)"); said as a height, it is read each time.
+  const shared = Boolean(around?.look.firm && !parent?.row && box.flexBasis === 0 && box.flexGrow > 0);
+  if (typeof box.height === "number" || shared) look.firm = true;
+  if (shared && box.height === undefined) Object.assign(box, { height: 0, flexBasis: "auto" });
   if (its.as) (look as Look & { as?: string }).as = its.as;
   const line = its.line === undefined || its.line === "inherit" ? base.line : /^[\d.]+$/.test(its.line) ? Number(its.line) : (reading.px(its.line) as number | undefined) !== undefined ? `${reading.px(its.line)}` : base.line;
   text.lineHeight = Math.round((typeof line === "number" ? line * text.fontSize : Number(line)) * 10) / 10;

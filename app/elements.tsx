@@ -3,11 +3,12 @@
 import { Children, Fragment, cloneElement, type ReactElement, type ReactNode, createContext, isValidElement, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Image, Keyboard, Pressable, ScrollView, Text, TextInput, type TextInputInstance, View } from "react-native";
 import Animated, { cubicBezier, steps } from "react-native-reanimated";
-import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import Svg, { Circle, G, Path, Polygon, Rect } from "react-native-svg";
 import { leaves, windows } from "./browser";
 import { htmlOf } from "./html";
 import { Handle, type Made, type Moving } from "./handle";
 import { type Look, type Node, type Play, type Way, type World, meets, nodeOf, playOf } from "./look";
+import { Moves, steadyOf } from "./moves";
 import { localPicture } from "./pictures";
 import { Rays } from "./rays";
 import { Sky } from "./sky";
@@ -153,8 +154,28 @@ function inside(node: Node, me: Handle, children: ReactNode): ReactNode {
   return <>{me.made.filter((one) => one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}{before && <Extra key="before" look={before} />}{placed}{after && <Extra key="after" look={after} />}{me.made.filter((one) => !one.view).map((one) => <Thrown key={one.key} one={one} up={node} />)}</>;
 }
 /** What a style sheet adds before or after what is in an element. */
-const Extra = ({ look }: { look: Look }) => (look.rays ? <View pointerEvents="none" style={{ ...look.box, ways: undefined } as object}><Rays size={Number(look.box.width)} /></View> : look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
+const Light = ({ look: { box: { ways: _, ...box } } }: { look: Look }) => <View pointerEvents="none" style={box}><Rays size={Number(box.width)} /></View>;
+const Extra = ({ look }: { look: Look }) => (look.rays ? <Light look={look} /> : look.box.ways || look.box.goes ? <Animated.View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</Animated.View> : <View style={boxOf(look)}>{look.content ? <Text style={look.text}>{look.content}</Text> : null}</View>);
 
+/** One colour in a shape of its own, also where that reaches out of its box. */
+function Shape({ look }: { look: Look }) {
+  const { backgroundColor, ...box } = boxOf(look), [xs, ys] = [0, 1].map((n) => look.shape!.map((one) => one[n]!)) as [number[], number[]], [left, top] = [Math.min(...xs), Math.min(...ys)], [wide, high] = [Math.max(...xs) - left, Math.max(...ys) - top];
+  return (
+    <Animated.View pointerEvents="none" style={box}>
+      <Svg style={{ position: "absolute", left: `${left}%`, top: `${top}%` }} width={`${wide}%`} height={`${high}%`} viewBox={`${left} ${top} ${wide} ${high}`} preserveAspectRatio="none"><Polygon points={look.shape!.map((one) => one.join(",")).join(" ")} fill={backgroundColor} /></Svg>
+    </Animated.View>
+  );
+}
+/** A colour that spreads from a point over the whole of its place, as a verdict does over the screen: first the plain colour as a growing disc, then its own shades in it. */
+function Spread({ look: { box, opens } }: { look: Look }) {
+  const { screen } = useContext(Worlds), { x, y, ms, ease, colour } = opens!, r = Math.hypot(Math.max(x, 1 - x) * screen.width, Math.max(y, 1 - y) * screen.height), { backgroundColor, experimental_backgroundImage, ...place } = box;
+  return (
+    <View pointerEvents="none" style={{ ...place, overflow: "hidden" }}>
+      <Animated.View style={{ position: "absolute", left: x * screen.width - r, top: y * screen.height - r, width: 2 * r, height: 2 * r, borderRadius: r, backgroundColor: colour, animationName: { from: { transform: [{ scale: 0 }] } }, animationDuration: ms, animationTimingFunction: curve(ease) }} />
+      <Animated.View style={{ position: "absolute", inset: 0, backgroundColor, experimental_backgroundImage, animationName: { from: { opacity: 0 } }, animationDelay: ms / 2, animationDuration: ms / 2, animationFillMode: "backwards" }} />
+    </View>
+  );
+}
 /** What code itself put here, on its way: app/handle.ts. */
 function Thrown({ one, up }: { one: Made; up: Node }) {
   if (one.view) return one.view() as ReactNode;
@@ -254,6 +275,9 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   const spoken = heard(tag, props), id = props.id ?? props.class, native = (one: any) => { me.native = one; };
   const lift = (what: ReactNode) => (look.fixed && what ? <Lifted><Where.Provider value={up}>{what}</Where.Provider></Lifted> : what);
   if (look.hidden) return null;
+  if (look.shape) return <Shape look={look} />;
+  if (look.rays) return <Light look={look} />;
+  if (look.opens) return <Spread key={`${look.opens.x} ${look.opens.y}`} look={look} />;
   if (tag === "br") return <Text>{"\n"}</Text>;
   if (look.mode === "contents") return <Where.Provider value={boxed}>{inside(node, me, children)}</Where.Provider>;
   const boxy = look.mode !== "block" || (look.box.width !== undefined && look.box.height !== undefined) || look.box.position === "absolute";
@@ -262,6 +286,8 @@ export function Part({ tag, children: written, dangerouslySetInnerHTML: html, re
   const moves = Boolean(ref) || world.moving.has(tag) || node.classes.some((name) => world.moving.has(`.${name}`));
   if (line && !isDrawn(look) && !acts && !moves) return lift(<Text ref={native} testID={id} {...spoken} style={[look.text, boxOf(look)]} numberOfLines={look.lines}><Where.Provider value={worded}>{keyed(all)}</Where.Provider></Text>);
   const what = <Where.Provider value={boxed}><Labels.Provider value={tag === "label" ? label.current : null}>{line ? <Line node={node} me={me}>{keyed(all)}</Line> : inside(node, me, children)}</Labels.Provider></Where.Provider>;
+  const steady = me.play && !acts ? steadyOf((me.play.drawn ??= playOf(me.play, node))) : null;
+  if (steady) { const { ways: _, goes: __, ...still } = look.box; return lift(<Moves ref={native} style={still} {...steady}>{what}</Moves>); }
   const style = me.play ? { ...boxOf(look), ...playing(me.play, node) } : boxOf(look);
   if (acts) {
     const keys = { ref: native, testID: id, ...spoken, disabled: props.disabled, onPress: act, onPressIn: () => press(true), onPressOut: () => press(false), hitSlop: 4, style };
@@ -298,7 +324,7 @@ export function Picture({ tag: _, src, alt, ref, ...props }: Props) {
   const { node: { look } } = useNode("img", props), [ratio, setRatio] = useState<number>(), source = useMemo(() => localPicture(src), [src]), box = boxOf(look);
   if (look.hidden || !src) return null;
   const known = props.width && props.height ? Number(props.width) / Number(props.height) : ratio;
-  return <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={[box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box]} />;
+  return <Image ref={ref} source={source} alt={alt || undefined} aria-hidden={alt ? undefined : true} resizeMode={look.fit ?? "contain"} resizeMethod="resize" fadeDuration={0} onLoad={({ nativeEvent: { source: { width, height } } }) => setRatio(width / height)} style={[box.height === undefined && box.aspectRatio === undefined && { aspectRatio: known }, box]} />;
 }
 
 const KEYBOARD: Record<string, string> = { email: "email-address", number: "number-pad", tel: "phone-pad", url: "url", search: "web-search" };

@@ -10,7 +10,7 @@ import { me } from "./api";
 import { Logo, OptionIcon, TILES } from "./art";
 import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
-import { type Link as LinkState, isFrozen, serverNow, useLeft } from "./live";
+import { type Link as LinkState, isFrozen, serverNow, useSeconds } from "./live";
 import { address, back, hold, path } from "./route";
 import { store, useStore } from "./store";
 import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
@@ -290,7 +290,7 @@ export function useCount(to: number, from: number, ms: number, delay = 0): numbe
 
 /** The time a player still has to answer the open question: the same bar as in the game, in a window of its own. */
 export function TimeLeft({ view }: { view: View }) {
-  const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), Math.ceil(useLeft(view.closesAt, 100) / 1000));
+  const all = (view.closesAt - view.opensAt) / 1000, left = Math.min(Math.ceil(all), useSeconds(view.closesAt));
   return <TimeBar way="goes" since={view.opensAt} until={view.closesAt}><b>{left}</b></TimeBar>;
 }
 

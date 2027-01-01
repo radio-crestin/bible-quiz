@@ -7,7 +7,7 @@ import { cues } from "../cues";
 import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
-import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
+import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useSeconds, useLive } from "../live";
 import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
@@ -296,7 +296,7 @@ function Question({ view }: { view: View }) {
   const open = isShown(view, serverNow());
   const held = useHeld(view), told = phase === "reveal" && !held;
   const all = view.closesAt - view.opensAt;
-  const seconds = Math.min(Math.ceil(all / 1000), Math.ceil(useLeft(phase === "open" ? view.closesAt : 0, 100) / 1000));
+  const seconds = Math.min(Math.ceil(all / 1000), useSeconds(phase === "open" ? view.closesAt : 0));
   const goes = open && phase === "open", hurry = goes && seconds <= 5;
   const long = pick(slide.reference ?? { ro: "", en: "" }, lang.value).length > 36;
   const right = (n: number) => slide.correct!.includes(n);

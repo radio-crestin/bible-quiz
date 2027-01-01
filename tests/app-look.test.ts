@@ -1,0 +1,91 @@
+// What the website's own style sheets become in the app for phones: app/css.ts reads them, app/look.ts says what each element looks like.
+import { expect, test } from "bun:test";
+import { type Sheet, read, usual } from "../app/css";
+import { linesOf } from "../app/measure";
+import { type Node, type Screen, nodeOf, sum, worldOf } from "../app/look";
+import { sheetOf } from "../app/sheets";
+
+const PHONE: Screen = { width: 400, height: 800, top: 50, right: 0, bottom: 30, left: 0 };
+const made = (css: string, screen = PHONE) => worldOf(read(css, usual()), screen);
+/** The look of the last of these, each in the one before it: ["ul", "people"], ["li"]. */
+const last = (world: ReturnType<typeof made>, ...all: [tag: string, named?: string, attrs?: Record<string, string>, style?: Record<string, unknown>][]) => all.reduce<Node | null>((up, [tag, named, attrs, style]) => nodeOf(up, world, tag, named, attrs, style), null)!.look;
+
+test("lengths are worked out for this screen", () => {
+  const px = (text: string, size = 18) => sum(text, PHONE, size)?.px;
+  expect(px("2rem")).toBe(36);
+  expect(px("1.5em", 20)).toBe(30);
+  expect(px("calc(100vw - 2 * 16px)")).toBe(368);
+  expect(px("clamp(1.5rem, 4dvh, 2.35rem)")).toBe(32);
+  expect(px("max(10px, env(safe-area-inset-top))")).toBe(50);
+  expect(sum("calc(-100% + 1.1em)", PHONE, 20)).toEqual({ part: -100, px: 22 });
+});
+
+test("the rule that counts is the one that would count in a browser", () => {
+  const world = made(".b { color: #111; } .a .b { color: #222; } .b { color: #333; } :is(body.page, body.desk) .c { color: #444; } .c { color: #555; } p { color: #666; }");
+  expect(last(world, ["div", "a"], ["p", "b"]).text.color).toBe("#222");
+  expect(last(world, ["div"], ["p", "b"]).text.color).toBe("#333");
+  expect(last(world, ["body", "page"], ["p", "c"]).text.color).toBe("#444");
+  expect(last(world, ["body", "stage"], ["p", "c"]).text.color).toBe("#555");
+  expect(last(world, ["div"], ["p", "", undefined, { color: "#777" }]).text.color).toBe("#777");
+});
+
+test("what is in an element, and what stands beside it, can be asked for", () => {
+  const world = made(".way:has(:checked) { opacity: .5; } li + li { border-top: 2px solid #abc; } .x > :first-child { flex: 1; } li:nth-child(2) { z-index: 4; }");
+  expect(last(world, ["label", "way"]).box.opacity).toBeUndefined();
+  expect(last(world, ["label", "way", { ":has": "|:checked|" }]).box.opacity).toBe(0.5);
+  expect(last(world, ["ul"], ["li", "", { ":first-child": "" }]).box.borderTopWidth).toBeUndefined();
+  const second = last(world, ["ul"], ["li", "", { ":after": "li.mine", ":nth-child(2)": "" }]).box;
+  expect([second.borderTopWidth, second.borderTopColor, second.zIndex]).toEqual([2, "#abc", 4]);
+  expect(last(world, ["div", "x"], ["span", "", { ":first-child": "" }]).box.flexGrow).toBe(1);
+  expect(world.wanted.has(":checked") && world.beside.has("li") && world.lined.has(".x")).toBe(true);
+});
+
+test("words take the look of what they are in, and nothing else does", () => {
+  const world = made(".card { color: #123; font: 600 1rem Atkinson; padding: 8px; } h1 { font-size: 40px; } .says h1 { font: inherit; }");
+  const words = last(world, ["div", "card"], ["p"], ["b"]);
+  expect([words.text.color, words.text.fontWeight, words.box.paddingTop]).toEqual(["#123", "900", undefined]);
+  expect(last(world, ["div", "card says"], ["h1"]).text.fontSize).toBe(18);
+  expect(last(world, ["div"], ["a"]).text.textDecorationLine).toBe("underline");
+});
+
+test("places: rows, grids, turns, and what has no place of its own", () => {
+  const world = made(".menu { display: grid; grid-auto-flow: column; } .track { display: contents; } .two { display: grid; grid-template-columns: 1fr 380px; } .late { order: 1; } .wide { grid-column: 1 / -1; } .turn { position: static; } .up { position: relative; } .over { position: absolute; inset: 0; }");
+  expect(last(world, ["nav", "menu"], ["div", "track"], ["a"]).box.flexGrow).toBe(1);
+  expect(last(world, ["div", "two"]).columns).toEqual([{ flex: 1 }, { width: 380 }]);
+  expect([last(world, ["div", "two"], ["p", "late"]).order, last(world, ["div", "two"], ["p", "wide"]).whole]).toEqual([1, true]);
+  expect(["turn", "up", "over"].map((name) => last(world, ["div", name]).box.position)).toEqual(["static", "relative", "absolute"]);
+});
+
+test("a part that shares a height begins at nothing, whatever its floor, and is worked out anew when the height is known", () => {
+  const world = made(".play { display: flex; flex-direction: column; } .play:has(.turn) { height: 800px; } .turn { flex: .35 1 0; min-height: 84px; }");
+  const [free, known] = [undefined, { ":has": "|.turn|" }].map((has) => last(world, ["div", "play", has as Record<string, string>], ["div", "turn"]).box);
+  expect([free!.minHeight, free!.flexGrow, free!.height]).toEqual([0, 0.35, undefined]);
+  expect([known!.height, known!.flexBasis]).toEqual([0, "auto"]);
+});
+
+test("gradients are said as a phone takes them", () => {
+  const { box } = last(made(".wash { --s1: #123456; background: radial-gradient(circle at 104% -4%, var(--s1) 0 48vmax, #0000 calc(48vmax + 1px)), linear-gradient(118deg, #222 0 32%, #0000 calc(32% + 1px)), #333; }"), ["div", "wash"]);
+  expect(box.experimental_backgroundImage).toStartWith("radial-gradient(circle at 104% -4%, #123456 0%, #123456 384px, #0000 385px), linear-gradient(118deg, #222 0%, #222 32%");
+  expect(box.backgroundColor).toBe("#333");
+});
+
+test("Android's letters are as large as the website's, not a dot larger", () => {
+  const size = last(made("p { font-size: 18px; }", { ...PHONE, dots: 2.625 }), ["p"]).text.fontSize as number;
+  expect(Math.ceil(size * 2.625)).toBe(47); // 47.25 of them, which React Native alone would make 48
+});
+
+test("lines are counted as they will be drawn", () => {
+  expect(linesOf("one", 20, 300)).toBe(1);
+  expect(linesOf("one\ntwo", 20, 300)).toBe(2);
+  expect(linesOf("What was the man to do in the Garden of Eden?", 42, 355)).toBe(3);
+  expect(linesOf("unbreakable", 60, 100)).toBe(Infinity);
+});
+
+test("all of the website's own style sheets can be read", async () => {
+  const sheet: Sheet = await sheetOf(), world = worldOf(sheet, PHONE);
+  expect(sheet.rules.length).toBeGreaterThan(1500);
+  for (const [tag, named] of [["div", "play"], ["button", "tile pink"], ["button", "btn big"], ["div", "card"], ["dialog", ""], ["header", "top"]] as const) {
+    const { box, text } = nodeOf(nodeOf(null, world, "body", "stage"), world, tag, named).look;
+    for (const [name, value] of Object.entries({ ...box, ...text })) if (typeof value === "number") expect([name, Number.isFinite(value)]).toEqual([name, true]);
+  }
+});
