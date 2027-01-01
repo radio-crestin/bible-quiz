@@ -52,6 +52,7 @@ import { sourceOf } from "./source";
 import { meeting, roomOf } from "./stubs";
 import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
+import { onTrial } from "./trial";
 import { chapterIn } from "./verses";
 import { version } from "../../server.json";
 
@@ -124,6 +125,8 @@ app.use("*", async (c, next) => {
   await next();
   if (c.env.WEBMCP_TRIAL && c.res.headers.get("content-type")?.startsWith("text/html")) c.res.headers.append("origin-trial", c.env.WEBMCP_TRIAL);
 });
+
+app.use("*", onTrial);
 
 // The proofs that this address is ours, for the directories that list the tools: ChatGPT's, and the open MCP registry.
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
@@ -760,7 +763,7 @@ const readable = (c: Context<App>, text: string, type: string, more: Record<stri
   return c.body(text, 200, { "content-type": `${type}; charset=utf-8`, ...headers });
 };
 const placeOf = (c: Context<App>) => ({ env: c.env, home: homeOf(c) });
-app.get("/robots.txt", (c) => readable(c, robotsTxt(homeOf(c)), "text/plain"));
+app.get("/robots.txt", (c) => readable(c, robotsTxt(homeOf(c), Boolean(c.env.TRIAL_OF)), "text/plain"));
 app.get("/llms.txt", async (c) => (await mayLook(c), readable(c, await llmsTxt(placeOf(c)), "text/plain")));
 app.get("/sitemap.xml", async (c) => (await mayLook(c), readable(c, await sitemap(placeOf(c)), "application/xml")));
 /** What a phone or a computer calls the app once it is installed. In English every domain's is the same file. */
