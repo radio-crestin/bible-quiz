@@ -25,11 +25,19 @@ const STEPS: Step[] = ["verses", "questions", "choosing"];
  */
 export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step[] | null }) {
   const box = useRef<HTMLTextAreaElement>(null), ready = wish.trim().length > 2 && !busy;
-  useLayoutEffect(() => {
+  const grow = () => {
     const { style, scrollHeight } = box.current!;
     style.height = "0";
     style.height = `${box.current!.scrollHeight || scrollHeight}px`;
-  }, [wish]);
+  };
+  useLayoutEffect(grow, [wish]);
+  useEffect(() => {
+    let width = 0; // its lines break elsewhere once it is wider or narrower, or the site's letters have come
+    const seen = new ResizeObserver(([at]) => at!.contentRect.width !== width && ((width = at!.contentRect.width), grow()));
+    seen.observe(box.current!);
+    void document.fonts?.ready.then(() => box.current && grow());
+    return () => seen.disconnect();
+  }, []);
   const now = works?.at(-1), names = { verses: t.stepVerses, questions: t.stepQuestions, choosing: t.stepChoosing };
   const isDone = (step: Step) => step !== now && Boolean(works?.includes(step)); // a quick search passes over some: those are never ticked
   return (
@@ -51,10 +59,14 @@ export function WishBox({ wish, onWish, onSend, busy = false, works }: { wish: s
   );
 }
 
+/** The way to the page where people put a quiz together themselves. */
+const MakeOwn = () => <a class="make-own" href="/make" aria-label={t.create} title={t.create}><Icon name="plus" />{t.createShort}</a>;
+
 /** What else people could want: each a tap, and the quiz is on its way. */
-export const Ideas = ({ onSend, busy }: { onSend: (wish: string) => void; busy?: boolean }) => (
+export const Ideas = ({ onSend, busy, own }: { onSend: (wish: string) => void; busy?: boolean; /** Ends with the way to a quiz of their own. */ own?: boolean }) => (
   <div class="ideas" role="group" aria-label={t.ideas}>
     {[t.wishOne, t.wishTwo, t.wishThree].map((idea) => <button key={idea} type="button" disabled={busy} onClick={() => onSend(idea)}>{idea}</button>)}
+    {own && <MakeOwn />}
   </div>
 );
 /** Why there are no questions, and the way on: signing in, or an email to us for more a day. */
@@ -80,8 +92,8 @@ export function Create() {
     <section class="create" aria-labelledby="create">
       <h2 id="create">{t.create}</h2>
       {ai === false
-        ? <div class="ideas"><a href="/make"><Icon name="search" />{t.make}</a></div>
-        : <><WishBox wish={wish} onWish={typed.set} onSend={send} busy={ai === null} /><Ideas onSend={send} busy={ai === null} /><WishGoes /></>}
+        ? <div class="ideas"><MakeOwn /></div>
+        : <><WishBox wish={wish} onWish={typed.set} onSend={send} busy={ai === null} /><Ideas own onSend={send} busy={ai === null} /></>}
     </section>
   );
 }

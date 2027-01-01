@@ -27,7 +27,6 @@ export function Home() {
           <TrialNote />
           <MyGames />
           <section class="hero-says">
-            <figure><blockquote>{lang.value === "ro" ? `„${t.heroTitle}”` : `“${t.heroTitle}”`}</blockquote><figcaption>{t.heroVerse}</figcaption></figure>
             <h1>{t.heroLead}</h1>
           </section>
           <div class="play-now"><Crowd /><a class="btn huge" href="/play">{t.startGame}</a></div>

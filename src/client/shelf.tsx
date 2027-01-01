@@ -17,10 +17,9 @@ export function Shelf() {
     <div class="home">
       <WaitingNow title={t.waitingNow} />
       <Create />
-      <h2 id="pick">{t.pickOne}</h2>
       <Find keep>
         {(some, told) => (
-          <ul class="covers" aria-labelledby="pick">
+          <ul class="covers" aria-label={t.pickOne}>
             {some.map((q, i) => ({ q, i, src: pictureOf(q.id) })).map(({ q, i, src }) => (
               <li key={q.id} style={{ "--n": i % 24 }}>
                 <button type="button" class="cover" onClick={() => setOpen(q)}>

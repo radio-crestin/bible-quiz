@@ -12,12 +12,12 @@ import { Ways } from "../start";
 import { go, onceSettled, useHold } from "../route";
 import { Icon, Loading, Page } from "../ui";
 import { lang, counted, num, t } from "../words";
-import { fill } from "../words-look";
+import { fill, whole } from "../words-look";
 import { Login } from "./account";
 
 const unnamed = (): Text => ({ ro: "Concursul meu", en: "My quiz" });
 
-/** A quiz of one's own from the questions that are here: they say what they want and see what was chosen; once it is made, the next page asks how to play it. */
+/** A quiz of one's own: its name, then its questions, ours or their own; once it is made, the next page asks how to play it. Who would rather say what they want has a box for it above, and sees what was chosen: always so when they come with a wish, or to /make?describe. */
 export function Make() {
   const who = useWho(), ai = useAI();
   if (who === undefined || ai === null) return <Page title={t.create}><Loading /></Page>;
@@ -33,6 +33,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const [changes, setChanges] = useState<Item | null>(null); // the question of theirs that is being changed
   const [justCame, setJustCame] = useState(""); // the last question they added
   const [steps, setSteps] = useState<Step[]>([]); // what was done for the wish so far, and last what is being done now
+  const [describes, setDescribes] = useState(() => ai && (Boolean(draft.wish) || new URLSearchParams(location.search).has("describe")));
+  const unfolded = useRef(false);
+  useLayoutEffect(() => void (unfolded.current && document.querySelector<HTMLElement>("#wish")?.focus()), [describes]);
   const wishes = useAct(), saves = useAct();
   const result = useRef<HTMLHeadingElement>(null);
   const put = (part: Partial<Draft> | ((now: Draft) => Partial<Draft>)) => setDraft((now) => ({ ...now, ...(typeof part === "function" ? part(now) : part) }));
@@ -44,11 +47,14 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   useEffect(() => {
     if (came === seen.current || wishes.busy) return;
     seen.current = came;
-    result.current?.scrollIntoView({ block: "start" });
+    result.current?.closest(".card")?.scrollIntoView({ block: "start" });
     result.current?.focus({ preventScroll: true });
   }, [came, wishes.busy]);
 
   const { wish, title, list, said } = draft;
+  // With a keyboard at hand they type the name at once. On a phone its keyboard would cover what comes after it.
+  const name = useRef<HTMLInputElement>(null);
+  useEffect(() => void (!describes && !list.length && !title.ro && !title.en && matchMedia("(hover: hover) and (pointer: fine)").matches && name.current?.focus()), []);
   const send = (wish: string) => wishes.act(async () => {
     setUndo(null);
     setSteps([]);
@@ -111,9 +117,9 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
   const isFull = list.length >= LIMITS.slides;
   const addRow = <button type="button" class="add-row" ref={adder} disabled={isFull} onClick={() => setAdds("ours")}><Icon name="plus" /><span><b>{t.addOne}</b><small>{isFull ? t.isFull : t.addOneHint}</small></span></button>;
   return (
-    <Page title={t.create} lead={ai ? undefined : t.makeLeadByHand}>
+    <Page title={whole(t.create)} lead={describes ? undefined : t.makeLeadByHand}>
       <div class="make">
-        {ai && (
+        {describes && (
           <section class="create">
             <WishBox wish={wish} onWish={(wish) => put({ wish })} onSend={(wish) => void send(wish)} busy={works} works={works ? steps : null} />
             <div role="status">{!works && said.none && <p class="notice-box">{list.length ? t.wishKept : t.wishNone}</p>}</div>
@@ -124,22 +130,24 @@ function Maker({ by, ai }: { by: string; ai: boolean }) {
         )}
         {/* While the questions are looked for, there is only the search. What they had, and what they typed below, is there again once it ends. */}
         <div class="make" hidden={works}>
-          {(list.length > 0 || undo) && (
-            <section class="card">
-              <h2 ref={result} tabIndex={-1}>{t.picked} ({num(list.length)})</h2>
-              {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
-              <label>{t.quizName}<input value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })} /></label>
-              <ol class="picked">
-                {rows}
-              </ol>
-              {addRow}
-              <div class="make-end">
-                {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
-                <button type="button" class="btn big" disabled={saves.busy || !list.length} onClick={() => void create()}>{t.createIt}</button>
-              </div>
-            </section>
-          )}
-          {!list.length && !undo && addRow}
+          <section class="card">
+            <label class="quiz-name">{t.quizName}
+              <input
+                value={pick(title, lang.value)} maxLength={LIMITS.title} placeholder={pick(unnamed(), lang.value)} autoComplete="off" enterKeyHint="next" ref={name}
+                onInput={(e) => put({ named: Boolean(e.currentTarget.value), title: { ro: e.currentTarget.value, en: e.currentTarget.value } })}
+                onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) (e.preventDefault(), !isFull && setAdds("ours")); }}
+              />
+            </label>
+            <h2 ref={result} tabIndex={-1}>{t.picked}{list.length > 0 && ` (${num(list.length)})`}</h2>
+            {said.few && <p class="notice-box" role="status">{fill(said.few[0] === MOST_CHOSEN ? t.wishMost : t.wishFew, { n: num(said.few[0]), of: num(said.few[1]) })}</p>}
+            {rows.length > 0 && <ol class="picked">{rows}</ol>}
+            {addRow}
+            {ai && !describes && <button type="button" class="link describe" onClick={() => ((unfolded.current = true), setDescribes(true))}><Icon name="spark" />{t.makeDescribed}</button>}
+            <div class="make-end">
+              {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
+              <button type="button" class="btn big" disabled={saves.busy || !list.length} onClick={() => void create()}>{t.createIt}</button>
+            </div>
+          </section>
         </div>
       </div>
       {adds && (
