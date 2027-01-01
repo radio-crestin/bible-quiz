@@ -274,10 +274,18 @@ describe("a quiz whose maker shared its link", () => {
     expect([await opens(), await listed()]).toEqual([SHUT, false]);
     expect((await set(false, owner, saved.body.version)).body).toMatchObject({ hidden: false, standing: "public" });
     expect([await opens(), await listed()]).toEqual([OPEN, true]);
+    // Changed by its maker while it is hidden, it waits to be read again: shown, it is not in the list until it is approved.
+    await set(true);
+    const other = (await ana.send("PUT", `/api/quizzes/${id}`, { version: saved.body.version, quiz: quizOf([slide(crypto.randomUUID())], title) })).body;
+    expect(other.shared).toMatchObject({ standing: "waiting", hidden: true });
+    expect((await set(false, owner, other.version)).body).toMatchObject({ hidden: false, standing: "waiting" });
+    expect([await opens(), await listed()]).toEqual([OPEN, false]);
+    expect((await owner.send("POST", `/api/admin/quizzes/${id}/approve`, { version: other.version })).status).toBe(200);
+    expect(await listed()).toBe(true);
     // Hidden, its maker no longer wants it public: then it doesn't go back there.
     await set(true);
     await ana.send("PUT", `/api/quizzes/${id}/share`, false);
-    expect((await set(false, owner, saved.body.version)).body).toMatchObject({ hidden: false, standing: "private" });
+    expect((await set(false, owner, other.version)).body).toMatchObject({ hidden: false, standing: "private" });
     expect(await listed()).toBe(false);
   });
 

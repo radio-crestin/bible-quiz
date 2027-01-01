@@ -49,13 +49,15 @@ interface Row { id: string; owner_id: string | null; public: number; version: nu
 const COLUMNS = { id: quizzes.id, owner_id: quizzes.ownerId, public: quizzes.public, version: quizzes.version, data: quizzes.data, share: quizzes.share, share_why: quizzes.shareWhy, linked: quizzes.linked, hidden: quizzes.hidden };
 export const standingOf = (row: Pick<Row, "public" | "share">): Standing => (row.public ? "public" : row.share === "waiting" || row.share === "refused" ? row.share : "private");
 const sharedOf = (row: Pick<Row, "public" | "share" | "share_why" | "linked" | "hidden">): Shared => ({ standing: standingOf(row), asked: Boolean(row.public) || row.share !== null, ...(row.share_why && { why: row.share_why }), ...(row.linked && { link: true }), ...(row.hidden && { hidden: true }) });
+/** In the public list, or going back there once the owner shows it again. */
+const FOR_ALL = sql`(${quizzes.public} = 1 OR (${quizzes.hidden} = 'public' AND ${quizzes.share} IS NULL))`;
 /**
  * What becomes of a quiz whose maker changes it: `changed` is a condition on its row. A public one leaves the public list and waits for the owner again,
- * so that nothing they have not read gets there. It goes by the row as it is while it is written, not as it was read before.
+ * so that nothing they have not read gets there; so does one that is hidden and would go back there once it is shown (admin.ts). It goes by the row as it is while it is written, not as it was read before.
  */
 export const backInLine = (changed: SQL, now: number) => ({
-  public: sql`CASE WHEN ${changed} THEN 0 ELSE ${quizzes.public} END`, share: sql`CASE WHEN ${quizzes.public} = 1 AND ${changed} THEN 'waiting' ELSE ${quizzes.share} END`,
-  sharedAt: sql`CASE WHEN ${quizzes.public} = 1 AND ${changed} THEN ${now}::bigint ELSE ${quizzes.sharedAt} END`,
+  public: sql`CASE WHEN ${changed} THEN 0 ELSE ${quizzes.public} END`, share: sql`CASE WHEN ${FOR_ALL} AND ${changed} THEN 'waiting' ELSE ${quizzes.share} END`,
+  sharedAt: sql`CASE WHEN ${FOR_ALL} AND ${changed} THEN ${now}::bigint ELSE ${quizzes.sharedAt} END`,
 });
 /** Those that a person may change: their own, and for the site's owner the ready ones too. */
 export const lookedAfterBy = (viewer: { id: string | Placeholder; owner: boolean }) => (viewer.owner ? or(eq(quizzes.ownerId, viewer.id), isNull(quizzes.ownerId))! : eq(quizzes.ownerId, viewer.id));
