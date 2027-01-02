@@ -1909,8 +1909,10 @@ describe("the page a game is hosted from", () => {
     await opens(hall.code);
     await playing.waitFor();
     boss.say({ t: "end" });
-    await playing.waitFor({ state: "detached" });
+    await page.locator(".end-acts").waitFor();
+    await page.waitForFunction(() => history.state?.held > 1);
     await back();
+    await inWindow(page.locator("dialog .opinion .link")); // after somebody's first game its two questions come before they are out
     await home(hall.code);
 
     // As whoever opened it and plays too: they end it, and the others see how.
@@ -1927,8 +1929,8 @@ describe("the page a game is hosted from", () => {
     await dan.phase("podium");
     await home(friends.code);
     await opens(friends.code);
-    await button(page, "Play again").waitFor();
-    await (arrow ? button(page, "Home").click() : back());
+    await page.locator(".end-acts").waitFor();
+    await back();
     await home(friends.code);
     expect([dan.closed, dan.view!.phase]).toEqual([null, "podium"]);
 
@@ -1983,7 +1985,7 @@ describe("the page a game is hosted from", () => {
     await page.goto(`${SITE}/en/${code}`);
     await page.locator(".play-top.on").waitFor();
     await page.goto(`${SITE}/en/`);
-    await page.getByRole("link", { name: "Start a game" }).waitFor();
+    await page.getByRole("button", { name: "Start a game" }).waitFor();
     await page.waitForLoadState("networkidle");
     expect(await page.locator(`a[href*="${code}"]`).count()).toBe(0);
     await page.goto(`${SITE}/en/${code}`);
