@@ -38,11 +38,9 @@ export const isRandom = (quizId: string) => isGeneral(quizId) || quizId.startsWi
 export const subjectIn = (quizId: string) => /^rc-(.+?)(?:-\d+)?$/.exec(quizId)?.[1] ?? null;
 
 const HARD: Record<Level, Text> = { 1: { ro: "ușoare", en: "easy" }, 2: { ro: "medii", en: "medium" }, 3: { ro: "grele", en: "hard" } };
-/** "20 de întrebări la întâmplare", or "15 întrebări ușoare și medii la întâmplare": as a quiz's name. */
-export const drawTitle = (count: number, about: Text | null, levels: readonly Level[] = LEVELS): Text => {
-  const only = levels.length < LEVELS.length;
-  return {
-    ro: `${about ? `${about.ro}: ` : ""}${count} ${count >= 20 ? "de " : ""}întrebări ${only ? `${levels.map((one) => HARD[one].ro).join(" și ")} ` : ""}la întâmplare`,
-    en: `${about ? `${about.en}: ` : ""}${count} random ${only ? `${levels.map((one) => HARD[one].en).join(" and ")} ` : ""}questions`,
-  };
+/** "20 de întrebări la întâmplare", or "15 întrebări ușoare și medii la întâmplare": as a quiz's name. `count`: null where there is no number of them, as in a battle for a map. */
+export const drawTitle = (count: number | null, about: Text | null, levels: readonly Level[] = LEVELS): Text => {
+  const only = levels.length < LEVELS.length, ro = only ? ` ${levels.map((one) => HARD[one].ro).join(" și ")}` : "", en = only ? `${levels.map((one) => HARD[one].en).join(" and ")} ` : "";
+  if (count === null) return about ? { ro: only ? `${about.ro}: întrebări${ro}` : about.ro, en: only ? `${about.en}: ${en}questions` : about.en } : { ro: `Întrebări${ro} din toată Biblia`, en: only ? `${en[0]!.toUpperCase()}${en.slice(1)}questions from the whole Bible` : "Questions from the whole Bible" };
+  return { ro: `${about ? `${about.ro}: ` : ""}${count} ${count >= 20 ? "de " : ""}întrebări${ro} la întâmplare`, en: `${about ? `${about.en}: ` : ""}${count} random ${en}questions` };
 };

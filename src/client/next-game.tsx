@@ -54,7 +54,7 @@ function NextGame({ view, say, onSign, onClose }: { view: View; say: Live["say"]
             </Choices>
           </> : at === "parts" ? <Parts now={mix} taps={taps} onDone={(some) => (keepMix(some), setMix(some), setAt("asks"))} />
           : at === "theme" ? <Theme code={code} map={map} busy={busy} onPlay={play} onSign={onSign} />
-          : <Listed map={map} taps={taps} busy={busy} onPlay={play} />}
+          : <Listed taps={taps} busy={busy} onPlay={play} />}
           {failed && <p class="error" role="alert">{failed}</p>}
         </div>
       </section>

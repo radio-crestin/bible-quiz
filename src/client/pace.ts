@@ -8,11 +8,9 @@ export const PLACES_MS = [6000, 2750, 950, 300] as const;
 export const DRUMS_MS = 2600, TEAMS_AFTER_MS = 8000;
 /** How long the end of a game is a player's alone, from the moment the winner is told, before the page asks or offers anything by itself: the fireworks are over by then. */
 export const ENJOY_MS = 8000;
-/** At the end of a battle nobody's place is told before: its map waits for the drums alone. */
-export const MAP_END_MS = 3600;
-/** The end is on, and somebody won something against somebody else: until when nobody is told who. A big screen's winner rises for a moment, and the phones wait for it. */
+/** The end is on, and somebody won something against somebody else, but on a map, whose points everybody has seen all along: until when nobody is told who. A big screen's winner rises for a moment, and the phones wait for it. */
 export const suspenseUntil = (view: View) =>
-  view.phase === "podium" && view.battle?.land ? view.since + MAP_END_MS + (view.screens ? 400 : 0) : view.phase === "podium" && !isSolo(view) && (view.teams ?? view.top)?.some((one) => one.score) ? view.since + PLACES_MS[0] + (view.screens ? 400 : 0) : 0;
+  view.phase === "podium" && !view.battle?.land && !isSolo(view) && (view.teams ?? view.top)?.some((one) => one.score) ? view.since + PLACES_MS[0] + (view.screens ? 400 : 0) : 0;
 
 /** Until when the right answer is held back: with a big screen, which takes a breath before it, the phones do too. */
 export const heldUntil = ({ phase, since, screens }: Pick<View, "phase" | "since" | "screens">) => (phase === "reveal" && screens ? since + HOLD_MS : 0);

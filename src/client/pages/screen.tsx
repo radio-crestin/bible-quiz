@@ -8,8 +8,9 @@ import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
-import { LandMap, MapEnd, Sides, mapSays, mapWon, useShapes } from "../battle";
-import { DRUMS_MS, MAP_END_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
+import { FightBar, LandMap, MapEnd, Sides, Turns, mapSays, mapWon, useShapes } from "../battle";
+import { onMap } from "../alone";
+import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
 import { back } from "../route";
 import { follow, refused, wallMusic } from "../music";
 import { CopyLink } from "../online";
@@ -69,15 +70,16 @@ export function BigScreen({ code }: { code: string }) {
     if ((now.phase === "ready" && before.phase !== "watch") || now.phase === "info" || (now.phase === "lobby" && before.phase === "podium")) cues.question();
     if (now.phase === "open") cues.answers(Math.max(0, now.opensAt - serverNow()) / 1000);
     if (now.phase === "reveal") cues.answer();
-    if (now.phase === "board" || now.phase === "map") cues.board();
+    if (now.phase === "board") cues.board();
   });
-  const taken = view?.phase === "map" ? view.battle!.took?.length ?? 0 : 0;
-  useEffect(() => void (taken && cues.taken()), [taken]);
+  const happens = view?.phase === "map" ? `${view.battle!.news?.[0] ? view.since : view.battle!.pick?.since}` : "";
+  useEffect(() => void (happens && view && onMap(view)), [happens]);
   useEffect(() => {
     if (!heard) return;
     cues.prepare();
+    cues.arm(Boolean(view?.battle));
     if (view?.phase === "open") cues.think((view.closesAt - serverNow()) / 1000);
-  }, [heard, view?.phase, view?.index]);
+  }, [heard, view?.phase, view?.index, Boolean(view?.battle)]);
   useEffect(() => cues.quiet, []);
   const band = useRef<ReturnType<typeof wallMusic> | null>(null);
   const on = Boolean(view) && (link === "live" || link === "lost");
@@ -112,7 +114,7 @@ export function BigScreen({ code }: { code: string }) {
   if (!view) return <>{link === "lost" && <header class="top"><Back /></header>}<LinkLost link={link} /><Loading /></>;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
-    <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""} ${view.phase === "podium" ? "night" : ""}`}>
+    <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""} ${view.phase === "podium" ? "night" : ""} ${view.battle ? "on-map" : ""}`}>
       <Walls view={view} />
       <LinkLost link={link} />
       <div class="big-in" key={`${view.phase === "ready" || view.phase === "open" || view.phase === "reveal" ? "ask" : view.phase}-${view.index}`}>
@@ -164,7 +166,7 @@ function useIdle() {
 
 /** Along the lower edge of every scene: how far the game is, how to come in, and what belongs to the moment. It never grows: `full`, a long reference takes the address's room. */
 const Foot = ({ view, full, children }: { view: View; full?: boolean; children?: ComponentChildren }) => (
-  <footer class="foot"><b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b><span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
+  <footer class="foot">{!view.battle && <b>{fill(t.placeOf, { n: view.index + 1, all: view.total })}</b>}<span>{!full && <>{location.host} · {spaced(view.code)}</>}</span><AwayNow view={view} most={3} />{children}</footer>
 );
 
 /** People's names, as large as they all fit. The newest first, so that everyone finds their name as they join; whoever finds no room any more is counted. */
@@ -321,6 +323,7 @@ function Question({ view }: { view: View }) {
   return (
     <div class={`scene ask-scene ${slide.media ? "with-picture" : ""}`}>
       <div class="scene-in">
+        {view.battle?.fight && <FightBar view={view} told={told} />}
         <div class={`ask-top ${told ? "told" : ""} ${told && slide.explanation ? "explained" : ""}`}>
           <div class={`sheet land ${slide.media && !told ? "pictured" : ""} ${slide.text ? sizeOf(slide.text, [30, 60, 110, 170]) : "size-1"}`}>
             {slide.points !== USUAL_POINTS && !told && <span class={`tag ${slide.points! > USUAL_POINTS ? "more-points" : ""}`}>{worth(slide.points!)}</span>}
@@ -328,7 +331,7 @@ function Question({ view }: { view: View }) {
             <h1 key={hurry ? seconds : ""} class={hurry ? "beat" : ""}>{slide.text ? <Words of={slide.text} /> : told ? slide.correct!.length > 1 && !slide.typed ? t.rightAnswers : t.rightAnswer : <><Icon name="ear" />{t.listen}</>}</h1>
           </div>
           {told && slide.explanation && <div class={`why-wall land ${sizeOf(slide.explanation, [90, 170, 260, 330])}`}><p><Words of={slide.explanation} /></p></div>}
-          {told && <div class="bars"><Graph counts={slide.counts!} typed={slide.typed} correct={slide.correct!} /></div>}
+          {told && !view.battle && <div class="bars"><Graph counts={slide.counts!} typed={slide.typed} correct={slide.correct!} /></div>}
         </div>
         <TimeBar {...(goes ? { way: "goes", since: view.opensAt, until: view.closesAt } : { ...wait, ...(open && { way: "off" }) })}>
           <b key={hurry ? seconds : ""} class={hurry ? "beat" : ""} style={{ "--by": 1.2 + (6 - seconds) * 0.07 }}>{seconds}</b>
@@ -343,7 +346,7 @@ function Question({ view }: { view: View }) {
       </div>
       <Foot view={view} full={told && long}>
         {told ? slide.reference && (slide.reference.ro || slide.reference.en) && <b class={`verse pop ${long ? "long" : ""}`}><Words of={slide.reference} /></b>
-          : open && <b key={view.answered} class="bump">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</b>}
+          : open && !view.battle && <b key={view.answered} class="bump">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</b>}
       </Foot>
       <canvas ref={canvas} class="sky over" />
     </div>
@@ -437,37 +440,37 @@ function AllTeams({ view }: { view: View }) {
   );
 }
 
-/** The map of a battle and how many regions each side has: before the first question, and after each. */
+/** The map of a battle, whenever something happens on it, and what each side has. */
 function WallMap({ view }: { view: View }) {
-  const { country, land, took, pick } = view.battle!, shapes = useShapes(country), { title, hint } = mapSays(view, shapes);
+  const battle = view.battle!, shapes = useShapes(battle.country), { title, hint } = mapSays(view, shapes);
   return (
     <div class="scene wall-map">
       <div class="scene-in">
-        <header><h1 key={title} class={title.length > 60 ? "long" : ""}>{signs(title)}</h1><p>{hint}</p></header>
-        <LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} />
-        <Sides view={view} />
+        <header><h1 key={title} class={title.length > 60 ? "long" : ""}>{signs(title)}</h1><p>{hint && signs(hint)}</p></header>
+        <LandMap shapes={shapes} battle={battle} label={t.mapOf} />
+        <div class="wall-sides"><Turns view={view} /><Sides view={view} /></div>
       </div>
       {view.index < 0 ? <footer class="foot"><Logo /><span><Words of={view.title} /></span></footer> : <Foot view={view} />}
     </div>
   );
 }
 
-/** Its end: the map as it was, the drums, and then what the last question brought, and who won. */
+/** Its end: the map, and who won it. */
+const COMES_MS = 800; // before its fireworks
 function MapPodium({ view }: { view: View }) {
-  const [told, setTold] = useState(() => serverNow() >= view.since + MAP_END_MS), canvas = useRef<HTMLCanvasElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const night = sky(canvas.current!), timers: ReturnType<typeof setTimeout>[] = [], age = serverNow() - view.since;
     const at = (ms: number, what: () => void) => void (ms > age && timers.push(setTimeout(what, ms - age)));
-    at(MAP_END_MS - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
-    at(MAP_END_MS, () => (setTold(true), cues.win(), matchMedia("(prefers-reduced-motion: reduce)").matches && night.still(SHOW.slice(2, 7).map(([, x, y, look]) => [x, y, look]))));
-    SHOW.forEach(([ms, x, y, look], i) => at(MAP_END_MS + ms, () => night.shell(x, y, { ...look, onBoom: () => cues.boom(i) })));
+    at(COMES_MS, () => (cues.win(), matchMedia("(prefers-reduced-motion: reduce)").matches && night.still(SHOW.slice(2, 7).map(([, x, y, look]) => [x, y, look]))));
+    SHOW.forEach(([ms, x, y, look], i) => at(COMES_MS + ms, () => night.shell(x, y, { ...look, onBoom: () => cues.boom(i) })));
     return () => (timers.forEach(clearTimeout), night.stop());
   }, []);
   return (
-    <div class={`scene wall-map ended ${told ? "" : "drums"}`}>
+    <div class="scene wall-map ended">
       <canvas ref={canvas} class="sky" />
-      <div class="scene-in"><header><h1 key={`${told}`} class="pop">{told ? signs(mapWon(view).title) : t.whoWonMap}</h1></header><MapEnd view={view} told={told} /></div>
-      {told && <WallSuggestions view={view} />}
+      <div class="scene-in"><header><h1 class="pop">{signs(mapWon(view).title)}</h1></header><MapEnd view={view} /></div>
+      <WallSuggestions view={view} />
     </div>
   );
 }

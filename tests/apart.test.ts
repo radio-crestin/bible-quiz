@@ -389,7 +389,7 @@ test("a hall, friends and a battle for a map, which is won by regions, keep noth
     until(game, "open", 0);
     answers(game, { ana: [true, 100], eva: [false, 100] });
     until(game, "podium");
-    expect([way, game.players.get("ana")!.score > 0, game.results()]).toEqual([way, true, []]);
+    expect([way, game.players.get("ana")!.score > 0, game.results()]).toEqual([way, !country, []]); // in a battle the points are those of the map
   }
 });
 

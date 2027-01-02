@@ -9,7 +9,7 @@ export interface Screen { width: number; height: number; top: number; right: num
 type Style = Record<string, any>;
 type Mode = "block" | "flex" | "grid" | "contents";
 /** Of a part of a drawing. */
-export interface Paint { fill?: string; stroke?: string; strokeWidth?: number; strokeLinejoin?: string; strokeLinecap?: string; opacity?: number }
+export interface Paint { fill?: string; stroke?: string; strokeWidth?: number; strokeLinejoin?: string; strokeLinecap?: string; opacity?: number; /** How large a circle is. */ r?: number }
 export interface Look {
   /** Of the part itself, and of the letters in it. */
   box: Style; text: Style;
@@ -183,6 +183,12 @@ function told(value: string, vars: Record<string, string>, deep = 0): string | n
   return is === null ? null : told(value.slice(0, at) + is + value.slice(i), vars, deep + 1);
 }
 
+/** Two full colours mixed are said as the one that they make: what a phone draws shapes with knows no mixing. */
+const mixed = (value: string): string => value.replace(/color-mix\(in srgb, *(#[\da-f]{3,6}) *([\d.]+)%, *(#[\da-f]{3,6})\)/gi, (_, a: string, part: string, b: string) => {
+  const [one, other] = [a, b].map((all) => (all.length < 6 ? [...all.slice(1)].map((n) => n + n) : all.slice(1).match(/../g)!).map((n) => parseInt(n, 16))) as [number[], number[]];
+  return `#${one.map((n, i) => Math.round(n * (Number(part) / 100) + other[i]! * (1 - Number(part) / 100)).toString(16).padStart(2, "0")).join("")}`;
+});
+
 /** The curve of a movement: app/moves.ts makes of it what the phone's own animations take. */
 export type Ease = string;
 export interface Way { frames: Record<string, Style>; /** Of a part of a drawing: what it has at some moments, from 0 to 1. */ paint?: [at: number, has: Paint][]; ms: number; wait: number; ease: Ease; times: number | "infinite"; turns: boolean; fill: string }
@@ -265,8 +271,9 @@ class Reading {
   }
 
   say(name: string, raw: string) {
-    const value = told(raw, this.env.vars), { box, text } = this.look, { env } = this;
-    if (value === null || value === "") return;
+    const its = told(raw, this.env.vars), { box, text } = this.look, { env } = this;
+    if (its === null || its === "") return;
+    const value = mixed(its);
     switch (name) {
       case "display": this.display = value; if (value !== "none") delete this.look.hidden; else this.look.hidden = true; return;
       case "flex-direction": this.direction = value; return;
@@ -390,6 +397,7 @@ class Reading {
       case "-webkit-line-clamp": this.look.lines = Number(value) || undefined; return;
       // A part of a drawing.
       case "fill": case "stroke": (this.look.paint ??= {})[name] = value; return;
+      case "r": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).r = px; return; }
       case "stroke-width": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).strokeWidth = px; return; }
       case "stroke-linejoin": case "stroke-linecap": (this.look.paint ??= {})[camel(name) as "strokeLinejoin"] = value; return;
       case "mask": { const far = /^radial-gradient\(circle at 50% 104%, .*#0000 (calc\(.+\))\)$/.exec(value), px = far && this.px(far[1]!); if (typeof px === "number") this.look.rays = (px * 260) / 114; return; } // their light is gone at 114 hundredths, in a picture of 260

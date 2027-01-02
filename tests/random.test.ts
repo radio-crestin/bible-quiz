@@ -8,6 +8,10 @@ import type { Question } from "../src/shared/quiz";
 import { type Level, easeOf, levelOf } from "../src/shared/ranks";
 import { drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
 import { BOOKS } from "../src/shared/bible";
+import { slideProblems } from "../src/shared/check";
+import { placesOf } from "../src/shared/bible";
+import { asNumber, leading } from "../src/shared/numbers";
+import { readNumbers, supplyFor } from "../src/worker/supply";
 import { countAnswers, inOrder } from "../src/worker/plays";
 import { draw, drawFor, drawn } from "../src/worker/random";
 import { putRanks } from "../src/worker/ranks";
@@ -124,7 +128,59 @@ describe("the questions drawn", () => {
     expect(await title("random-20-people-david")).toEqual({ ro: "David: 20 de întrebări la întâmplare", en: "David: 20 random questions" });
     expect(await title("random-15-of-jc-at-13")).toEqual({ ro: "Noul Testament: 15 întrebări ușoare și grele la întâmplare", en: "The New Testament: 15 random easy and hard questions" });
     expect(await title("random-10-books")).toEqual({ ro: "Cărți ale Bibliei: 10 întrebări la întâmplare", en: "Books of the Bible: 10 random questions" });
+    expect((await drawn(t.d1, "random-20-people-david"))!.bare).toEqual({ ro: "David", en: "David" }); // in a battle, which has no number of them
     expect(await drawn(t.d1, "rc-people-david-1")).toBeNull();
+  });
+});
+
+describe("what a battle for a map asks", () => {
+  test("its questions with a number have one each, in both languages, and a verse that is there; the ready ones are asked as they are, without their options", async () => {
+    const { ids: ready, own } = await readNumbers(), known = new Map(all.flatMap((r) => r.quiz.slides as Question[]).map((q) => [q.id!, q]));
+    expect([new Set(ready).size, new Set(own.map(({ q }) => q.id)).size]).toEqual([ready.length, own.length]);
+    for (const id of ready) {
+      const q = known.get(id), asked = q && asNumber(q);
+      expect([id, asked?.typed, asked?.options.length]).toEqual([id, "number", 1]);
+      expect(asked!.text).toEqual(q!.text);
+      expect([id, q!.options.find((o) => o.correct)!.text.ro.replace(/\D/g, "")]).toEqual([id, expect.stringContaining(asked!.options[0]!.text.ro.replace(/000$/, ""))]);
+    }
+    for (const { q, part } of own) {
+      const [place] = placesOf(q.reference.en);
+      expect([q.id, slideProblems(q), Number(q.options[0]!.text.ro) > 0, q.text.ro.endsWith("?") && q.text.en.endsWith("?"), part !== null, placesOf(q.reference.ro)[0]]).toEqual([q.id, [], true, true, true, place!]);
+    }
+    expect([leading("40 de ani"), leading("12.000"), leading("30 de mii"), leading("3,000 men"), leading("doi"), leading("6:14")]).toEqual([40, 12_000, 30_000, 3000, null, null]);
+  });
+
+  test("more are brought as it goes on: of its subject while there are any, then of all, and never one that it had", async () => {
+    const had: string[] = [];
+    for (const id of ["random-40-people-titus", "rc-people-titus-1", "somebodys-own"]) for (let n = 0; n < 3; n++) {
+      const { choice, number } = await supplyFor(t.d1, id, { choice: 24, number: 16 }, had), now = ids([...choice, ...number]);
+      expect([id, choice.length, number.length, new Set(now).size, now.some((one) => had.includes(one))]).toEqual([id, 24, 16, 40, false]);
+      expect([choice.some((q) => q.typed), number.every((q) => q.typed === "number")]).toEqual([false, true]);
+      had.push(...now);
+    }
+    expect(await supplyFor(t.d1, "random-40", { choice: 0, number: 0 }, [])).toEqual({ choice: [], number: [], ease: {} });
+  });
+
+  test("with a Testament and a difficulty chosen a battle goes on with those, and a number to guess is never from the other Testament", async () => {
+    await putRanks(t.d1, await ranksOf(all));
+    const facts = new Map((await t.d1.read.select({ id: questionRank.question, part: questionRank.part, level: questionRank.level, asked: questionPlay.asked, hits: questionPlay.hits }).from(questionRank).leftJoin(questionPlay, eq(questionPlay.question, questionRank.question))).map((r) => [r.id, { part: r.part, level: levelOf(easeOf(r.level, r.asked ?? 0, r.hits ?? 0)) }]));
+    const own = new Map((await readNumbers()).own.map(({ q, part }) => [q.id as string, part]));
+    for (const parts of [TESTAMENTS.old, TESTAMENTS.new] as (Part | null)[][]) for (const level of [1, 2, 3] as Level[]) {
+      const had: string[] = [], id = drawName({ count: 40, about: null, parts: parts as Part[], levels: [level] });
+      for (let n = 0; n < 3; n++) {
+        const { choice, number } = await supplyFor(t.d1, id, { choice: 24, number: 16 }, had);
+        expect([id, choice.length, number.length]).toEqual([id, 24, 16]);
+        expect([id, ids(choice).filter((q) => !parts.includes(facts.get(q)!.part) || facts.get(q)!.level !== level)]).toEqual([id, []]);
+        expect([id, ids(number).filter((q) => !parts.includes(own.has(q) ? own.get(q)! : facts.get(q)!.part))]).toEqual([id, []]);
+        had.push(...ids([...choice, ...number]));
+      }
+    }
+  });
+
+  test("a ready one that was asked for its number is reported as the question that it is, where it can be corrected", async () => {
+    const [id] = (await readNumbers()).ids, { id: quizId, quiz } = all.find((r) => r.quiz.slides.some((one) => (one as Question).id === id))!, q = (quiz.slides as Question[]).find((one) => one.id === id)!;
+    const wrong = { ...asNumber(q)!, options: [{ text: { ro: "999999", en: "999999" }, correct: true }] };
+    expect([await keepReport(t.d1, quizId, asNumber(q)!, "nu asa"), await keepReport(t.d1, quizId, wrong, "nici asa")]).toEqual([true, false]); // the second one has another right answer by now
   });
 });
 
@@ -238,10 +294,10 @@ describe("a random game", () => {
     seat.leave();
     const [one, two] = await Promise.all([post("/api/online", { quizId: "random-15-events" }), post("/api/online", { quizId: "random-15-events" })]);
     expect([one.status, two.body.code]).toEqual([200, one.body.code]);
-    // For a map there is a lobby apart, with as many questions as it asks for: those of whoever waits there already, also once others come.
+    // For a map there is a lobby apart, whose page is told of no number of questions: those of whoever waits there already, also once others come.
     const map = () => post("/api/online", { quizId: "random-15-events", battle: "RO", taste: { level: 0.2, seen: [], missed: [] } }), waits = (await map()).body.code;
     const ana = await Seat.player(waits);
-    expect([waits === one.body.code, ana.view!.questions, ana.view!.battle!.country, (await map()).body.code]).toEqual([false, 20, "RO", waits]);
+    expect([waits === one.body.code, ana.view!.questions, ana.view!.title, ana.view!.battle!.country, (await map()).body.code]).toEqual([false, 0, { ro: "Întâmplări", en: "Events" }, "RO", waits]);
     const late = await Seat.open(waits, { role: "player" });
     await late.until((s) => s.view !== null);
     expect([late.view!.battle, late.view!.names]).toEqual([{ country: "RO" }, undefined]); // and nobody's name before they are in it

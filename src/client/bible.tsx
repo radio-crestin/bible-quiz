@@ -45,13 +45,15 @@ export const chapterOf = (at: string) => {
   return asked;
 };
 
+/** Whether something new has come that a window over the game would hide: a question, a slide to read, or this player's turn on the map of a battle. */
+export const comesAnew = ({ phase, battle }: Pick<View, "phase" | "battle">) => phase === "ready" || phase === "open" || phase === "info" || battle?.pick?.from !== undefined;
 /**
- * The window with the verse, over the game: first alone, then in its chapter for whoever asks for the context. It steps aside when something new comes: a question, or a slide to read.
+ * The window with the verse, over the game: first alone, then in its chapter for whoever asks for the context. It steps aside when something new comes.
  * `say`: of whoever leads, whose verse everyone sees, each in their own language; it closes with theirs. Anybody else may close it before, on their own page alone. `busy`: another window is open here, and theirs waits for it.
  */
 export function Reading({ view, say, live = true, busy }: { view: View; say?: Live["say"]; live?: boolean; busy?: boolean }) {
   const places = useStore(reading);
-  const isNew = view.phase === "ready" || view.phase === "open" || view.phase === "info";
+  const isNew = comesAnew(view);
   useEffect(() => void (isNew && reading.set(null)), [isNew, view.index]);
   useEffect(() => () => reading.set(null), []);
   // Opened as the one who leads. Whoever only comes to lead while they read has shown nobody anything.
