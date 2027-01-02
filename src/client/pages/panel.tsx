@@ -88,7 +88,7 @@ export function Panel() {
           <ul class="quiz-list">
             {list.map((q) => (
               <li key={q.id} class="card">
-                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><small>{counted(q.questions, "question")} {q.shared && <Stands shared={q.shared} />}</small></span></a>
+                <a href={`/panel/${q.id}`} class="quiz-open"><Window seed={q.id} /><span><strong>{nameOf(q)}</strong><span class="quiz-facts"><small>{counted(q.questions, "question")}</small>{q.shared && <Stands shared={q.shared} />}</span></span></a>
                 <div class="row">
                   <button type="button" class="btn small" onClick={() => setStarting(q)}><Icon name="play" />{t.start}</button>
                   <a class="btn small quiet" href={`/panel/${q.id}`}><Icon name="pencil" />{t.edit}</a>
