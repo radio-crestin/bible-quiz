@@ -283,7 +283,8 @@ describe("teams", () => {
 
   test("between two leaderboards a phone has every team's points without the names, and the next one counts from the last", () => {
     for (const way of ["hall", "friends"] as const) {
-      const { game, here } = make(5, 2, way); // three questions: the leaderboard comes after the second
+      const { game, here } = make(5, 2, way);
+      game.setLeaderboard(2); // of three questions
       round(game, ["p0"]);
       const first = game.view("player", 0, here, "p0").teams!;
       expect(first.some((team) => team.score > 0)).toBe(true);
