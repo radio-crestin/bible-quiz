@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
-import { ROBOT, type ToClient, type ToServer, type View, isRobot } from "../src/shared/protocol";
+import { CLOSED, ROBOT, type ToClient, type ToServer, type View, isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 
 /** The lobby and the list of lobbies while the site stops and starts, and hours pass: what a running site cannot be asked for. Their storage, clock and sockets are played here. */
@@ -12,7 +12,7 @@ const t = (s: string) => ({ ro: s, en: s });
 const slides: Slide[] = [{ type: "question", text: t("One"), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] }];
 const quiz = { title: t("Quiz"), slides, auto: true };
 const long = { ...quiz, slides: Array<Slide>(12).fill(slides[0]!) };
-const START = Date.UTC(2027, 0, 1);
+const START = Date.UTC(2027, 0, 1), HOUR = 3_600_000;
 const hasRobots = (views: View[]) => JSON.stringify(views).includes(`"id":"${ROBOT}`);
 
 /** A phone's end of its line, with every view it got, and what lets it back in. */
@@ -152,7 +152,7 @@ test("somebody alone gets robots five seconds before their minute is over, and p
   expect(now()).toMatchObject({ phase: "podium", me: { hits: 1 } });
   expect(now().top!.map((p) => p.id).sort()).toEqual(came.map((p) => p.id).sort());
   await pass(room, 71 * 60_000); // its players may report a question for an hour more
-  expect(room.kv.size).toBe(0);
+  expect([...room.kv.keys()]).toEqual(["ended"]);
 });
 
 test("whoever does not wait for them plays alone: no robot comes later, and the room rests in between", async () => {
@@ -165,7 +165,7 @@ test("whoever does not wait for them plays alone: no robot comes later, and the 
     expect(noah.views.at(-1)!.phase).toBe("podium");
     expect(hasRobots(noah.views)).toBe(false);
     await pass(room, 71 * 60_000);
-    expect(room.kv.size).toBe(0);
+    expect([...room.kv.keys()]).toEqual(["ended"]);
     clean();
   }
 });
@@ -397,9 +397,9 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   expect(now(first)).toMatchObject({ phase: "reveal", movesAt: Date.now() + ALONE_RIGHT_MS, me: { result: { right: true } } });
   const { score } = now(first).me!;
 
-  // Its page closes for hours, or is opened again by a browser that only knows that it opened the game.
+  // Its page closes for a while, or is opened again by a browser that only knows that it opened the game.
   await drops(room, first);
-  await pass(room, 23 * 3_600_000);
+  await pass(room, 20 * 60_000);
   const back = await returns(room, first);
   expect(now(back)).toMatchObject({ phase: "reveal", index: 0, me: { score } });
   const again = await opens({ host: token });
@@ -412,12 +412,12 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   expect(now(again).phase).toBe("open");
   const left = now(again).closesAt - Date.now();
   await drops(room, again);
-  await pass(room, 3_600_000);
+  await pass(room, 15 * 60_000);
   const third = await returns(room, again);
   expect(now(third)).toMatchObject({ phase: "open", index: 1, closesAt: Date.now() + left });
   await pass(room, 1000);
   room.sockets = [];
-  await pass(room, 3_600_000);
+  await pass(room, 15 * 60_000);
   const last = await returns(room, again);
   expect(now(last)).toMatchObject({ phase: "open", index: 1, since: Date.now(), me: { score } });
   await pass(room, 26_000);
@@ -428,8 +428,107 @@ test("whoever opened a game to play alone is the only one in it, finds it again 
   expect(now(last)).toMatchObject({ phase: "podium", me: { score, hits: 1 } });
   await says(room, last, { t: "again" });
   expect(now(last)).toMatchObject({ phase: "ready", index: 0, me: { score: 0 } });
-  await pass(room, 25 * 3_600_000);
-  expect(room.kv.size).toBe(0);
+  await pass(room, HOUR + 10 * 60_000); // they are still there, and see the end for ten minutes
+  expect([...room.kv.keys()]).toEqual(["ended"]);
+});
+
+const DAY = 24 * HOUR;
+/** What a page asks for at the game's address. */
+const peeks = (room: Kept) => wakes(room).peek();
+for (const way of ["alone", "friends", "hall"] as const) test(`${way}: a game left in the middle takes its player back for an hour from its first question, and is over after it`, async () => {
+  const room = one(rooms, "left"), token = "the-one-who-opened-it", led = way === "hall";
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides], auto: false }, secretHash(token), "", way);
+  await pass(room, 40 * 60_000); // the hour does not count the time before the start
+  const host = line(room, { role: null, id: null, host: false });
+  await says(room, host, led ? { t: "hello", role: "host", token } : { t: "hello", role: "player", host: token });
+  const phone = led ? line(room, { role: "player", id: null, host: false }) : host;
+  if (way !== "alone") await says(room, phone, { t: "join", name: "Ruth" });
+  const now = (of: Phone) => of.views.at(-1)!;
+  if (way !== "alone") await says(room, host, { t: "next", phase: "lobby", index: -1 });
+  const began = Date.now();
+  await pass(room, 6000);
+  await says(room, phone, { t: "answer", index: 0, choice: [0] });
+  expect(now(phone)).toMatchObject({ phase: "reveal", me: { result: { right: true } } });
+  const { score } = now(phone).me!;
+  if (led) await drops(room, host);
+  await drops(room, phone);
+
+  await pass(room, began + HOUR - 1000 - Date.now());
+  expect(await peeks(room)).toMatchObject({ over: false });
+  const back = await returns(room, phone);
+  expect(now(back)).toMatchObject({ phase: "reveal", index: 0, me: { score } });
+  await drops(room, back);
+  await pass(room, 1000);
+  expect(await peeks(room)).toBe("ended");
+  const late = line(room, { role: null, id: null, host: false });
+  let closed = 0;
+  late.close = (code: number) => void (closed = code);
+  await says(room, late, { t: "hello", role: "player", ...phone.joined! });
+  expect([closed, late.views.length]).toEqual([CLOSED.gone, 0]);
+  room.sockets = [];
+
+  // What is left says only that there was a game, without a name, and its code is given to nobody else meanwhile.
+  await pass(room, HOUR);
+  expect([...room.kv.keys()]).toEqual(["ended"]);
+  const opens = () => wakes(room).create("123456", quiz, "", "", "hall");
+  expect(await opens()).toBe(false);
+  await pass(room, 7 * DAY);
+  expect([room.kv.size, await peeks(room)]).toEqual([0, null]);
+  expect(await opens()).toBe(true);
+});
+
+test("whoever is still playing when the hour is over sees how the game stands, for ten minutes, and may begin another one, which has an hour of its own", async () => {
+  for (const again of [false, true]) {
+    const room = one(rooms, "long"), token = "the-one-who-opened-it";
+    await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides], auto: false }, secretHash(token), "", "hall");
+    const host = line(room, { role: null, id: null, host: false }), phone = line(room, { role: "player", id: null, host: false });
+    await says(room, host, { t: "hello", role: "host", token });
+    await says(room, phone, { t: "join", name: "Ruth" });
+    await says(room, host, { t: "next", phase: "lobby", index: -1 });
+    await pass(room, 6000);
+    await says(room, phone, { t: "answer", index: 0, choice: [0] });
+    const { score } = phone.views.at(-1)!.me!;
+    expect(score).toBeGreaterThan(0);
+    await pass(room, HOUR - 6001);
+    expect(phone.views.at(-1)!.phase).toBe("reveal");
+    await pass(room, 1);
+    for (const one of [host, phone]) expect(one.views.at(-1)).toMatchObject({ phase: "podium", timeUp: true, top: [{ name: "Ruth", score }] });
+    if (again) {
+      await pass(room, 9 * 60_000);
+      await says(room, host, { t: "again" });
+      expect(phone.views.at(-1)!.timeUp).toBeUndefined();
+      await says(room, host, { t: "next", phase: "lobby", index: -1 });
+      await pass(room, HOUR - 1);
+      expect(await peeks(room)).toMatchObject({ over: false });
+    } else {
+      await pass(room, 10 * 60_000);
+      expect(await peeks(room)).toBe("ended");
+    }
+    clean();
+  }
+});
+
+test("a lobby that nobody starts is over after an hour, and a game from before that rule as soon as somebody comes back to it", async () => {
+  const room = one(rooms, "waits");
+  await awake(GameRoom, room).create("123456", quiz, "", "", "friends");
+  await pass(room, HOUR - 1);
+  expect(await peeks(room)).toMatchObject({ over: false });
+  await pass(room, 1);
+  expect(await peeks(room)).toBe("ended");
+
+  const old = one(rooms, "old"), token = "the-one-who-opened-it";
+  await awake(GameRoom, old).create("123457", quiz, secretHash(token), "", "alone");
+  const phone = line(old, { role: null, id: null, host: false });
+  await says(old, phone, { t: "hello", role: "player", host: token });
+  await drops(old, phone);
+  old.alarm = Date.now() + DAY; // as it was set then
+  await pass(old, 5 * HOUR);
+  const back = await returns(old, phone);
+  await pass(old, 0);
+  expect(back.views.at(-1)).toMatchObject({ phase: "podium", timeUp: true });
+  await drops(old, back);
+  await pass(old, 0);
+  expect(await peeks(old)).toBe("ended");
 });
 
 test("in a crowd that makes its teams, whoever chooses is told at once, and the others soon, in a few messages for all of it", async () => {

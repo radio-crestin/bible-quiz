@@ -240,6 +240,11 @@ export function Notice({ title, corner, children }: { title: string; /** What st
   return <><header class="top"><Back />{corner}<LanguageButton /></header><main class="notice"><div class="card pop"><h1>{title}</h1>{children}</div></main></>;
 }
 
+/** At the address of a game that is over for good. */
+export const GameOver = ({ corner }: { corner?: ComponentChildren }) => <Notice title={t.goneTitle} corner={corner}><p>{t.goneBody}</p><a class="btn big" href="/play">{t.newGame}</a></Notice>;
+/** Where whoever leaves a game comes back to it: nothing else leads there. */
+export const GameAddress = ({ path }: { path: string }) => <strong class="game-address">{location.host}{address(path)}</strong>;
+
 /** For an address where there is nothing, or nothing for this person: the two look the same. */
 export const Nowhere = () => <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;
 

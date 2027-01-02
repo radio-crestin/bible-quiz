@@ -18,7 +18,7 @@ import { Score } from "../score";
 import { address, back, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
+import { GameAddress, GameOver, Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
 import { WarmUp, useWarmUp } from "../warm-up";
 import { t } from "../words";
@@ -85,7 +85,7 @@ export function Play({ code }: { code: string }) {
     wasReading.current = reads;
   }, [busy]);
   const never = missing && !view && !reports.some;
-  if (link === "gone" && !over) return <><Notice title={never ? t.errMissing : t.goneTitle} corner={reports.some && reports.buttonAfter}><p>{never ? t.noGame : t.goneBody}</p><a class="btn big" href="/">{t.home}</a></Notice>{reports.window}</>;
+  if (link === "gone" && !over) return <>{never ? <Notice title={t.errMissing}><p>{t.noGame}</p><a class="btn big" href="/">{t.home}</a></Notice> : <GameOver corner={reports.some && reports.buttonAfter} />}{reports.window}</>;
   if (link === "removed") return <Notice title={t.removedTitle}><p>{t.removedBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.joinTitle}</button></Notice>;
   if (link === "elsewhere") return <Notice title={t.elsewhereTitle}><p>{t.elsewhereBody}</p><button type="button" class="btn big" onClick={game.retry}>{t.playHere}</button></Notice>;
   if (!view) return <main class="play"><header class="play-top"><Back /><span class="play-corner"><LanguageButton /></span></header><Loading /></main>;
@@ -111,7 +111,7 @@ export function Play({ code }: { code: string }) {
       </header>
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart}</p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart} <GameAddress path={`/${code}`} /></p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} battle={view.battle?.country} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />

@@ -15,22 +15,26 @@ const BEAT_MS = 10_000;
 const OPEN_MS = 8000;
 
 /** What this browser keeps of a game, so that a reload or a lost connection comes back as the same person. */
-interface Pass { id?: string; token: string; quizId?: string; /** Whoever opened the game plays in it, too. */ plays?: boolean; alone?: boolean; /** The account that started the game, if any. */ by?: string }
+interface Pass { id?: string; token: string; quizId?: string; /** Whoever opened the game plays in it, too. */ plays?: boolean; alone?: boolean; /** The account that started the game, if any. */ by?: string; /** When it was kept. */ at?: number }
 const key = (code: string, as: "host" | "player") => `bq:${as}:${code}`;
 export const passOf = (code: string, as: "host" | "player"): Pass | null => JSON.parse(localStorage.getItem(key(code, as)) ?? "null");
-export const keepPass = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify(pass));
-/** The games this browser is in, by their codes. */
+/** What this browser keeps of each game that it is in: whoever opened one to play in it has two. */
 export const passes = () => Object.keys(localStorage).flatMap((k) => {
   const [, as, code] = /^bq:(host|player):(\d{6})$/.exec(k) ?? [];
-  if (!code) return [];
-  const { plays = false, alone = false } = passOf(code, "host") ?? {};
-  return plays && as === "player" ? [] : [{ as: as as "host" | "player", code, plays, alone }]; // who opened a game to play in it has two
+  return code ? [{ as: as as "host" | "player", code }] : [];
 });
+const PASS_MS = 2 * 24 * 3_600_000; // longer than people stay in one room, game after game
+/** Those of games that are long over go at the same time: nothing else takes them away. One from before 2027-01-02 does not say when it was kept: its time begins now. */
+export const keepPass = (code: string, as: "host" | "player", pass: Pass) => {
+  const now = Date.now(), put = (code: string, as: "host" | "player", pass: Pass) => localStorage.setItem(key(code, as), JSON.stringify({ ...pass, at: now }));
+  for (const old of passes()) {
+    const its = passOf(old.code, old.as)!;
+    if (its.at === undefined) put(old.code, old.as, its);
+    else if (its.at < now - PASS_MS) dropPass(old.code, old.as);
+  }
+  put(code, as, pass);
+};
 export const dropPass = (code: string, as: "host" | "player") => localStorage.removeItem(key(code, as));
-/** The games taken off this browser's list: one of the account's own would else come back to it, as the server still has it. */
-const LEFT = "bq:left";
-export const leftGames = (): string[] => JSON.parse(localStorage.getItem(LEFT) ?? "[]");
-export const leaveOut = (code: string) => localStorage.setItem(LEFT, JSON.stringify([...leftGames().filter((c) => c !== code), code].slice(-20)));
 /** This browser is in that game no more, neither as a player nor as whoever opened it. The game itself goes on. */
 export const dropGame = (code: string) => (dropPass(code, "host"), dropPass(code, "player"));
 

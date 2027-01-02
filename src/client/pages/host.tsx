@@ -28,7 +28,7 @@ import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, MusicStop, OwnSound, SoundWaits } from "./music";
 import { WarmAll } from "../warm-up";
 import { HowMany, RightOne } from "../typed";
-import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { GameAddress, GameOver, Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
@@ -77,7 +77,7 @@ export function Host({ code }: { code: string }) {
 
   if (game.refused === "host" && asks) return <><TopBar /><Loading /></>;
   if (game.refused === "host") return <Notice title={t.notHost}><p>{t.notHostHint}</p><a class="btn big" href="/">{t.home}</a></Notice>;
-  if (link === "gone") return <Notice title={t.goneTitle}><a class="btn big" href="/">{t.home}</a></Notice>;
+  if (link === "gone") return <GameOver />;
   if (!view || (view.way === "friends" && !beside)) return <><TopBar /><Loading /></>;
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
@@ -96,6 +96,7 @@ export function Host({ code }: { code: string }) {
           : view.phase === "podium" ? <>
             <div class="card host-card">
               <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
+              {view.timeUp && <p class="time-up">{t.timeUp}</p>}
               {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
               <div class="row">
                 <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
@@ -125,7 +126,7 @@ export function Host({ code }: { code: string }) {
           {failed && <p class="error" role="alert">{failed}</p>}
         </Settings>
       )}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere}</p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere} <GameAddress path={`/host/${code}`} /></p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setSetting(false), game.say({ t: "end" }))} onClose={() => setEnding(false)} />}
       <Reading view={view} say={game.say} live={link === "live"} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}

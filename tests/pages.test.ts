@@ -1581,13 +1581,12 @@ describe("the page a game is hosted from", () => {
     await dan.until((s) => s.closed !== null);
   }));
 
-  test("on another device of the host: a game started elsewhere comes on the first page by itself, whoever played goes to the controls once they just host, and their own song is stopped there too", () => visit(async (page) => {
+  test("on another device of the host: whoever played goes to the controls once they just host, and their own song is stopped there too", () => visit(async (page) => {
     const email = `ana-${crypto.randomUUID()}@example.com`, ana = await Person.signedUp("ana", email);
     await page.goto(`${SITE}/en/`);
     expect(await page.evaluate((email) => fetch("/api/auth/sign-in/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "o-parola-buna" }) }).then((r) => r.status), email)).toBe(200);
     await page.goto(`${SITE}/en/`);
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: READY, friends: true })).body;
-    await page.locator(`.my-games a[href$="${code}"]`).waitFor({ timeout: 13_000 });
     // They play on this device.
     await page.evaluate(async ([code, quizId]) => {
       const { token } = await (await fetch(`/api/games/${code}/host`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json();
@@ -1617,6 +1616,30 @@ describe("the page a game is hosted from", () => {
     await wall.until((s) => s.view!.music!.choice === "none");
     other.say({ t: "end" });
   }), 40_000);
+
+  test("a game left in the middle is not on the first page; its address leads back into it, and once it is over says so and offers a new one", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/`);
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, alone: true })).body;
+    await page.evaluate(([code, token, quizId]) => localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId, plays: true, alone: true, at: Date.now() })), [code, token, READY]);
+    await page.goto(`${SITE}/en/${code}`);
+    await page.locator(".play-top.on").waitFor();
+    await page.goto(`${SITE}/en/`);
+    await page.getByRole("link", { name: "Start a game" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    expect(await page.locator(`a[href*="${code}"]`).count()).toBe(0);
+    await page.goto(`${SITE}/en/${code}`);
+    await page.locator(".play-top.on").waitFor();
+
+    const hall = (await new Person().send("POST", "/api/games", { quizId: READY })).body, boss = await Seat.open(hall.code, { role: "host", token: hall.token });
+    boss.say({ t: "end" });
+    await boss.until((s) => s.closed !== null);
+    for (const path of [hall.code, `host/${hall.code}`]) {
+      await page.goto(`${SITE}/en/${path}`);
+      await page.getByRole("heading", { name: "This game is over" }).waitFor();
+      await page.getByText("A game lasts one hour at most.").waitFor();
+      expect(await page.getByRole("link", { name: "Start a new game" }).getAttribute("href")).toBe("/en/play");
+    }
+  }));
 
   test("at the end the host presses what a player suggested, and everyone goes on to it", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
