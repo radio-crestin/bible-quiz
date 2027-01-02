@@ -289,6 +289,11 @@ test("as land fills or a tower falls, all that stands still on the map stays: on
   expect(layers.findIndex((layer) => layer.what.includes("border"))).toBeGreaterThan(layers.findIndex(({ grows }) => grows?.key === "front")); // and each is drawn over what came before it
 });
 
+test("a number beside its words is never broken, however little room there is", async () => {
+  const world = worldOf(await sheetOf(), PHONE);
+  expect(last(world, ["dl", "facts deeds"], ["div", "pop"], ["dd"]).box).toMatchObject({ flexShrink: 0 });
+});
+
 test("two colours mixed are one, as shapes know no other, also where the colour moves", () => {
   const world = made(".map { --c: #14a4ff; } .may { fill: color-mix(in srgb, var(--c) 34%, #eaf0ff); animation: calls 1s infinite alternate; } @keyframes calls { to { fill: color-mix(in srgb, var(--c) 74%, #eaf0ff); } } .out { background: color-mix(in srgb, #fff 50%, #000); }"), { paint, box } = last(world, ["svg", "map"], ["path", "may"]);
   expect([paint!.fill, (box.ways as Way[])[0]!.paint]).toEqual(["#a1d6ff", [[1, { fill: "#4cb8ff" }]]]); // as a browser mixes them
