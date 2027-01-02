@@ -2110,6 +2110,35 @@ describe("a quiz of one's own from our questions", () => {
   }));
 });
 
+test("a person's quizzes are in their account, not in the menu: the three changed last, to play or to open, and the way to all of them", () => visit(async (page) => {
+  await signUp(page, "Green Oak");
+  await page.goto(`${SITE}/en/account`);
+  await page.getByText("The quizzes you create will appear here").waitFor();
+  expect(await page.locator(".menu a").evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(["/en/", "/en/top", "/en/account"]);
+  const made = await page.evaluate(async () => {
+    const all: number[] = [];
+    for (const n of [1, 2, 3, 4]) {
+      all.push(await fetch("/api/quizzes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ format: "bible-quiz/1", title: { ro: "", en: `Evening ${n}` }, slides: [] }) }).then((r) => r.status));
+      await new Promise((ok) => setTimeout(ok, 20)); // each later than the one before
+    }
+    return all;
+  });
+  expect(made).toEqual([201, 201, 201, 201]);
+  // Players reported two questions: the number stands at the account, where the line that leads to them is.
+  await page.route(/\/(-|api)\/me$/, async (route) => route.fulfill({ json: { ...(await (await route.fetch()).json()), reports: 2 } }));
+  await page.goto(`${SITE}/en/account`);
+  const mine = page.locator('[aria-labelledby="my-quizzes"]');
+  await mine.locator(".window").first().waitFor();
+  expect(await mine.locator("li:has(.window) strong").allInnerTexts()).toEqual(["Evening 4", "Evening 3", "Evening 2"]);
+  expect([await page.locator('.menu a[href="/en/account"] .count').innerText(), await mine.locator('.line[href="/en/panel"] .count').innerText()]).toEqual(["2", "2"]);
+  await mine.getByRole("button", { name: "Start: Evening 3" }).dispatchEvent("click"); // this browser knows no layers
+  await page.locator("dialog").waitFor({ state: "attached" });
+  await page.goto(`${SITE}/en/account`);
+  await mine.getByRole("link", { name: "See all (4)" }).click();
+  await page.locator(".quiz-list li").nth(3).waitFor();
+  expect([new URL(page.url()).pathname, await page.locator('.menu [aria-current="page"]').getAttribute("href"), await page.locator(".top .back").count()]).toEqual(["/en/panel", "/en/account", 1]);
+}));
+
 describe("sharing a quiz", () => {
   const write = async (page: Page, title: string) => {
     await button(page, "Create a new quiz").click();
@@ -2282,7 +2311,7 @@ describe("sharing a quiz", () => {
     await button(page, "Done").click();
     await page.locator(".quiz-list li").waitFor();
     await Bun.sleep(300);
-    expect([await page.locator("dialog").count(), await page.locator(".menu a").count()]).toEqual([0, 4]);
+    expect([await page.locator("dialog").count(), await page.locator(".menu a").count()]).toEqual([0, 3]);
     const said = async (path: string) => { await page.goto(`${SITE}${path}`); await page.locator("main.notice h1").waitFor(); return page.locator("main").innerText(); };
     expect(await said("/admin")).toBe(await said("/nothing-here"));
   }));
@@ -2334,8 +2363,8 @@ describe("the owner's page of a quiz", () => {
     await page.waitForURL(`**/admin/quizzes/${id}`);
     await page.locator(".stand-row").waitFor();
     expect((await maker.send("GET", `/api/quizzes/${id}`)).body).toMatchObject({ mine: true, public: false, quiz: { title: { en: "The ark of Noah" } } });
-    // It is still its maker's: the owner's own list, where the menu leads, doesn't have it.
-    await page.locator(".menu").getByRole("link", { name: "My quizzes" }).click();
+    // It is still its maker's: the owner's own list, where their account leads, doesn't have it.
+    await page.goto(`${SITE}/en/panel`);
     await page.locator(".make-ways").waitFor();
     expect(await page.locator(".quiz-list").getByText("The ark").count()).toBe(0);
   }));
@@ -2873,7 +2902,7 @@ test("the end of the first page has short links in two groups, what to do and th
 }));
 
 test("eBiblia's site has no footer, not even before the script runs; its account page has the privacy policy and the terms, signed in or not", () => visit(async (page) => {
-  const there = SITE.replace("127.0.0.1", "ebiblia.localhost"), links = page.locator(".card .link, .card .fine a");
+  const there = SITE.replace("127.0.0.1", "ebiblia.localhost"), links = page.locator(".card .line, .card .fine a");
   const papers = async () => {
     await page.goto(`${there}/en/account`);
     for (const paper of ["/privacy", "/terms"]) await links.and(page.locator(`[href="/en${paper}"]`)).waitFor();
@@ -3014,7 +3043,7 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await page.waitForURL((url) => url.pathname === "/en/privacy" && url.searchParams.has("code"));
 
   await page.goto(`${SITE}/account`);
-  await button(page, "Delete my account").click();
+  await page.getByRole("button", { name: /^Delete my account/ }).click(); // the whole line, with what goes with it
   await page.fill("dialog [name=password]", "o-parola-buna");
   await button(page, "Delete for good").click();
   await page.waitForURL(`${SITE}/en/`);
