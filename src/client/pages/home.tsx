@@ -8,6 +8,7 @@ import { OwnGame } from "../create";
 import { type Chosen, choose } from "../hand";
 import { InstallButton, InstallOffer } from "../install";
 import { share } from "../memory";
+import { passClick } from "../pass-click";
 import { pictureOf } from "../pictures";
 import { newGame } from "../start";
 import { useStore } from "../store";
@@ -49,7 +50,7 @@ function Cards() {
     const link = up === undefined ? undefined : e.currentTarget.children[up]?.querySelector("a");
     if (!link || link.contains(e.target as Node)) return;
     e.preventDefault(); e.stopPropagation();
-    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey }));
+    passClick(e, link);
   };
   return <ul class={held ? "fan held" : "fan"} aria-label={t.pickOne} onPointerMove={look} onPointerLeave={() => take({})} onClickCapture={press}>
     {CARDS.map(([subject, name], i) => {
