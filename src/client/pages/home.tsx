@@ -1,9 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
-import { homeTitle, inList } from "../../shared/listed";
+import { homeTitle } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { call, loadSource, me, source } from "../api";
-import { Logo, Picture } from "../art";
+import { Picture } from "../art";
 import { OwnGame } from "../create";
 import { InstallButton, InstallOffer } from "../install";
 import { share } from "../memory";
@@ -50,9 +50,8 @@ export function Home() {
         </div>
       </main>
       {!isEbibliaSite(location.host) && <footer class="band home-foot">
-        <div class="foot-top"><div><Logo /></div><InstallButton /></div>
-        <p class="foot-links"><a class="link" href="/quizzes">{inList("all", "name", lang.value)}</a><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
-        <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
+        <div class="foot-links"><a class="link" href="/quizzes">{t.footQuizzes}</a><a class="link" href="/assistants" title={t.withAssistant}>{t.footAssistants}</a><InstallButton /></div>
+        <div class="foot-links"><a class="link" href="/privacy" title={t.privacy}>{t.footPrivacy}</a><a class="link" href="/terms" title={t.terms}>{t.footTerms}</a><OpenSource /></div>
       </footer>}
       <InstallOffer />
     </>
@@ -76,5 +75,5 @@ function Crowd() {
 function OpenSource() {
   const url = useStore(source);
   useEffect(() => void loadSource(), []);
-  return url && <a class="link code-link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="github" />{t.openSource}</a>;
+  return url && <a class="link" href={url} title={t.openSource} target="_blank" rel="noopener noreferrer"><Icon name="github" />GitHub</a>;
 }
