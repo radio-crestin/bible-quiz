@@ -770,8 +770,8 @@ describe("what the players would like next", () => {
   });
 });
 
-describe("while the host shows a verse on the big screen", () => {
-  const revealed = (auto: boolean, screens = 1) => {
+describe("while whoever leads shows everyone a verse", () => {
+  const revealed = (auto: boolean, screens = 0) => {
     const game = start([ask(), ask(), ask()], ["Ana"], auto);
     game.screens = screens;
     const at = opened(game);
@@ -803,7 +803,7 @@ describe("while the host shows a verse on the big screen", () => {
     game.restarted(new Set(), now + 5000, 2000);
     expect([game.state.held, game.state.reading, game.due! > now + 5000]).toEqual([false, undefined, true]);
   });
-  test("a game that waits for its host, or that they paused, is not started by closing it; without a big screen nothing waits", () => {
+  test("a game that waits for its host, or that they paused, is not started by closing it; online nothing waits", () => {
     const led = revealed(false);
     led.game.showsVerse(true, led.now);
     led.game.showsVerse(false, led.now + 1000);
@@ -813,7 +813,8 @@ describe("while the host shows a verse on the big screen", () => {
     paused.game.showsVerse(true, paused.now);
     paused.game.showsVerse(false, paused.now + 1000);
     expect([paused.game.state.held, paused.game.due]).toEqual([true, null]);
-    const none = revealed(true, 0), due = none.game.due;
+    const none = revealed(true, 1), due = none.game.due;
+    none.game.state.way = "online";
     none.game.showsVerse(true, none.now);
     expect(none.game.due).toBe(due);
   });

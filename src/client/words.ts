@@ -420,6 +420,7 @@ const WORDS = {
   leftOut: ["Traducerea aceasta nu are versetul.", "This translation leaves this verse out."],
   bible: ["Biblia", "The Bible"],
   chapter: ["Capitolul", "Chapter"],
+  allRead: ["Toți îl văd. Jocul așteaptă.", "All see it. The game waits."],
   goesOnIn: ["Jocul continuă în {n} s", "The game goes on in {n} s"],
   explanationHint: ["De ce este corect acest răspuns (opțional)", "Why this answer is right (optional)"],
   roomFull: ["Limita e de {max} de caractere. Ce depășește limita nu se salvează. Verifică finalul textului.", "This holds {max} characters at most. Anything past that isn't kept, so check how it ends."],

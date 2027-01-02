@@ -5,7 +5,7 @@ import type { View } from "../shared/protocol";
 import { type Text, pick } from "../shared/text";
 import type { Chapter } from "../worker/chapters";
 import { call, wordsOf } from "./api";
-import { type Live, useLeft } from "./live";
+import { type Live, useHeld, useLeft } from "./live";
 import { store, useStore } from "./store";
 import { Dialog, Icon, Loading, Words } from "./ui";
 import { lang, t } from "./words";
@@ -45,13 +45,40 @@ export const chapterOf = (at: string) => {
   return asked;
 };
 
-/** The window with the verse, over the game: first alone, then in its chapter for whoever asks for the context. It steps aside when something new comes: a question, or a slide to read. `say`: of whoever opened the game, whose verse the big screens show too. */
-export function Reading({ view, say, live = true }: { view: View; say?: Live["say"]; live?: boolean }) {
+/**
+ * The window with the verse, over the game: first alone, then in its chapter for whoever asks for the context. It steps aside when something new comes: a question, or a slide to read.
+ * `say`: of whoever leads, whose verse everyone sees, each in their own language; it closes with theirs. Anybody else may close it before, on their own page alone. `busy`: another window is open here, and theirs waits for it.
+ */
+export function Reading({ view, say, live = true, busy }: { view: View; say?: Live["say"]; live?: boolean; busy?: boolean }) {
   const places = useStore(reading);
   const isNew = view.phase === "ready" || view.phase === "open" || view.phase === "info";
   useEffect(() => void (isNew && reading.set(null)), [isNew, view.index]);
   useEffect(() => () => reading.set(null), []);
-  return places && !isNew ? <Dialog onClose={() => reading.set(null)} label={t.bible}><Pages places={places} view={view} onPlace={say && live ? (place) => say({ t: "read", place }) : undefined} /></Dialog> : null;
+  // Opened as the one who leads. Whoever only comes to lead while they read has shown nobody anything.
+  const opened = useRef<{ places: typeof places; leads: boolean }>({ places: null, leads: false });
+  if (opened.current.places !== places) opened.current = { places, leads: Boolean(places && say) };
+  const own = opened.current.leads;
+  const held = useHeld(view), { verse } = view, nameIt = (place: Place) => `${view.index} ${JSON.stringify(place)}`;
+  const said = useRef(""), [passed, setPassed] = useState(""); // what this page told the others, and what was closed here while they still have it open
+  const theirs = verse && !isNew && !held && nameIt(verse) !== passed ? verse : undefined;
+  // Closed for everyone, maybe on another device of whoever leads. After a lost line that is not known: then the page that has it open says it again.
+  const had = useRef(false);
+  useEffect(() => {
+    if (live && !verse && had.current) {
+      setPassed("");
+      if (own) reading.set(null);
+    }
+    had.current = live && Boolean(verse);
+  }, [live, !verse]);
+  const shown = (own && places) || (theirs && !busy ? [theirs] : places);
+  if (!shown || isNew) return null;
+  const close = () => {
+    setPassed(own ? said.current : verse ? nameIt(verse) : "");
+    if (!own && theirs) say?.({ t: "read", place: null });
+    reading.set(null);
+  };
+  const tell = own && say && live ? (place: Place | null) => (place && (said.current = nameIt(place)), say({ t: "read", place })) : undefined;
+  return <Dialog onClose={close} label={t.bible}><Pages key={JSON.stringify(shown)} places={shown} view={view} onPlace={tell} /></Dialog>;
 }
 
 /** The chapters of a book from one to another, as they are asked for together. */
@@ -120,9 +147,10 @@ function Pages({ places, view, onPlace }: { places: Place[]; view: View; onPlace
   );
 }
 
-/** With others the game goes on meanwhile: how long there is to read. Alone it waits, and at the end nothing comes any more. */
+/** With others the game goes on meanwhile: how long there is to read; or it waits, as whoever leads has it open for everyone. Alone it waits, and at the end nothing comes any more. */
 function NextIn({ view }: { view: View }) {
   const { movesAt = 0 } = view, left = useLeft(movesAt);
+  if (view.verse && view.players + (view.screens ?? 0) > (view.me ? 1 : 0)) return <p class="next-in">{t.allRead}</p>;
   if (view.way === "alone" || (view.phase !== "reveal" && view.phase !== "board") || (!movesAt && !view.held)) return null;
   return <p class="next-in">{view.held ? t.isPaused : fill(t.goesOnIn, { n: Math.ceil(left / 1000) })}</p>;
 }

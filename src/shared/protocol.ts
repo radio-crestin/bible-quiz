@@ -106,7 +106,7 @@ export interface View {
   battle?: BattleView; // a game for the regions of a map: its sides are `teams`, whose score is how many they have
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector, and to every device of the host: what they chose for it
-  verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
+  verse?: Place; // with the answer, to everyone but a phone without a name: what whoever leads the game has open in the Bible
   lang?: Lang; // to everyone but whoever opened the game: the language of its host, for the projector and for each player who has chosen none
   top?: Ranked[]; // only when the leaderboard is shown, and at the end
   suggested?: Suggestion[]; // at the end of a game that has a host: what the players would like next, the first one first; with many, those that most want
@@ -176,7 +176,7 @@ export type ToServer =
   | { t: "mute"; on: boolean } // and whether the players' pages are silent
   | { t: "hear"; on: boolean } // and whether their own page sounds beside a big screen
   | ({ t: "music" } & Tune) // for the projectors, which may be on another computer
-  | { t: "read"; place: Place | null } // and has these verses open in the Bible, which the big screens then show; null: closed
+  | { t: "read"; place: Place | null } // and has these verses open in the Bible, which everyone then sees; null: closed. Alone and online nobody is shown it
   | { t: "lead"; plays: boolean } // whoever opened the game, before the start: plays too, or just hosts
   | { t: "auto"; on: boolean; anew?: boolean } // `anew`: with no host, what is on has its whole time again after the pause, instead of going on at once. off, in the middle of a game: a pause. Among friends and alone, only while there is something to read; never online
   | { t: "leaderboard"; every: number | null } // in the lobby: after how many questions it is shown; null: as often as usual

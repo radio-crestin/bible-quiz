@@ -27,7 +27,7 @@ const AWAY_MS = 10_000; // someone gone for longer than this before a question o
 const LOOK_MS = 3000;
 /** How much longer than a video its place is kept, for a slow line; then the game goes on without whoever has not seen all of it. */
 export const WATCH_MORE_MS = 20_000;
-const AFTER_VERSE_MS = 3000; // once the host closes a verse that the big screen showed: a last look at the answer
+const AFTER_VERSE_MS = 3000; // once whoever leads closes a verse that everyone saw: a last look at the answer
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 const READ_MS = 4000; // before and after what there is to read
@@ -88,7 +88,7 @@ export interface State extends Played {
   wall?: boolean; // a big screen was open when this answer came
   warmAll?: boolean; // in the lobby: whoever leads sent everybody to the warm-up
   teamNames?: string[]; // what the host wrote for the teams, the first one first; "": its ready name
-  reading?: boolean; // a game that moves by itself waits, as its host shows a verse on the big screen
+  reading?: boolean; // a game that moves by itself waits, as whoever leads it shows everyone a verse
   lang?: Lang; // of whoever opened the game: everyone sees it in this one at first
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
@@ -417,7 +417,7 @@ export class Game {
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
   restarted(here: ReadonlySet<string>, now: number, away = 0) {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
-    if (this.state.reading) this.showsVerse(false, now); // the host's page says it again, if it is still there
+    if (this.state.reading) this.showsVerse(false, now); // the page that opened it says it again, if it is still there
     // Alone it waits from when the site stopped. Where nobody knows when that was, what was on has its whole time again.
     if (!here.size) this.pause(this.due && this.due < now - away ? this.state.since : now - away);
     if (!away || this.state.frozen) return;
@@ -1025,10 +1025,10 @@ export class Game {
     if (wasRead) this.state.movesAt = now;
   }
 
-  /** While the host shows a verse on the big screen a game that moves by itself waits, and goes on a moment after it is closed. */
+  /** While whoever leads shows everyone a verse a game that moves by itself waits, and goes on a moment after it is closed. Online nobody leads. */
   showsVerse(on: boolean, now: number) {
     const { state } = this;
-    if (on === Boolean(state.reading) || (on && !(this.screens && this.moves && state.movesAt))) return;
+    if (on === Boolean(state.reading) || (on && !(this.hosted && this.moves && state.movesAt))) return;
     state.reading = on || undefined;
     if (!on && !state.held) return; // let go on meanwhile
     state.held = on;
