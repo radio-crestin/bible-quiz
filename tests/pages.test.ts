@@ -1644,7 +1644,12 @@ describe("the page a game is hosted from", () => {
 
   for (const how of ["the arrow", "the browser's Back"] as const) test(`out of a game is the first page, by ${how}: alone, among friends and online, in the middle and at the end, as host and as player; and no step back leads into it again`, () => visit(async (page) => {
     const arrow = how === "the arrow", bySite = new Person();
-    const back = () => (arrow ? page.locator("header .back").click() : page.goBack());
+    const back = async () => {
+      if (arrow) return page.locator("header .back").click();
+      await page.waitForFunction(() => history.state?.held > 0); // the page takes the step back for itself a moment after it is drawn
+      await page.goBack();
+    };
+    const inWindow = (what: ReturnType<Page["locator"]>) => what.dispatchEvent("click"); // this browser knows no layers: a real press would meet what lies under the window
     /** They go out; then a step back. */
     const home = async (code: string) => {
       await at(page, "/en/");
@@ -1653,7 +1658,7 @@ describe("the page a game is hosted from", () => {
       await page.waitForLoadState();
       expect(new URL(page.url()).pathname).not.toContain(code);
     };
-    const leave = async (code: string) => (await back(), await button(page, "Leave").click(), await home(code));
+    const leave = async (code: string) => (await back(), await inWindow(button(page, "Leave")), await home(code));
     const opens = async (path: string, code?: string, pass?: object) => {
       await page.goto(`${SITE}/en/quizzes`);
       if (pass) await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code!, JSON.stringify({ quizId: READY, at: Date.now(), ...pass })]);
@@ -1698,8 +1703,8 @@ describe("the page a game is hosted from", () => {
     await button(page, "Start the game").click();
     await dan.until((s) => s.view!.phase !== "lobby");
     await button(page, "Game settings").click();
-    await button(page, "End the game").click();
-    await page.locator("dialog .btn.ruby").click();
+    await inWindow(button(page, "End the game"));
+    await inWindow(page.locator("dialog .btn.ruby"));
     await dan.phase("podium");
     await home(friends.code);
     await opens(friends.code);
