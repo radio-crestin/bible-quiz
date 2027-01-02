@@ -128,7 +128,7 @@ test("cards held like a fan: each turned, moved and over the next by its own num
   expect(card(-2).transform).toEqual([{ translateX: -20 }, { rotate: "-24deg" }, { scale: 0.9 }]);
 });
 
-test("on the first page no card of the fan reaches the button, on any screen, and the one pointed at is over the others", async () => {
+test("on the first page no card of the fan reaches the button, on any screen, and the one pointed at only slides aside", async () => {
   const css = await Bun.file("src/client/styles/home.css").text(), sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [667, 375], [740, 300], [844, 390], [932, 430], [768, 1024], [1180, 820], [1280, 720], [1440, 900], [2560, 1300]];
   for (const [width, height] of sizes as [number, number][]) {
     const world = made(css, { width, height, top: 0, right: 0, bottom: 0, left: 0 }), part = (...all: Parameters<typeof last>[1][]) => last(world, ["div", "home-band"], ...all).box;
@@ -138,11 +138,10 @@ test("on the first page no card of the fan reaches the button, on any screen, an
     const free = (fan.height as number) - reach + Number(band.rowGap ?? band.gap) + Number(play.marginTop);
     expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
   }
-  // Only the card pointed at moves: it swings out to its side, comes before the others out there, and ends where it was.
-  const pointed = [...css.matchAll(/([^{}]*\.fan[^{}]*(?::hover|\.swings)[^{}]*)\{/g)].map(([, who]) => who!.trim());
-  expect(pointed).toEqual([".fan li:hover", ".fan li.swings:not(:hover)", ".fan li.swings a"]);
-  expect(css).toMatch(/\.fan li:hover \{ z-index: 10; transition: z-index 0s \.\d+s; \}/);
-  expect(css).toMatch(/@keyframes swing \{ 0% \{ transform: none;.* 100% \{ transform: none; \} \}/);
+  // A card pointed at only slides, with those further out: none comes before another, grows or leans, and the middle one stays.
+  const pointed = [...css.matchAll(/([^{}]*\.fan[^{}]*:hover[^{}]*)\{([^{}]*)\}/g)].map(([, who, what]) => [who!.trim(), what!.trim()]), slides = expect.stringMatching(/^transform: translate\([^;]*\);$/);
+  expect(pointed).toEqual([[".fan li:nth-child(-n+3):hover a, .fan li:has(~ li:nth-child(-n+3):hover) a", slides], [".fan li:nth-child(n+5):hover a, .fan li:nth-child(n+5):hover ~ li a", slides]]);
+  for (const [, what] of pointed) expect(what).not.toMatch(/rotate|scale/);
   // It opens from a closed deck, and no card waits for its turn: the phone can draw one that waits where it ends.
   const world = made(css), [first, end] = [-2, 2].map((k) => (last(world, ["div", "home-band"], ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": 2 }]).box.ways as Way[])[0]!), leans = (way: Way) => parseFloat((way.frames["0%"]!.transform as { rotate?: string }[])[1]!.rotate!);
   expect([first!.wait, end!.wait]).toEqual([0, 0]);

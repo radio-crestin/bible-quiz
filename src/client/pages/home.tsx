@@ -34,7 +34,7 @@ function Cards() {
   return <ul class={held ? "fan held" : "fan"} aria-label={t.pickOne}>
     {CARDS.map(([subject, name], i) => {
       const id = `rc-${subject}-1`, off = i - (CARDS.length - 1) / 2; // how far from the middle
-      return <li key={id} style={{ "--k": off, "--far": Math.abs(off) }} onMouseEnter={(e) => e.currentTarget.classList.add("swings")} onAnimationEnd={(e) => e.animationName === "swing" && e.currentTarget.classList.remove("swings")}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
+      return <li key={id} style={{ "--k": off, "--far": Math.abs(off) }}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
     })}
   </ul>;
 }
