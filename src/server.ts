@@ -17,6 +17,7 @@ import { sitesIn } from "./sites";
 import { LIMITS } from "./shared/limits";
 import { PIECE } from "./shared/media";
 import { Alone } from "./worker/alone";
+import { appleOf } from "./worker/apple";
 import { LONGEST } from "./worker/choose";
 import { closed } from "./worker/closed";
 import app, { shelfChanged } from "./worker/index";
@@ -24,6 +25,7 @@ import { Media } from "./worker/media";
 import { Online } from "./worker/online";
 import { playingHere } from "./worker/playing";
 import { PostHog } from "./worker/posthog";
+import { Push } from "./worker/push";
 import { type Fault, Refused } from "./worker/quizzes";
 import { GameRoom } from "./worker/room";
 import { Vault } from "./worker/vault";
@@ -92,6 +94,8 @@ const env: Env = {
   BETTER_AUTH_SECRET,
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  APPLE: appleOf(process.env, settings.APPLE_TEAM),
+  PUSH: new Push(appleOf(process.env, settings.APPLE_TEAM), process.env.FIREBASE_KEY, { apple: settings.APNS_URL, google: settings.FCM_URL }),
   TELNYX_API_KEY: process.env.TELNYX_API_KEY,
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
 };
@@ -103,7 +107,7 @@ for (const { host, settings: own } of others) {
     ...roomsOf(`${host}/`, () => its),
     MEDIA: mediaOf(DB),
     STEPS: new PostHog({ url: settings.TRIAL_OF ? "" : settings.POSTHOG_URL, token: settings.POSTHOG_TOKEN, site: home }),
-    MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "",
+    MOVED_FROM: "", MOVED_TO: home, OPENAI_CHALLENGE: "", MCP_REGISTRY_PROOF: "", APPLE_TEAM: "", ANDROID_KEYS: "", PUSH: new Push(undefined, undefined), // the app is the main one's
   };
   (env.OTHERS as Map<string, Env>).set(host, its);
 }

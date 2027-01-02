@@ -2,13 +2,16 @@ import { mcp } from "@better-auth/mcp";
 import { type BetterAuthOptions, betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { symmetricDecrypt } from "better-auth/crypto";
 import { jwt } from "better-auth/plugins";
 import { type Placeholder, type SQL, and, eq, getTableColumns, isNotNull, sql } from "drizzle-orm";
 import { account, accounts, owner, session, site, user } from "../db/schema";
 import type { Database } from "../host/db";
 import { secretOf } from "../sites";
 import { addressIn } from "../shared/address";
+import { appleSecret, leaveApple } from "./apple";
 import { takeKeys } from "./hosting";
+import { inApp } from "./in-app";
 import { resetMail, send } from "./mail";
 import { lockOut } from "./people";
 
@@ -18,7 +21,7 @@ const made = new WeakMap<Env, Map<string, ReturnType<typeof create>>>();
 /** Google sign-in is there once the site has its two keys. */
 export const hasGoogle = (env: Env) => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
 
-/** Accounts: email and password or Google, and the OAuth sign-in that assistants use for MCP. Set up once: it is most of a request's work. */
+/** Accounts: email and password, Google or Apple, and the OAuth sign-in that assistants use for MCP. Set up once: it is most of a request's work. */
 export function authFor(env: Env, origin: string) {
   const its = made.get(env) ?? new Map<string, ReturnType<typeof create>>();
   made.set(env, its);
@@ -28,7 +31,13 @@ export function authFor(env: Env, origin: string) {
 }
 
 const hasPassword = async (db: Database, id: string) => (await db.read.select({ id: account.id }).from(account).where(and(eq(account.userId, id), isNotNull(account.password))).limit(1)).length > 0;
-const withoutTokens = async <T extends object>(account: T) => ({ data: { ...account, accessToken: null, refreshToken: null, idToken: null } });
+/** Only who they are is asked of Google and Apple, so the keys they give to the person's account there are not kept. But for one: with it Apple is told when the account here is deleted. Better Auth has encrypted it. */
+const withoutTokens = async <T extends { providerId?: unknown; refreshToken?: unknown }>(account: T) => ({ data: { ...account, accessToken: null, refreshToken: account.providerId === "apple" ? account.refreshToken : null, idToken: null } });
+/** Apple hears that this account is being deleted. It may take its time, or not answer: nobody waits for that. */
+async function tellApple(env: Env, id: string) {
+  const { APPLE } = env, [its] = APPLE ? await env.DB.read.select({ token: account.refreshToken }).from(account).where(and(eq(account.userId, id), eq(account.providerId, "apple"), isNotNull(account.refreshToken))).limit(1) : [];
+  if (APPLE && its) void symmetricDecrypt({ key: secretOf(env), data: its.token! }).then((token) => leaveApple(APPLE, token)).catch(console.error);
+}
 
 /** Whose a session is: whoever is signed in asks it with every request, so it is one question that is known already, and not two that are put together each time. The rest is Better Auth's own way. */
 const quicker = (db: Database, adapter: ReturnType<typeof drizzleAdapter>): typeof adapter => (options) => {
@@ -55,7 +64,7 @@ function create(env: Env, origin: string) {
       deleteUser: {
         enabled: true,
         // Their email leaves the list of who looks after this domain too, if it was theirs: whoever only typed it takes nobody off.
-        beforeDelete: async ({ id }) => void (await takeKeys(env, id), await env.DB.write((db) => db.delete(owner).where(sql`${owner.email} = (SELECT lower(${user.email}) FROM ${user} WHERE ${user.id} = ${id} AND ${PROVEN})`))),
+        beforeDelete: async ({ id }) => void (await tellApple(env, id), await takeKeys(env, id), await env.DB.write((db) => db.delete(owner).where(sql`${owner.email} = (SELECT lower(${user.email}) FROM ${user} WHERE ${user.id} = ${id} AND ${PROVEN})`))),
         // The rest goes with the account's row: every table that points to it says "on delete cascade".
         afterDelete: async ({ id }) => void (await env.DB.write((db) => db.delete(site).where(and(eq(site.key, "owner"), eq(site.value, id))))),
       },
@@ -77,10 +86,10 @@ function create(env: Env, origin: string) {
       },
     },
     verification: { storeIdentifier: { default: "plain", overrides: { "reset-password:": "hashed" } } } as BetterAuthOptions["verification"], // who reads the database cannot use the links
-    // Whoever made an account with a password never proved that its email is theirs. So a Google account with that email is
+    // Whoever made an account with a password never proved that its email is theirs. So a Google or an Apple account with that email is
     // turned away (Better Auth's own rule), until the person signs in with the password and joins the two: pages/account.tsx.
-    socialProviders: hasGoogle(env) ? {
-      google: {
+    socialProviders: {
+      ...(hasGoogle(env) && { google: {
         clientId: env.GOOGLE_CLIENT_ID!,
         clientSecret: env.GOOGLE_CLIENT_SECRET!,
         prompt: "select_account",
@@ -91,17 +100,25 @@ function create(env: Env, origin: string) {
         scope: ["openid", "email"], // not their name or picture
         // An email that Google itself has not checked counts as none, and nobody gets in without one.
         mapProfileToUser: (profile) => ({ email: profile.email_verified ? profile.email : "" }),
-      },
-    } : {},
-    account: { updateAccountOnSignIn: false },
+      } }),
+      ...(env.APPLE && { apple: {
+        clientId: env.APPLE.id,
+        get clientSecret() { return appleSecret(env.APPLE!); },
+        disableIdTokenSignIn: true, // as with Google
+        disableDefaultScope: true,
+        scope: ["email"], // not their name
+        // Whoever hides their email from us has an address at Apple that leads to it. Whether it is proven may be said as a word, too.
+        mapProfileToUser: (profile) => ({ email: String(profile.email_verified) === "true" ? profile.email : "" }),
+      } }),
+    },
+    account: { updateAccountOnSignIn: false, encryptOAuthTokens: true },
     databaseHooks: {
-      // The nickname is chosen in the panel, right after this: no name is taken from here or from Google.
+      // The nickname is chosen in the panel, right after this: no name is taken from here, from Google or from Apple.
       user: { create: { before: async (user) => ({ data: { ...user, name: "", image: null } }) } },
       session: {
         create: { before: async (session) => ({ data: { ...session, ipAddress: null, userAgent: null } }) },
         delete: { after: async (session) => void (await takeKeys(env, session.userId, session.id).catch(console.error)) }, // signed out: the games they run are not run from there any more
       },
-      // Only who they are is asked of Google, so the keys it gives to their account there are not kept.
       account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
     },
     hooks: {
@@ -125,6 +142,7 @@ function create(env: Env, origin: string) {
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     disabledPaths: ["/request-password-reset", "/verify-password", "/token", "/update-user", "/oauth2/userinfo", "/oauth2/create-client", "/oauth2/update-client"], // the first: only through /api/forgot, which counts; the second: no page asks it, and it would let a password be guessed 100 times in 10 seconds; the last two: assistants register by themselves the last: a key given before the scopes below could still ask who the person is
     plugins: [
+      inApp(),
       jwt({ disableSettingJwtHeader: true }),
       mcp({
         loginPage: "/login",
@@ -152,7 +170,7 @@ export interface Viewer {
   /** The name that is shown there: see src/db/schema.ts. */
   topName: string | null;
   email: string;
-  /** Signs in with a password, and not only with Google. */
+  /** Signs in with a password, and not only with Google or Apple. */
   password: boolean;
   /** An owner of this domain fills its public list and sees its /admin. No account becomes one by signing up: see isOwner. */
   owner: boolean;
@@ -161,10 +179,10 @@ export interface Viewer {
 }
 
 /**
- * Whether the email of an account (a row of `user`) is proven. Anybody can sign up with an address that is not theirs. What proves it is Google, or a new password through
+ * Whether the email of an account (a row of `user`) is proven. Anybody can sign up with an address that is not theirs. What proves it is Google or Apple, or a new password through
  * a link sent there: that also closes whatever was opened before (lockOut in people.ts), so whoever made the account first is out by then.
  */
-export const PROVEN = sql<boolean>`(${user.emailVerified} OR EXISTS (SELECT 1 FROM ${account} WHERE ${account.userId} = ${user.id} AND ${account.providerId} = 'google'))`;
+export const PROVEN = sql<boolean>`(${user.emailVerified} OR EXISTS (SELECT 1 FROM ${account} WHERE ${account.userId} = ${user.id} AND ${account.providerId} IN ('google', 'apple')))`;
 /** Whether it is the one that OWNER_EMAIL names. Without that setting, the one that `bun src/owner.ts` named. */
 const first = (named: string | Placeholder): SQL => (named ? sql`(lower(${user.email}) = lower(${named}::text) AND ${PROVEN})` : sql`EXISTS (SELECT 1 FROM ${site} WHERE ${site.key} = 'owner' AND ${site.value} = ${user.id})`);
 /** Whether it was named to look after this domain: admin.ts. */

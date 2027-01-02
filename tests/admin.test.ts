@@ -232,7 +232,7 @@ describe("whose the admin area is", () => {
     const said = (await Promise.all(ADMIN.map(async (path) => JSON.stringify((await owner.send("GET", `/api/admin/${path}`)).body)))).join();
     expect(secrets.filter((s) => said.includes(s))).toEqual([]);
     const { body } = await owner.send("GET", "/api/admin/people");
-    expect(Object.keys(body.some[0]).sort()).toEqual(["createdAt", "email", "google", "name", "password", "quizzes", "searches", "signedIn", "since"]);
+    expect(Object.keys(body.some[0]).sort()).toEqual(["apple", "createdAt", "email", "google", "name", "password", "quizzes", "searches", "signedIn", "since"]);
     for (const p of body.some) expect(typeof p.password).toBe("boolean");
     expect(JSON.stringify((await new Person().send("GET", "/api/site")).body)).not.toContain(OWNER);
   });
@@ -282,7 +282,7 @@ describe("what the owner sees", () => {
     const left = await Person.signedUp("plecat", gone);
     await left.send("POST", "/api/auth/sign-out", {});
     const find = async (of: string) => (await owner.send("GET", `/api/admin/people?${of}`)).body;
-    expect((await find(`search=${here}`)).some).toEqual([{ name: "", email: here, createdAt: expect.any(Number), google: false, password: true, quizzes: 0, signedIn: 1, since: expect.any(Number), searches: 20 }]);
+    expect((await find(`search=${here}`)).some).toEqual([{ name: "", email: here, createdAt: expect.any(Number), google: false, apple: false, password: true, quizzes: 0, signedIn: 1, since: expect.any(Number), searches: 20 }]);
     expect((await find(`search=${gone}`)).some).toMatchObject([{ signedIn: 0, since: null }]);
     expect([(await find(`search=${here}&now=1`)).total, (await find(`search=${gone}&now=1`)).total]).toEqual([1, 0]);
   });
