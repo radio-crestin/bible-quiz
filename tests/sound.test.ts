@@ -490,7 +490,25 @@ test("a battle has sounds of its own: land won, land lost, an attack, a tower an
   setLone({ off: true });
   expect(await hears(at("tower", 0, 1))).toEqual([]);
   setLone({ off: false });
+  // The sounds that every game has are softer in a battle, and in the next game as they always were.
+  const told = async (more: object) => { await show(aloneAt("open", 4, { way: "online", closesAt: 20_000, ...more })); const from = gains.length; await show(aloneAt("reveal", 4, { way: "online", me: { score: 0, team: 0, result: { right: true, answered: true } }, ...more })); return Math.min(...gains.slice(from).map((g) => g.gain.value).filter(Boolean)); };
+  expect(await told({ battle: { land: {} } })).toBe(0.6);
+  expect(await told({})).toBe(1);
 }));
+
+test("no sound of a battle is louder than the quiz's own, neither with others nor alone", async () => {
+  /** The loudest 400 ms of a file, which is what an ear goes by. */
+  const loud = async (name: string) => {
+    const all = new Int16Array(await new Response(Bun.spawn(["ffmpeg", "-v", "error", "-i", `src/client/sounds/${name}.mp3`, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]).stdout).arrayBuffer()), some = 3200;
+    let sum = 0, most = 0;
+    all.forEach((x, i) => { sum += x * x - (i < some ? 0 : all[i - some]! ** 2); most = Math.max(most, sum); });
+    return Math.sqrt(most / some) / 32768;
+  };
+  for (const of of ["", "alone-"]) {
+    const [quiet, ...battle] = await Promise.all(["board", "land", "land-lost", "charge", "tower", "base", "built", "holds"].map((name) => loud(of + name)));
+    for (const one of battle) expect(one).toBeWithin(0.02, quiet! * 0.95);
+  }
+});
 
 test("alone, nothing is heard with the sound off, behind another tab, or once they left; back again, the tension ends with the time as before", () => playsAlone(async (show) => {
   touch(); await settle();

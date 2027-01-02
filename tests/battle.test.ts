@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { COUNTRIES, type Country, FREE, type BattleView, worthOf } from "../src/shared/battle";
-import { NEAR } from "../src/shared/near";
+import { NARROW, NEAR } from "../src/shared/near";
 import { type View, type Way, isRobot } from "../src/shared/protocol";
 import type { Question } from "../src/shared/quiz";
 import { PICK_MS, sidesFor } from "../src/worker/battle";
@@ -134,6 +134,13 @@ test("a robot that is called as the person who comes gets another name, on the m
 });
 
 describe("the bases", () => {
+  test("none is offered where its towers would be too small to see, and all four sides still find a place", () => {
+    for (const country of COUNTRIES) {
+      const game = begins(make("friends", { country }), ...ALL.slice(0, 4)), offered: number[] = [];
+      for (let i = 0; i < 4; i++) { until(game, () => its(game).pick); offered.push(...its(game).pick!.from); take(game); }
+      expect([country, offered.filter((r) => NARROW[country]?.includes(r)), its(game).land!.bases.filter((base) => base !== FREE).length]).toEqual([country, [], 4]);
+    }
+  });
   test("the map is empty at first; each in turn chooses where theirs stands, never beside another, and it has three towers", () => {
     const game = begins(make(), ...ALL.slice(0, 3)), { order } = its(game);
     expect(game.state.phase).toBe("map");

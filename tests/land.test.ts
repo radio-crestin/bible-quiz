@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { COUNTRIES, FREE, type Land, countryFor, sizeOf, worthOf } from "../src/shared/battle";
-import { NEAR } from "../src/shared/near";
+import { AROUND, WIDE } from "../scripts/make/stands";
+import type { Shapes } from "../src/client/lands";
+import { ringsOf } from "../src/client/outline";
+import { NARROW, NEAR } from "../src/shared/near";
 import { baseFor, conquer, emptyLand, fill, forAttack, forBase, forFree, settleAt, stepsFrom, turnsFor } from "../src/worker/land";
 
 /** The maps that sides fight for, and who may take what. */
@@ -32,6 +35,29 @@ test("a base never stands beside another one, whoever chose first and wherever, 
     if (near.length > 9) for (let a = 0; a < sides; a++) for (let b = 0; b < a; b++) expect([code, near[land.bases.indexOf(a)]!.includes(land.bases.indexOf(b))]).toEqual([code, false]);
   }
 });
+
+test("the towers of a base stand wholly inside their region, on every map, and none is offered where they would be too small to see", async () => {
+  await Promise.all(MAPS.map(async ([code, near]) => {
+    const { w, h, regions }: Shapes = await Bun.file(`src/client/lands/${code}.json`).json(), phone = Math.min(358 / w, 430 / h);
+    const outside = regions.flatMap(({ name, base: [x, y, by], d }) => {
+      const lines = ringsOf(d).flatMap((ring) => ring.map((a, i) => [a, ring[(i + 1) % ring.length]!] as const)), around = AROUND.map(([a, b]) => [x + a * by, y + b * by] as const);
+      const over = around.filter(([a, b]) => lines.reduce((is, [[ax, ay], [bx, by]]) => (ay > b !== by > b && a < ((bx - ax) * (b - ay)) / (by - ay) + ax ? !is : is), false) === false && Math.min(...lines.map(([p, q]) => away([a, b], p, q))) > 1);
+      // Nor does a bay reach in between the towers: no corner of the border lies among them.
+      const among = lines.filter(([[a, b]]) => around.every(([ax, ay], i) => { const [bx, by] = around[(i + 1) % around.length]!; return ((bx - ax) * (b - ay) - (by - ay) * (a - ax)) / Math.hypot(bx - ax, by - ay) > 1; }));
+      return over.length + among.length ? [name] : [];
+    });
+    expect([code, outside]).toEqual([code, []]);
+    const narrow = regions.flatMap(({ base }, r) => (base[2] * WIDE * phone < 18 ? [r] : []));
+    expect([code, NARROW[code] ?? []]).toEqual([code, narrow]);
+    for (const sides of [2, 3, 4]) for (let n = 0; n < 20; n++) {
+      const land = emptyLand(near, sides);
+      for (let side = 0; side < sides; side++) { const from = forBase(near, land, sides - side - 1, narrow); expect([code, from.filter((r) => narrow.includes(r))]).toEqual([code, []]); settleAt(land, side, from[Math.floor(Math.random() * from.length)]!); }
+      if (near.length > 9) expect([code, land.bases.flatMap((a, r) => (a === FREE ? [] : near[r]!.filter((x) => land.bases[x] !== FREE)))]).toEqual([code, []]);
+    }
+  }));
+});
+/** How far a point is from a line. */
+const away = ([x, y]: readonly [number, number], [ax, ay]: readonly number[], [bx, by]: readonly number[]) => { const along = Math.max(0, Math.min(1, ((x - ax!) * (bx! - ax!) + (y - ay!) * (by! - ay!)) / ((bx! - ax!) ** 2 + (by! - ay!) ** 2 || 1))); return Math.hypot(x - ax! - along * (bx! - ax!), y - ay! - along * (by! - ay!)); };
 
 const LINE = [[1], [0, 2], [1, 3], [2, 4], [3]]; // five in a line
 const land = (owners: number[], bases = owners.map(() => FREE), towers = [3, 3]): Land => ({ owners, bases, worth: owners.map((owner, r) => (owner === FREE ? 0 : bases[r] === owner ? 1000 : 200)), towers });

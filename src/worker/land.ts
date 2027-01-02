@@ -31,9 +31,9 @@ const touches = (near: Near, { owners }: Land, region: number, side: number) => 
 
 /** Whether so many more bases find a place, none beside another. */
 const fits = (near: Near, places: readonly number[], more: number): boolean => more < 1 || places.some((r) => fits(near, places.filter((x) => x > r && !near[r]!.includes(x)), more - 1));
-/** Where a base may stand: on free land, never beside another one, and so that those who choose after it (`more`) find such a place too. Only where a map is too small for that, anywhere that is free. */
-export function forBase(near: Near, land: Land, more = 0): number[] {
-  const free = freeIn(land), apart = free.filter((r) => near[r]!.every((x) => land.bases[x] === FREE));
+/** Where a base may stand: on free land with room for its towers (`narrow`: the regions without), never beside another one, and so that those who choose after it (`more`) find such a place too. Only where a map is too small for that, anywhere that is free. */
+export function forBase(near: Near, land: Land, more = 0, narrow: readonly number[] = []): number[] {
+  const any = freeIn(land), roomy = any.filter((r) => !narrow.includes(r)), free = roomy.length ? roomy : any, apart = free.filter((r) => near[r]!.every((x) => land.bases[x] === FREE));
   const kind = apart.filter((r) => fits(near, apart.filter((x) => x !== r && !near[r]!.includes(x)), more));
   return kind.length ? kind : apart.length ? apart : free;
 }

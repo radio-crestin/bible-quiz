@@ -60,7 +60,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
     if (on && !may) cues.silence();
     on = may;
     if (anew) cues.prepare(true);
-    if (on && view?.battle) cues.arm();
+    if (on) cues.arm(Boolean(view?.battle));
     if (!view) return;
     const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}${phase === "map" ? ` ${view.battle!.news?.[0] ? view.since : view.battle!.pick?.since}` : ""}`) !== before;
     if (next) ending = (ending.forEach(clearTimeout), []);

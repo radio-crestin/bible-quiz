@@ -21,7 +21,7 @@ Every sound of a game, but for the hymns ([hymns.md](hymns.md)): the music while
 | `tower`, `base` | A tower trembles and comes down; the last one, and then the wave over all the land of its base |
 | `built`, `holds` | The towers of a base stand, or one stands again; a defence has held |
 
-In a battle a player hears what happens between the others more quietly, and what happens to them in full. Its sounds go with what is seen: a tower breaks after 0.42 seconds, and its stones are high enough for a phone's small speaker, which plays nothing of a deep rumble. What the phone lets them feel then is in `src/client/feel.ts`.
+**A battle is soft** (the site's owner, 2027-01-02): something happens every few seconds, so none of its sounds is louder than `board`, and the sounds of every game, as `right` and `win`, are played at 0.6 of their volume while it lasts (`HUSH` in `src/client/cues.ts`). A player hears what happens between the others more quietly still. Its sounds go with what is seen: a tower breaks after 0.42 seconds, and its stones are high enough for a phone's small speaker, which plays nothing of a deep rumble. What the phone lets them feel then is in `src/client/feel.ts`.
 
 On a player's own page, `right` comes at once, with no breath before it; at the end comes `win`, or `board` for whoever has no points, then the waiting music until the next game.
 

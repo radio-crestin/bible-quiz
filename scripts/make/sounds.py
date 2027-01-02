@@ -183,8 +183,8 @@ for soft in (False, True):  # alone: a harp, a celesta and slow strings in place
     firm = [(0, "harp", k, 62, .8) for k in (50, 57, 62, 69)] + ([(0, "slow", k, 48, .8) for k in (50, 57, 62)] if soft else [(0, "horn", k, 86, .5) for k in (50, 57, 62)] + [(0, "timpani", 38, 104, .8), (0, "bells", 74, 66, 1.2), (.16, "timpani", 38, 78, .6)])
     cues[of + "holds"] = edge(hall(ebb(firm, 1.4), 1.8, .28, .9))
 
-LOUD = {"wrong": .1, "join": .07, "last": .1, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08, "land": .13, "land-lost": .15, "charge": .15, "tower": .18, "base": .18, "built": .1, "holds": .13}
-LOUD |= {f"alone-{name}": LOUD[name] * soft for name, soft in dict(question=.4, answers=.6, last=.6, right=.6, wrong=.65, board=.65, win=.55, land=.65, charge=.55, tower=.55, base=.55, built=.65, holds=.6, **{"land-lost": .65}).items()}
+LOUD = {"wrong": .1, "join": .07, "last": .1, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08, "land": .055, "land-lost": .055, "charge": .055, "tower": .06, "base": .07, "built": .045, "holds": .05}  # a battle's come every few seconds: none is louder than the quietest others
+LOUD |= {f"alone-{name}": LOUD[name] * soft for name, soft in dict(question=.4, answers=.6, last=.6, right=.6, wrong=.65, board=.65, win=.55, land=.8, charge=.75, tower=.75, base=.75, built=.8, holds=.8, **{"land-lost": .8}).items()}
 def power(x):  # the loudest 400 ms
     m = min(int(.4 * R), len(x) - 1); c = np.cumsum(np.concatenate([[0], (x ** 2).mean(1)])); return np.sqrt(((c[m:] - c[:-m]) / m).max())
 for name, x in cues.items():

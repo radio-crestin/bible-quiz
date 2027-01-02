@@ -12,7 +12,7 @@ import { type Shapes, shapesOf } from "./lands";
 import { serverNow, useLeft } from "./live";
 import { ringsOf } from "./outline";
 import { teamLook, teamName } from "./teams";
-import { CHIP, DUST, FOOT, PLACES, Towers, WIDE, rimOf, towerOf } from "./towers";
+import { CHIP, DUST, GREAT_DOWN, PLACES, Towers, rimOf, towerOf } from "./towers";
 import { Dialog, Icon, TimeBar, signs, useCount } from "./ui";
 import { counted, lang, num, t } from "./words";
 import { BATTLE } from "./words-battle";
@@ -89,12 +89,6 @@ export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shape
     return { look, all, ...pourOver(shapes, all, fell ? regions[fell.region!]!.at : near.length ? near.reduce((a, b) => (far(b) < far(a) ? b : a)) : middle, near.length > 0) };
   });
   const isNew = new Set(changed), n = change?.n ?? 0;
-  // A number steps aside from a base that would cover it, as far as its own region reaches.
-  const castles = (land?.bases ?? []).flatMap((base, r) => (base === FREE ? [] : [{ at: regions[r]!.at, wide: castleWide(shapes, r) }]));
-  const besideBases = (at: readonly [number, number]): readonly [number, number] => castles.reduce<readonly [number, number]>(([x, y], { at: [a, b], wide }) => {
-    const [dx, dy] = [x - a, y - (b - wide * 0.1)], [across, up] = [wide / 2 + 30, wide * 0.52 + 14], how = Math.hypot(dx / across, dy / up);
-    return how >= 1 || how === 0 ? [x, y] : [x + Math.max(-26, Math.min(26, dx / how - dx)), y + Math.max(-26, Math.min(26, dy / how - dy))];
-  }, at);
   return (
     <svg ref={svg} class={`land-map ${choices.length ? `picks ${teamLook(battle!.pick!.side)}` : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={onTake && tap}>
       {pours.map(({ look, all }, i) => <clipPath key={`clip${look}`} id={`${id}-${i}`}>{all.map((r) => <path key={r} d={regions[r]!.d} />)}</clipPath>)}
@@ -114,7 +108,7 @@ export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shape
       {regions.flatMap(({ at, room }, r) => {
         const owner = land?.owners[r] ?? FREE, marked = marker.get(r);
         if ((land?.bases[r] ?? FREE) !== FREE) return [];
-        if (owner !== FREE) return words(`w${r} ${land!.worth[r]}`, `worth on-${owner} ${fell && isNew.has(r) ? "late" : isNew.has(r) ? "new" : ""}`, besideBases(at), Math.max(27, Math.min(36, room * 0.78)), land!.worth[r]!);
+        if (owner !== FREE) return words(`w${r} ${land!.worth[r]}`, `worth on-${owner} ${fell && isNew.has(r) ? "late" : isNew.has(r) ? "new" : ""}`, at, Math.max(27, Math.min(36, room * 0.78)), land!.worth[r]!);
         const size = Math.max(44, Math.min(70, room * 1.5));
         return marked === undefined ? [] : [sign(`m${r}`, "flag", "flagged-edge", at, size), sign(`n${r}`, "flag", `flagged ${teamLook(marked)}`, at, size)];
       })}
@@ -126,8 +120,6 @@ export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shape
   );
 }
 
-/** How wide a base is drawn on the map, which is 1000 units long: as large as leaves the regions beside it their numbers. */
-const castleWide = ({ regions }: Shapes, r: number) => { const [x, y] = regions[r]!.at; return Math.max(104, Math.min(148, 1.3 * Math.min(...regions.flatMap(({ at: [a, b] }, other) => (other === r ? [] : [Math.hypot(a - x, b - y)]))))); };
 /** Stones that fly as a tower falls: where to, in the tower's own measure. */
 const CHIPS = ["far-left", "left", "right", "far-right"] as const;
 /**
@@ -135,12 +127,12 @@ const CHIPS = ["far-left", "left", "right", "far-right"] as const;
  * Each part that moves is a group in another one that has its place, and moves about the foot of its tower: the app moves them in the same way.
  */
 function castleAt(shapes: Shapes, r: number, look: string, towers: number, now: string, n: number) {
-  const [x, y] = shapes.regions[r]!.at, by = castleWide(shapes, r) / WIDE, swept = now.includes("swept") ? "swept" : "";
-  const put = (key: string, as: string, place: number, what: ComponentChildren, down = 0) => <g key={`${key} ${r} ${now ? n : ""}`} class="place" transform={`translate(${(x + place * by).toFixed(1)} ${(y + (FOOT + down) * by).toFixed(1)}) scale(${by.toFixed(3)})`}><g class={as}>{what}</g></g>;
+  const [x, y, by] = shapes.regions[r]!.base, swept = now.includes("swept") ? "swept" : "";
+  const put = (key: string, as: string, place: number, what: ComponentChildren, down = 0) => <g key={`${key} ${r} ${now ? n : ""}`} class="place" transform={`translate(${(x + place * by).toFixed(1)} ${(y + down * by).toFixed(1)}) scale(${by})`}><g class={as}>{what}</g></g>;
   const all = PLACES.map(({ x: place, last, great }, i) => ({ place, great, i, stands: towers > last, falls: now.startsWith("falls") && towers === last, moves: now === "stands" ? `rises in-${i}` : now === "rises" && towers - 1 === last ? "rises" : now === "holds" ? "holds" : "" }));
   const layer = (part: string, of: typeof rimOf) => all.flatMap(({ place, great, i, stands, falls, moves }) => [
-    ...(stands ? [] : [put(`${part} ruin ${i}`, `ruin ${falls ? "comes" : ""} ${swept}`, place, of(great, false), great ? 5 : 0)]),
-    ...(stands || falls ? [put(`${part} ${i} ${stands}`, `tower ${look} ${falls ? `falls ${place < 0 ? "left" : "right"}` : moves}`, place, of(great, true), great ? 5 : 0)] : []),
+    ...(stands ? [] : [put(`${part} ruin ${i}`, `ruin ${falls ? "comes" : ""} ${swept}`, place, of(great, false), great ? GREAT_DOWN : 0)]),
+    ...(stands || falls ? [put(`${part} ${i} ${stands}`, `tower ${look} ${falls ? `falls ${place < 0 ? "left" : "right"}` : moves}`, place, of(great, true), great ? GREAT_DOWN : 0)] : []),
   ]);
   const fall = all.find(({ falls }) => falls);
   return [...layer("rim", rimOf), ...layer("tower", towerOf), ...(fall ? [...CHIPS.map((to) => put(`chip ${to}`, `chip ${to}`, fall.place, CHIP)), put("dust", "dust", fall.place, DUST, 6)] : [])];
@@ -148,10 +140,13 @@ function castleAt(shapes: Shapes, r: number, look: string, towers: number, now: 
 
 /** From the closest region of whoever attacks, over the map into the one that they want. */
 function attackOn({ regions }: Shapes, land: Land, from: number, to: number) {
-  const [x, y] = regions[to]!.at, own = land.owners.flatMap((owner, r) => (owner === from ? [regions[r]!.at] : [])), far = ([a, b]: [number, number]) => Math.hypot(a - x, b - y);
+  const { at, base: [foot, low, by] } = regions[to]!, [x, y] = land.bases[to] === FREE ? at : [foot, low - 50 * by], own = land.owners.flatMap((owner, r) => (owner === from ? [regions[r]!.at] : [])), far = ([a, b]: [number, number]) => Math.hypot(a - x, b - y);
   if (!own.length) return [];
-  const [a, b] = own.reduce((one, other) => (far(other) < far(one) ? other : one)), bend = 0.22, mid = [(a + x) / 2 + (y - b) * bend, (b + y) / 2 - Math.abs(x - a) * bend];
-  const way = Math.atan2(y - mid[1]!, x - mid[0]!), back = 34, tip = [x - Math.cos(way) * 6, y - Math.sin(way) * 6], wing = (by: number) => `${tip[0]! - Math.cos(way + by) * back} ${tip[1]! - Math.sin(way + by) * back}`;
+  const [c, e] = own.reduce((one, other) => (far(other) < far(one) ? other : one)), bend = 0.22, mid = [(c + x) / 2 + (y - e) * bend, (e + y) / 2 - Math.abs(x - c) * bend] as const;
+  // It leaves beside the number there, and ends before the towers or the number here, so that neither is under it; less so where the two are close.
+  const near = Math.min(1, Math.hypot(x - c, y - e) / 150), out = Math.atan2(mid[1] - e, mid[0] - c), [a, b] = [c + Math.cos(out) * 32 * near, e + Math.sin(out) * 22 * near];
+  const way = Math.atan2(y - mid[1], x - mid[0]), back = 34, short = (land.bases[to] === FREE ? 34 : 74 * by) * near;
+  const tip = [x - Math.cos(way) * short, y - Math.sin(way) * short], wing = (by: number) => `${tip[0]! - Math.cos(way + by) * back} ${tip[1]! - Math.sin(way + by) * back}`;
   const d = `M${a} ${b}Q${mid[0]} ${mid[1]} ${tip[0]! - Math.cos(way) * 16} ${tip[1]! - Math.sin(way) * 16}`, side = teamLook(from);
   return [<path key="way-edge" class="way-edge" d={d} pathLength={1} />, <path key="way" class={`way ${side}`} d={d} pathLength={1} />, <path key="tip" class={`tip ${side}`} d={`M${tip[0]} ${tip[1]}L${wing(0.55)}L${wing(-0.55)}Z`} />];
 }

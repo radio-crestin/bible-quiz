@@ -11,6 +11,9 @@ const BATTLE = ["land", "land-lost", "charge", "tower", "base", "built", "holds"
 export type Cue = (typeof CUES)[number] | (typeof ALONE)[number] | (typeof BATTLE)[number];
 /** Whether somebody plays alone in this window: each sound of theirs has a calmer one, `alone-` and its name, as long and with its strokes at the same moments. */
 let calm = false;
+/** In a battle something is heard every few seconds, for a quarter of an hour: so the sounds that any game has are softer there, as its own are. */
+const HUSH = 0.6;
+let hushed = false;
 const MORE = 0.25; // a tune's file begins with this much of nothing, so that no browser's cut of an mp3 is heard
 const AHEAD = 8; // seconds before a tune ends, the file of the next one is asked for
 /** How slowly one tune goes and another comes, in seconds: both at once, so that one turns into the other. */
@@ -42,6 +45,7 @@ function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0,
   const { desk } = sound;
   if (!desk || !sound.awake) return { stop: () => {} };
   const { audio } = desk, due = audio.currentTime + at, tune = typeof cue === "object", out = audio.createGain();
+  if (hushed && by === "effects" && !(BATTLE as readonly unknown[]).includes(cue)) out.gain.value = HUSH;
   let source: AudioBufferSourceNode | null = null, over = false;
   out.connect(desk[by]);
   void load(cue).then((file) => {
@@ -134,8 +138,11 @@ export const cues = {
     void load({ tune: next(thinking()) });
     (alone ? ALONE : CUES).forEach(load);
   },
-  /** And those of a battle. */
-  arm: () => void (sound.desk && BATTLE.forEach(load)),
+  /** And those of a battle, while there is one. */
+  arm(battle: boolean) {
+    hushed = battle;
+    if (battle && sound.desk) BATTLE.forEach(load);
+  },
   quiet,
   join: () => void start("join"),
   question: () => (one("question"), sound.duck(1.8, 0.35)),

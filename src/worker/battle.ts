@@ -1,5 +1,5 @@
 import { type BattleView, type Country, DECIDED, type Deeds, FREE, type Fight, HELD, type Land, MOST_SIDES, type News, type Said, type Stage, WORTH, worthOf } from "../shared/battle";
-import { NEAR } from "../shared/near";
+import { NARROW, NEAR } from "../shared/near";
 import type { Team } from "../shared/teams";
 import type { Player } from "./game";
 import { attackFor, baseFor, conquer, emptyLand, fill, forAttack, forBase, forFree, freeFor, settleAt, take, turnsFor } from "./land";
@@ -97,7 +97,7 @@ export class Battle {
     if (s.fight && !s.asked) return "ask"; // it was announced, or there was none to ask yet
     s.fight = undefined;
     if (s.stage === "base") {
-      if (s.turn! < s.order!.length) return this.offer(s.order![s.turn!]!, forBase(this.near, this.land, s.order!.length - s.turn! - 1), now);
+      if (s.turn! < s.order!.length) return this.offer(s.order![s.turn!]!, forBase(this.near, this.land, s.order!.length - s.turn! - 1, NARROW[s.country]), now);
       this.opens("claim", turnsFor(s.order!, CLAIMS));
     }
     if (s.stage === "claim") {
