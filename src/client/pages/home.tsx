@@ -1,10 +1,11 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { homeTitle } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { call, loadSource, me, source } from "../api";
 import { Picture } from "../art";
 import { OwnGame } from "../create";
+import { type Chosen, choose } from "../hand";
 import { InstallButton, InstallOffer } from "../install";
 import { share } from "../memory";
 import { pictureOf } from "../pictures";
@@ -22,6 +23,10 @@ const CARDS: [subject: string, name: Text][] = [
   ["people-goliath", { ro: "David și Goliat", en: "David and Goliath" }], ["people-solomon", { ro: "Solomon", en: "Solomon" }], ["people-daniel", { ro: "Daniel", en: "Daniel" }],
 ];
 const PICTURES_MS = 900;
+/** How long a chosen card takes to its place (home.css). */
+const MOVES_MS = 450;
+/** A mouse that has moved by less, in pixels, since it chose a card only trembles. */
+const TREMBLES = 8;
 /** They open as in a hand (home.css), once their pictures are there, or after a moment without them. */
 function Cards() {
   const [held, setHeld] = useState(typeof Image !== "undefined");
@@ -31,10 +36,25 @@ function Cards() {
     void Promise.all(CARDS.map(([subject]) => { const picture = new Image(); picture.src = pictureOf(`rc-${subject}-1`)!; return picture.decode?.().catch(() => {}); })).then(open);
     return () => clearTimeout(late);
   }, []);
-  return <ul class={held ? "fan held" : "fan"} aria-label={t.pickOne}>
+  const [up, setUp] = useState<number>(), chosen = useRef<Chosen & { at: number; x: number; y: number }>({ at: 0, x: 0, y: 0 });
+  const take = (next: Chosen, x = 0, y = 0) => { const last = chosen.current; chosen.current = next.card === last.card ? { ...next, at: last.at, x: last.x, y: last.y } : { ...next, at: Date.now(), x, y }; setUp(next.card); };
+  const look = (e: PointerEvent & { currentTarget: HTMLElement }) => {
+    if (e.pointerType !== "mouse") return;
+    const cards = [...e.currentTarget.children], under = document.elementsFromPoint(e.clientX, e.clientY), seen = under.find((one) => one.matches(".fan a"))?.parentElement;
+    const { at, x, y } = chosen.current;
+    take(choose(chosen.current, { places: under.map((one) => cards.indexOf(one)).filter((i) => i >= 0), seen: seen ? cards.indexOf(seen) : undefined }, Date.now() - at > MOVES_MS, Math.hypot(e.clientX - x, e.clientY - y) > TREMBLES), e.clientX, e.clientY);
+  };
+  /** A click is for the chosen card, also where another one shows. */
+  const press = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+    const link = up === undefined ? undefined : e.currentTarget.children[up]?.querySelector("a");
+    if (!link || link.contains(e.target as Node)) return;
+    e.preventDefault(); e.stopPropagation();
+    link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey }));
+  };
+  return <ul class={held ? "fan held" : "fan"} aria-label={t.pickOne} onPointerMove={look} onPointerLeave={() => take({})} onClickCapture={press}>
     {CARDS.map(([subject, name], i) => {
       const id = `rc-${subject}-1`, off = i - (CARDS.length - 1) / 2; // how far from the middle
-      return <li key={id} style={{ "--k": off, "--far": Math.abs(off) }}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
+      return <li key={id} class={i === up ? "up" : undefined} style={{ "--k": off, "--far": Math.abs(off) }}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
     })}
   </ul>;
 }

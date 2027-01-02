@@ -1,6 +1,7 @@
 // What the website's own style sheets become in the app for phones: app/css.ts reads them, app/look.ts says what each element looks like.
 import { expect, test } from "bun:test";
 import { Fragment, type ReactElement, createElement as h } from "react";
+import { type Chosen, choose } from "../src/client/hand";
 import { type Sheet, read, usual } from "../app/css";
 import { flat, nothingIn } from "../app/flat";
 import { aboutFoot } from "../app/foot";
@@ -130,7 +131,7 @@ test("cards held like a fan: each turned, moved and over the next by its own num
   expect(card(-2).transform).toEqual([{ translateX: -20 }, { rotate: "-24deg" }, { scale: 0.9 }]);
 });
 
-test("on the first page no card of the fan reaches the button, on any screen, and the one pointed at is over the others", async () => {
+test("on the first page no card of the fan reaches the button, on any screen, and the chosen one only moves aside and up", async () => {
   const css = await Bun.file("src/client/styles/home.css").text(), sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [667, 375], [740, 300], [844, 390], [932, 430], [768, 1024], [1180, 820], [1280, 720], [1440, 900], [2560, 1300]];
   for (const [width, height] of sizes as [number, number][]) {
     const world = made(css, { width, height, top: 0, right: 0, bottom: 0, left: 0 }), part = (...all: Parameters<typeof last>[1][]) => last(world, ["div", "home-band"], ...all).box;
@@ -140,12 +141,27 @@ test("on the first page no card of the fan reaches the button, on any screen, an
     const free = (fan.height as number) - reach + Number(band.rowGap ?? band.gap) + Number(play.marginTop);
     expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
   }
-  expect(css).toContain("@media (hover: hover) { .fan li:hover { z-index: 9; }");
+  // Only the chosen card moves, aside and up: it doesn't come before another, grow or lean.
+  const moved = [...css.matchAll(/([^{}]*\.fan[^{}]*(?::hover|\.up)[^{}]*)\{([^{}]*)\}/g)].map(([, who, what]) => [who!.trim(), what!.trim()]);
+  expect(moved).toEqual([[".fan li.up a", expect.stringMatching(/^transform: translate\([^;]*\);$/)]]);
   // It opens from a closed deck, and no card waits for its turn: the phone can draw one that waits where it ends.
   const world = made(css), [first, end] = [-2, 2].map((k) => (last(world, ["div", "home-band"], ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": 2 }]).box.ways as Way[])[0]!), leans = (way: Way) => parseFloat((way.frames["0%"]!.transform as { rotate?: string }[])[1]!.rotate!);
   expect([first!.wait, end!.wait]).toEqual([0, 0]);
   expect(Math.abs(leans(first!) - leans(end!))).toBeLessThan(5);
   expect(end!.ms).toBeGreaterThan(first!.ms);
+});
+
+test("the card that the mouse chooses in the fan: each in its turn, the one that shows from behind too, and never two in turns under a mouse that stays", () => {
+  const go = (...all: [places: number[], seen?: number, still?: boolean, far?: boolean][]) => all.reduce<Chosen[]>((now, [places, seen, still, far]) => [...now, choose(now.at(-1) ?? {}, { places, seen }, still ?? true, far)], []).map(({ card }) => card);
+  expect(go([[1, 0], 1], [[2, 1, 0], 2], [[3, 2, 1], 3])).toEqual([1, 2, 3]);
+  expect(go([[2, 1], 2], [[1, 0], 2], [[0], 1])).toEqual([2, 1, 0]); // outwards, where the one that moved lies over the next
+  // On its name it moves away, and another shows there: it stays chosen, however much the mouse trembles.
+  expect(go([[2, 1], 2, false], [[2, 1], 2, false], [[2, 1], 1], [[2, 1], 1], [[2, 1], 1])).toEqual([2, 2, 2, 2, 2]);
+  // From the card itself down to the one behind it: that one, also when the first lies over it again.
+  expect(go([[2, 1], 2, false], [[2, 1], 2], [[2, 1], 1], [[2, 1], 1, false], [[2, 1], 2], [[2, 1], 2])).toEqual([2, 2, 1, 1, 1, 1]);
+  expect(go([[2, 1], 2], [[2, 1], 2], [[2, 1], 1], [[2], 2])).toEqual([2, 2, 1, 2]);
+  expect(go([[2, 1], 2], [[1], 1], [[2, 1], 2, true, false], [[1], 1, true, false], [[2, 1], 2])).toEqual([2, 1, 1, 1, 2]); // at the edge of both: one change, and no more until it has really moved
+  expect(go([[2], 2], [[], 2], [[], undefined])).toEqual([2, 2, undefined]); // on what stands out of the hand, then away
 });
 
 test("letters measured by the box they are in, once it is known how wide that is", () => {
