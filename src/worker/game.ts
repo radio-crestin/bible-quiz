@@ -1,7 +1,7 @@
 import type { Question, Slide } from "../shared/quiz";
 import type { Shown } from "../shared/media";
 import type { Country, Fight, Why } from "../shared/battle";
-import type { Chosen, Paused, Phase, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
+import type { Chosen, Paused, Phase, Phone, Places, Ranked, Result, Role, SlideView, Some, Suggestion, View, Way } from "../shared/protocol";
 import { WORDY } from "../shared/limits";
 import type { Asked, Counted, Note } from "./plays";
 import { isOurs } from "../shared/memory";
@@ -142,6 +142,7 @@ export interface Player {
   claimed?: string; // the one account that this finished game counts for
   ready?: true; // online: would rather not wait for more people
   wants?: string; // which quiz they would like next, once this game is over
+  calls?: Phone & { lang: Lang }; // the phone that tells them when the game starts: nobody is shown it, and it is forgotten with the lobby
   robot?: number; // the site plays this one, and it is right this often, from 0 to 1; a person has none
   team?: number; // which one, in a game played in teams
   moved?: number; // when the host last put them in another one
@@ -924,6 +925,7 @@ export class Game {
       if (this.solo(now, me)) view.me.solo = true;
       if (this.suggesting) view.me.wants = me.wants;
       if (s.phase === "lobby") view.me.own = this.teams?.ownOf(me);
+      if (s.phase === "lobby" && me.calls) view.me.called = true;
     }
     if (this.battle && (me || role !== "player")) view.battle = this.battle.view(s.phase === "podium", me, s.phase === "open" ? this.done : undefined);
     else if (s.battle && s.way === "online") view.battle = { country: s.battle.country }; // whoever came too late goes on to the next one for the same map

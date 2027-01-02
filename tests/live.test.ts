@@ -883,7 +883,7 @@ describe("a whole hall behind one address", () => {
     const asks: string[] = [];
     for (const file of new Bun.Glob("src/client/**/*.{ts,tsx}").scanSync())
       for (const [line] of (await Bun.file(file).text()).matchAll(/^.*(\bfetch\(|new WebSocket\(|sendBeacon\(|new EventSource\(|(href|action|src)=[{"`]+\/(api|-)\/).*$/gm)) asks.push(`${file.replace("src/client/", "")}: ${line.trim()}`);
-    expect(asks.filter((line) => !/ownWay\(|fetch\((FILES\[|"\/")/.test(line))).toEqual([expect.stringMatching(/^pages\/me\.tsx: .*\/api\/me\/data/)]);
+    expect(asks.filter((line) => !/ownWay\(|fetch\((SOUNDS\[|"\/")/.test(line))).toEqual([expect.stringMatching(/^pages\/me\.tsx: .*\/api\/me\/data/)]);
     expect(["/api/site", "/api/games/123456/ws", "/x/api/site"].map(ownWay)).toEqual(["/-/site", "/-/games/123456/ws", "/x/api/site"]);
   });
 

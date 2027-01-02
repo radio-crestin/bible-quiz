@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { type BattleView, COUNTRIES, type Country, FREE, type Land } from "../shared/battle";
 import type { ToServer, View } from "../shared/protocol";
 import type { Team } from "../shared/teams";
-import { type Text, pick as inLang, plain } from "../shared/text";
+import { pick as inLang, plain } from "../shared/text";
 import { answerSaid } from "../shared/typed";
 import { countryName, useCountry } from "./country";
 import { ICONS, type IconName } from "./icons";
+import { type Shapes, shapesOf } from "./lands";
 import { serverNow, useLeft } from "./live";
 import { teamLook, teamName } from "./teams";
 import { Dialog, Icon, TimeBar, useCount } from "./ui";
@@ -14,22 +15,14 @@ import { BATTLE } from "./words-battle";
 import { fill } from "./words-look";
 
 type Me = NonNullable<View["me"]>;
-/** A map as scripts/make/maps.ts drew it, 1000 units long. `at`: the middle of a region, and `room`: how far its border is from there. */
-interface Shapes { w: number; h: number; regions: { name: string | Text; at: [number, number]; room: number; d: string }[] }
-
 const known = new Map<Country, Shapes>();
-/** Only the map that is played for is loaded. The files are found when the first one is asked for: see pictures.ts. */
-function load(country: Country): Promise<Shapes> {
-  const files = import.meta.glob<Shapes>("./lands/*.json", { import: "default" });
-  return files[`./lands/${country}.json`]!();
-}
 export function useShapes(country: Country | undefined): Shapes | null {
   const [, draw] = useState(0);
   useEffect(() => {
     if (!country || known.has(country)) return;
     let over = false;
     const ask = (again: number) => {
-      load(country).then((shapes) => (known.set(country, shapes), over || draw((n) => n + 1)), () => over || setTimeout(ask, again, Math.min(2 * again, 8000)));
+      shapesOf(country).then((shapes) => (known.set(country, shapes), over || draw((n) => n + 1)), () => over || setTimeout(ask, again, Math.min(2 * again, 8000)));
     };
     ask(500);
     return () => void (over = true);

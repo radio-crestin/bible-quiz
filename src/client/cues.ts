@@ -1,9 +1,9 @@
 /** The recorded sounds of a game (docs/sounds.md), and when each is heard. Only the big screen plays them, and the page of a player who is alone or somewhere else (alone.ts); a file is loaded only once it wakes. */
 import { HOLD_MS } from "./pace";
 import { sound } from "./sound";
+import { bufferOf } from "./sound-files";
 import { type Kind, PART, lengthOf, next, take } from "./tunes";
 
-const FILES = import.meta.glob<string>(["./sounds/*.mp3", "./tunes/*.mp3"], { eager: true, query: "?url", import: "default" });
 const CUES = ["join", "question", "answers", "last", "hold", "right", "board", "climb", "roll", "roll-long", "third", "second", "win", "boom1", "boom2", "boom3", "boom4"] as const;
 const ALONE = ["question", "answers", "last", "right", "wrong", "board", "win"] as const;
 export type Cue = (typeof CUES)[number] | (typeof ALONE)[number];
@@ -22,11 +22,11 @@ const files = new Map<string, Promise<AudioBuffer | null>>();
 /** `cue`: one of the sounds, or a tune by its name. */
 function load(cue: Cue | { tune: string }): Promise<AudioBuffer | null> {
   const { audio } = sound.desk!;
-  const at = typeof cue === "object" ? `./tunes/${cue.tune}.mp3` : `./sounds/${calm && (ALONE as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue}.mp3`;
-  let file = files.get(at);
+  const name = typeof cue === "object" ? `tunes/${cue.tune}` : `sounds/${calm && (ALONE as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue}`;
+  let file = files.get(name);
   if (!file) {
-    file = fetch(FILES[at]!).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((all) => audio.decodeAudioData(all)).catch(() => (files.delete(at), null)); // asked for again the next time
-    files.set(at, file);
+    file = bufferOf(name, audio).catch(() => (files.delete(name), null)); // asked for again the next time
+    files.set(name, file);
   }
   return file;
 }
@@ -43,7 +43,7 @@ function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0,
   let source: AudioBufferSourceNode | null = null, over = false;
   out.connect(desk[by]);
   void load(cue).then((file) => {
-    if (tune) files.delete(`./tunes/${cue.tune}.mp3`); // a minute of music takes 20 MB here, and comes from the browser's own store the next time
+    if (tune) files.delete(`tunes/${cue.tune}`); // a minute of music takes 20 MB here, and comes from the browser's own store the next time
     if (!file || over) return void voices.delete(voice);
     const late = Math.max(0, audio.currentTime - due);
     if (late > (fits ? (long ?? Infinity) : 0.3)) return void voices.delete(voice);

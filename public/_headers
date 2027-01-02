@@ -2,3 +2,6 @@
   Strict-Transport-Security: max-age=31536000
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/assets/app-*.hbc
+  Content-Type: application/javascript
+  Content-Encoding: gzip

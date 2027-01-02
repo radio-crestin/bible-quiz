@@ -1,4 +1,4 @@
-import { address } from "./route";
+import { address, inStoreApp } from "./route";
 
 interface Screens { currentScreen: Place; screens: Place[] }
 interface Place { availLeft: number; availTop: number; availWidth: number; availHeight: number }
@@ -21,5 +21,5 @@ export async function openProjector(code: string): Promise<boolean> {
   const place = `popup,left=${at.availLeft},top=${at.availTop},width=${at.availWidth},height=${at.availHeight}`;
   const opened = window.open(address(`/screen/${code}`), `bible-quiz-${code}-${Date.now()}`, place);
   opened?.focus();
-  return opened !== null;
+  return opened !== null || inStoreApp; // the app opens it in the phone's browser, and has no window to show for it
 }

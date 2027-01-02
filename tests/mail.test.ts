@@ -46,6 +46,20 @@ describe("a forgotten password", () => {
     expect(await signIn(email, NEW)).toBe(200);
   });
 
+  test("whoever has only ever come by Google chooses a password by it, and is in the same account", async () => {
+    const email = at("google");
+    const { body: { id } } = await (await Person.signedUp("google", email)).send("GET", "/api/me");
+    await sql(`UPDATE account SET "providerId" = 'google', password = NULL WHERE "userId" = '${id}'`);
+    expect(await signIn(email, OLD)).toBe(401);
+    await ask(email);
+    const [mail] = await came(email, 1);
+    expect((await change(keyIn(mail!))).status).toBe(200);
+    const person = new Person();
+    expect((await person.send("POST", "/api/auth/sign-in/email", { email, password: NEW })).status).toBe(200);
+    expect((await person.send("GET", "/api/me")).body).toMatchObject({ id, email, password: true });
+    expect((await sql(`SELECT "providerId" FROM account WHERE "userId" = '${id}' ORDER BY 1`)).map((a) => a.providerId)).toEqual(["credential", "google"]);
+  });
+
   test("the link stops working after an hour", async () => {
     const email = at("tarziu");
     const { body: { id } } = await (await Person.signedUp("tarziu", email)).send("GET", "/api/me");

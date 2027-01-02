@@ -14,7 +14,8 @@ Thank you for wanting to make Bible Quiz better. You can write in Romanian or in
 2. Start the site on your computer: the [README](README.md) says how.
 3. Make the change on a branch of your own. One change in each pull request is the easiest to read.
 4. Run `bun run check` and `bun run test:full`. A bug you fix gets a test that fails without the fix.
-5. Open the pull request: what changes for people who play, and how you checked it. For something on screen, add a picture of a phone and of a computer.
+5. A new screen, a new way to play or a change in how something looks goes into the app for iPhone and Android as well, in the same pull request. [A few minutes](docs/app.md#a-new-screen-or-a-new-way-to-play) show whether it is right there.
+6. Open the pull request: what changes for people who play, and how you checked it. For something on screen, add a picture of a phone and of a computer.
 
 **Good to know**
 
