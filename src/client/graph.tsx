@@ -41,7 +41,7 @@ const brief = (name: string) => name.replace(/^(\S+) (\p{L})\S.*$/u, "$1 $2.");
 const Name = ({ name }: { name: string }) => (brief(name) === name ? <>{name}</> : <><span class="name-all">{name}</span><span class="name-short">{brief(name)}</span></>);
 function Names({ some: { names, more, unnamed }, me }: { some: Some; me?: string }) {
   const all = names.length + more + unnamed, told = names.slice(0, all === NAMED + 1 && names.length === all ? all : NAMED);
-  return <span>{told.map((p) => <b key={p.id} class={p.id === me ? "me" : ""}>{isRobot(p) && <Icon name="robot" />}{p.id === me ? t.you : <Name name={p.name} />}</b>)}{all > told.length && <small>+{num(all - told.length)}</small>}</span>;
+  return <span>{told.map((p) => <b key={p.id} class={p.id === me ? "me" : isRobot(p) ? "of-robot" : ""}>{isRobot(p) && <Icon name="robot" />}{p.id === me ? t.you : <Name name={p.name} />}</b>)}{all > told.length && <small>+{num(all - told.length)}</small>}</span>;
 }
 
 function Column({ n, count, part, right, look }: { n: number; count: number; part: number; right: boolean; look: string }) {
