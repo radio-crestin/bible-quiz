@@ -10,7 +10,7 @@ const ROBOT_MS = [1100, 2400] as const; // and a robot, or a side that nobody is
 export const NEWS_MS = { start: 3200, base: 1500, marked: 800, won: 2500, none: 2200, attack: 2400, took: 2900, held: 2500, tower: 2400, fell: 4800, rebuilt: 2200, war: 3200, last: 3200, decided: 2600 } as const;
 const CLAIMS = 6; // rounds in which free land is won by right answers; then the rest is shared out
 const ROUNDS = (sides: number) => (sides > 3 ? 4 : 6); // of the war
-/** A battle that lasts longer than this, as where a host leads each step, is in its last round with the next one. */
+/** A battle that lasts longer than this, as where somebody paused it for long, is in its last round with the next one. */
 const LONG_MS = 30 * 60_000;
 const MANY = 4; // regions left: then the closest to a number takes two, and the second one
 const QUIET = 2; // questions in a row that nobody answered, and what is left of the land is dealt out
