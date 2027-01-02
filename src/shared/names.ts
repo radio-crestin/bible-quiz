@@ -18,8 +18,8 @@ export function nameOf(typed: unknown): string | null {
 /** Two names that look alike in a list count as one. */
 export const sameName = (a: string, b: string) => small(a) === small(b);
 export const small = (name: string) => name.toLowerCase();
-/** Only the site's own players are called this, with whatever stands after the word: see src/worker/robots.ts. */
-export const likeRobot = (name: string) => /^\P{L}*robot(?!\p{L})/iu.test(name);
+/** Only the site's own players are robots (src/worker/robots.ts): no person says of themselves that they are one, with the word or its sign. */
+export const likeRobot = (name: string) => /^\P{L}*robot(?!\p{L})|🤖/iu.test(name);
 
 /** Animals and things of the Bible, never its people: a joke is on none of them. Each brings its own gender in Romanian, so nobody is asked for theirs. */
 export const THINGS: [ro: string, kind: "m" | "f", en: string][] = [
@@ -52,11 +52,15 @@ export function funnyName(lang: Lang, not = ""): string {
   }
 }
 
-/** What robots are called after that word, which is the same in both languages: everyday first names, and none of a well-known person of the Bible. */
+/** What robots are called: everyday first names, and none of a well-known person of the Bible. The pages put the sign of a robot right beside each. */
 export const ROBOTS: Record<Lang, string[]> = {
   ro: ["Adrian", "Aurel", "Cristian", "Emil", "Horia", "Liviu", "Marius", "Mircea", "Octavian", "Radu", "Sorin", "Victor", "Alina", "Carmen", "Corina", "Diana", "Elena", "Irina", "Laura", "Mirela", "Monica", "Roxana", "Silvia", "Simona"],
   en: ["Albert", "Arthur", "Charles", "Edward", "Frank", "George", "Henry", "Oliver", "Robert", "Walter", "William", "Victor", "Alice", "Charlotte", "Clara", "Eleanor", "Emma", "Florence", "Grace", "Helen", "Laura", "Margaret", "Rose", "Victoria"],
 };
+export const robotName = (lang: Lang) => oneOf(ROBOTS[lang]);
 
-/** "Robot Adrian", "Robot Arthur": the name itself says what it is, so that it is read wherever a name stands. */
-export const robotName = (lang: Lang) => `Robot ${oneOf(ROBOTS[lang])}`;
+/** Put around a robot's name in a sentence, where the pages then draw the sign of one. Nobody can type it: nameOf takes it out. */
+const SIGNED = "\u2063";
+export const signed = (name: string) => `${SIGNED}${name}${SIGNED}`;
+/** A sentence in parts: every second one is a robot's name. */
+export const partsOfSigned = (text: string) => text.split(SIGNED);
