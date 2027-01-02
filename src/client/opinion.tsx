@@ -19,9 +19,6 @@ const kept = (): Kept => JSON.parse(localStorage.getItem(KEPT) ?? '{"at":0,"game
 const MOST_GAMES = 2;
 const keep = (part: Partial<Kept>) => localStorage.setItem(KEPT, JSON.stringify({ ...kept(), ...part }));
 
-const between = ". ";
-const partsOf = (words: string) => words.split(between).map((part) => part.trim().replace(/\.$/, "")).filter(Boolean);
-
 /**
  * After somebody's first game: how it seemed to them, and then what would make it better. The end of the game is theirs first. The questions come in a window once they have stayed a while, or as they leave.
  * `first`: does something that leaves the page, after the questions where they are still to come. `due`: they belong to this end, asked already or not. Nothing that others wait for goes through it.
@@ -54,7 +51,7 @@ export function useOpinion(view: View | null) {
 }
 const STEP_MS = 500, THANKS_MS = 1800;
 
-/** One question at a time. A suggestion writes itself in the field, and a second tap takes it out. Whoever closes the window passes over what is left. */
+/** One question at a time, and a field for it. Whoever closes the window passes over what is left. */
 function Opinion({ view, game, onClose }: { view: View; game: string; onClose: () => void }) {
   const [at, setAt] = useState(() => kept().at), [words, setWords] = useState(""), [thanks, setThanks] = useState(false);
   const { act, busy, failed } = useAct();
@@ -65,7 +62,7 @@ function Opinion({ view, game, onClose }: { view: View; game: string; onClose: (
     const timer = setTimeout(close, THANKS_MS);
     return () => clearTimeout(timer);
   }, [thanks]);
-  const now = ASKED[at] ?? ASKED[0], parts = partsOf(words), last = at === ASKED.length - 1;
+  const now = ASKED[at] ?? ASKED[0], last = at === ASKED.length - 1;
   const send = () => act(async () => {
     const pass = passOf(view.code, "player");
     await call("POST", `/api/games/${view.code}/opinion`, { id: pass?.id ?? "", token: pass?.token ?? "", [now]: words });
@@ -74,19 +71,13 @@ function Opinion({ view, game, onClose }: { view: View; game: string; onClose: (
     setWords("");
     setAt(at + 1);
   });
-  const tap = (one: string) => setWords((parts.includes(one) ? parts.filter((part) => part !== one) : [...parts, one]).join(between).slice(0, LIMITS.opinion));
   const title = now === "liked" ? t.opinionLiked : t.opinionBetter;
   return (
     <Dialog onClose={close} label={title}>
       {thanks ? <p class="opinion-thanks" role="status"><Icon name="check" />{t.opinionThanks}</p> : (
         <form key={now} class="opinion" onSubmit={(e) => (e.preventDefault(), words.trim() && void send())}>
           <h2 id="opinion-asks">{title}</h2>
-          <div class="opinion-says" role="group" aria-label={t.opinionIdeas}>
-            {(now === "liked" ? [t.likedMuch, t.likedFun, t.likedEasy, t.likedHard] : [t.betterMore, t.betterPictures, t.betterTime, t.betterGames]).map((one) => (
-              <button key={one} type="button" class="theme" aria-pressed={parts.includes(one)} onClick={() => tap(one)}>{one}</button>
-            ))}
-          </div>
-          <textarea rows={1} maxLength={LIMITS.opinion} aria-labelledby="opinion-asks" placeholder={t.opinionOwn} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
+          <textarea rows={3} maxLength={LIMITS.opinion} aria-labelledby="opinion-asks" placeholder={t.opinionOwn} value={words} onInput={(e) => setWords(e.currentTarget.value)} />
           {failed && <p class="error" role="alert">{failed}</p>}
           <button type="submit" class="btn" disabled={busy || !words.trim()}>{last ? t.send : t.goNext}</button>
           <button type="button" class="link" disabled={busy} onClick={close}>{t.opinionNo}</button>

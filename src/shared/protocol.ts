@@ -69,7 +69,7 @@ export interface View {
   role: Role;
   code: string;
   way: Way;
-  quizId?: string; // online: for the next game, and its leaderboard; anywhere at the end: it is not offered again
+  quizId?: string; // online: for the next game, and its leaderboard; of questions at random: so that nothing is said of them; anywhere at the end: it is not offered again
   title: Text;
   phase: Phase;
   index: number; // the slide's number from 0, -1 in the lobby

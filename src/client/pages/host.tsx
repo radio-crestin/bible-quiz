@@ -11,11 +11,10 @@ import { played } from "../install";
 import { type Live, dropPass, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
 import { isNext } from "../keys";
 import { shareGame } from "../link";
-import { CopyLink, Invite, WhatsApp } from "../online";
+import { CopyLink, Invite } from "../online";
 import { openProjector } from "../projector";
 import { useNextGame } from "../next-game";
 import { address, back, go, useHold, inStoreApp } from "../route";
-import { tell } from "../steps";
 import { inHand } from "../store";
 import { useTune } from "../tune";
 import { useOtherDevice } from "../devices";
@@ -138,17 +137,16 @@ function Countdown({ until }: { until: number }) {
 
 /** Before the start: how people come in, who came, and the big screen. All that is set once is in the settings. */
 function Gather({ view, code, say }: { view: View; code: string; say: Live["say"] }) {
-  const shared = () => tell({ step: "quiz shared" });
   return (
     <>
       <div class="gather">
         <section class="card join-card">
-          <QR text={joinAddress(code)} label={joinAddress(code)} />
+          <button type="button" class="larger" aria-haspopup="dialog" aria-label={t.larger} onClick={() => shareGame(code, pick(view.title, lang.value), { title: t.peopleJoin })}><QR text={joinAddress(code)} label={joinAddress(code)} /></button>
           <div>
             <h2>{t.peopleJoin}</h2>
             <p>{t.peopleJoinHint}</p>
             <p class="address"><b>{location.host}</b><span>{t.code}</span><b class="code">{spaced(code)}</b></p>
-            <div class="invites"><CopyLink text={joinAddress(code)} onSend={shared} /><WhatsApp url={joinAddress(code)} onSend={shared} /></div>
+            <Invite url={joinAddress(code)} />
           </div>
         </section>
         <WallCard view={view} code={code} />

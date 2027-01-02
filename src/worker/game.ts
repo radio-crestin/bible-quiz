@@ -792,7 +792,7 @@ export class Game {
       if (s.frozen) view.frozen = s.frozen;
       if (!this.led) view.held = s.held;
       view.boardNext = s.phase === "reveal" && (Boolean(s.battle) || (this.ranks && this.boards));
-      if (s.way === "online" || s.phase === "podium") view.quizId = s.quizId; // among friends only once it is over: until then nobody looks it up
+      if (s.way === "online" || s.phase === "podium" || isRandom(s.quizId ?? "")) view.quizId = s.quizId; // among friends only once it is over, as until then nobody looks it up; questions at random are nowhere to be looked up
       const inLobby = s.phase === "lobby";
       const shownTo = (once.people ??= [...this.players.values()].filter((p) => !inLobby || here.has(p.id) || p.robot !== undefined));
       if (me) view.unnamed = once.unnamed ??= shownTo.filter((p) => p.hidden).length;

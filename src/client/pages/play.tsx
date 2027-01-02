@@ -26,7 +26,7 @@ import { t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton, SoundWaits } from "./music";
-import { Board, End, Entry, Lobby, LobbySettings, NextLobby } from "./together";
+import { Board, End, Entry, Lobby, LobbySettings, NextLobby, isNamed } from "./together";
 
 /** The phone: what one player sees. */
 export function Play({ code }: { code: string }) {
@@ -115,7 +115,7 @@ export function Play({ code }: { code: string }) {
       {me && link === "live" && <SoundWaits />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} battle={view.battle?.country} /> : <Entry view={view} game={game} />)
-        : !me ? <NameForm title={view.title} game={game} late={view.phase === "podium" ? t.justEnded : view.phase !== "lobby" ? t.hasBegun : undefined} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
+        : !me ? <NameForm title={isNamed(view) ? view.title : undefined} game={game} late={view.phase === "podium" ? t.justEnded : view.phase !== "lobby" ? t.hasBegun : undefined} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} onWarmUp={warm.open} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} opinion={opinion} />
@@ -170,7 +170,7 @@ function scores(view: View, me: NonNullable<View["me"]>) {
 }
 
 /** Before the game, or to watch one that has begun: everyone types the name that the others will see. */
-function NameForm({ title, game, late, invited, onHost }: { title: Text; game: Live; /** The game has begun: what that means for who comes now. */ late?: string; invited: boolean; onHost?: () => void }) {
+function NameForm({ title, game, late, invited, onHost }: { /** None where the questions are drawn at random. */ title?: Text; game: Live; /** The game has begun: what that means for who comes now. */ late?: string; invited: boolean; onHost?: () => void }) {
   const live = game.link === "live";
   const [typed, setTyped] = useName();
   const [tried, setTried] = useState("");
@@ -179,7 +179,7 @@ function NameForm({ title, game, late, invited, onHost }: { title: Text; game: L
   return (
     <main class="play-mid">
       <form class="card join pop" onSubmit={(e) => (e.preventDefault(), join())}>
-        <p class="tag"><Words of={title} /></p>
+        {title && <p class="tag"><Words of={title} /></p>}
         {late && <p class="invited"><Icon name="eye" />{late}</p>}
         {invited && <p class="invited">{t.invited}</p>}
         <h1><label for="name">{t.yourName}</label></h1>

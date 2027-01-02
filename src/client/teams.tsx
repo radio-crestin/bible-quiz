@@ -143,7 +143,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
         {own.size < limit && (
           <div class="card team-invite">
             <QR text={url} label={t.inviteTeam} />
-            <div><p>{t.inviteTeamHint}</p><Invite url={url} look="btn small" /></div>
+            <div><p>{t.inviteTeamHint}</p><Invite url={url} /></div>
           </div>
         )}
         <button type="button" class="link" onClick={() => say({ t: "quit" })}>{t.quitTeam}</button>
