@@ -2,8 +2,9 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Country, FREE, WORTH } from "../shared/battle";
 import { uncounted, wordIn } from "../shared/listed";
-import { EVERY, PARTS, type Part, partName, partsIn, partsTitle } from "../shared/parts";
+import { EVERY, PARTS, type Part, TESTAMENT, TESTAMENTS, partName, partsIn, partsTitle, testamentOf } from "../shared/parts";
 import { drawName, drawOf, isRandom } from "../shared/random";
+import { LEVELS, type Level, levelsIn } from "../shared/ranks";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
 import { Failed, type QuizCard, type QuizFull, call, loadMe, me, quizzes, startGame } from "./api";
@@ -31,10 +32,11 @@ import { fill } from "./words-look";
 type Who = "alone" | "friends" | "online";
 export const ASKS = 15; // questions in a random quiz; for a map the server says how many it needs
 
-/** The parts of the Bible that somebody chose, in this browser; null until they did. */
-const CHOSEN = "bq:parts";
-export const chosenParts = (): Part[] | null => partsIn(localStorage.getItem(CHOSEN));
-export const keepParts = (some: Part[]) => localStorage.setItem(CHOSEN, some.join(""));
+/** What questions at random are from: the parts of the Bible and the difficulties that somebody chose, in this browser; all of them until they did. */
+export interface Mix { parts: readonly Part[]; levels: readonly Level[] }
+const PARTS_KEPT = "bq:parts", LEVELS_KEPT = "bq:levels";
+export const chosenMix = (): Mix => ({ parts: partsIn(localStorage.getItem(PARTS_KEPT)) ?? EVERY, levels: levelsIn(localStorage.getItem(LEVELS_KEPT)) ?? LEVELS });
+export const keepMix = ({ parts, levels }: Mix) => (localStorage.setItem(PARTS_KEPT, parts.join("")), localStorage.setItem(LEVELS_KEPT, levels.join("")));
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources" | "mine" | "shared">>;
 type Asked = "game" | "who" | "asks" | "theme" | "list" | "change" | "parts" | "country";
@@ -86,7 +88,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   const { act, busy, failed } = useAct();
   const [signed] = useState(() => (quiz ? undefined : kept(NEW)?.signs)); // `signed`: back from signing in, to the theme that they have written
   const [asked, setAsked] = useState<Asked[]>(signed ? ["game", "who", "asks", "theme"] : ["game"]), at = asked.at(-1)!;
-  const [map, setMap] = useState(signed !== "points"), [parts, setParts] = useState(chosenParts);
+  const [map, setMap] = useState(signed !== "points"), [mix, setMix] = useState(chosenMix);
   const country = useCountry(), lobbies = useLobbies(!quiz || quiz.public);
   const on = (next: Asked) => setAsked((all) => [...all, next]), leave = () => setAsked((all) => (all.length > 1 ? all.slice(0, -1) : all));
   /** From a setting, back to where it was opened, with no way back to it. */
@@ -102,7 +104,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   // Alone nobody types a name: whoever has one that never stood beside the words that it is shown on the leaderboard sees it so here, and from then on it is.
   const account = useStore(me), onTop = useOnTop(), named = quiz?.public && !isRandom(quiz.id) && account && onTop ? account.topName ?? account.name : "";
   const seen = () => named && !account!.topName && void call<{ name: string }>("POST", `/api/me/name?of=${account!.id}`, { name: named, top: true }).then(({ name }) => me.value?.id === account!.id && me.set({ ...me.value, topName: name }), () => {}); // the end of the game asks, then
-  const open = !quiz || quiz.public, battle = map ? country : undefined, id = quiz?.id ?? drawName({ count: ASKS, about: null, parts: parts ?? EVERY });
+  const open = !quiz || quiz.public, battle = map ? country : undefined, id = quiz?.id ?? drawName({ count: ASKS, about: null, ...mix });
   const here = lobbies.filter((l) => l.battle === battle && (quiz ? l.quizId === quiz.id : Boolean(drawOf(l.quizId)))).reduce((sum, l) => sum + l.waiting, 0);
   const start = (who: Who) => act(async () => {
     if (who === "online") return playOnline(id, { battle });
@@ -118,7 +120,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
     <button key={title} type="button" class="pick of-game" onClick={taps(() => (setMap(its), on("who")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
   );
   const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, theme: t.asksTheme, list: t.allQuizzes, change: t.gameSettings, country: t.whichMap }[at];
-  const about = !parts || parts.length === EVERY.length ? t.wholeBible : parts.length > 2 ? pick(partsTitle(parts), lang.value) : parts.map((part) => pick(partName(part), lang.value)).join(", ");
+  const from = mix.parts.length === EVERY.length ? t.wholeBible : pick(partsTitle(mix.parts), lang.value), about = mix.levels.length < LEVELS.length ? `${from} · ${levelsSaid(mix.levels)}` : from;
   const toSet = () => on(!map ? "parts" : quiz ? "country" : "change");
   // Alone comes first for a certain quiz, as its leaderboard says how that went; questions at random are played with others. No answer stands out: whoever plays presses one.
   const alone = answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"));
@@ -128,7 +130,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
       {at === "game" ? <>
         {game(true, <SomeMap country={country} />, t.battle, t.gameMapHint)}
         {game(false, <FourAnswers />, t.gamePoints, t.gamePointsHint)}
-      </> : at === "parts" ? <Parts now={parts} taps={taps} onDone={(some) => (keepParts(some), setParts(some), isSet())} />
+      </> : at === "parts" ? <Parts now={mix} taps={taps} onDone={(some) => (keepMix(some), setMix(some), isSet())} />
       : at === "who" ? <>
         {quiz && alone}
         {open && answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), here > 0 && <em class="live">{counted(here, "waiting")}</em>)}
@@ -136,7 +138,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
         {!quiz && alone}
         {named && !map && <p class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></p>}
         {(map || !quiz) && <ToSet onClick={taps(toSet)} />}
-      </> : at === "asks" ? <Choices parts={parts} busy={busy} taps={taps} onMixed={() => void start("friends")} onTheme={() => on("theme")} onList={() => on("list")} onSet={toSet} />
+      </> : at === "asks" ? <Choices mix={mix} busy={busy} taps={taps} onMixed={() => void start("friends")} onTheme={() => on("theme")} onList={() => on("list")} onSet={toSet} />
       : at === "theme" ? <Theme code={NEW} map={map} busy={busy} onPlay={play} onSign={() => starting.set("signs")} />
       : at === "list" ? <Listed taps={taps} busy={busy} onPlay={play} />
       : at === "change" ? <>
@@ -149,23 +151,41 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   return { act, busy, body, title, leave: asked.length > 1 ? leave : undefined };
 }
 
-/** The parts of the Bible, each with a picture: all of them are chosen until somebody takes some out. */
-export function Parts({ now, taps, onDone }: { now: readonly Part[] | null; taps: (then: () => void) => (e: MouseEvent) => void; onDone: (some: Part[]) => void }) {
-  const [some, setSome] = useState(now ?? EVERY), says = { b: t.partB, k: t.partK, w: t.partW, p: t.partP, j: t.partJ, c: t.partC };
+const levelName = (level: Level) => ({ 1: t.levelEasy, 2: t.levelMedium, 3: t.levelHard })[level];
+const levelsSaid = (some: readonly Level[]) => (some.length === LEVELS.length ? t.levelsAll : some.map(levelName).join(", "));
+/** One more of them, or one less, in their own order. */
+const turned = <T,>(all: readonly T[], some: readonly T[], one: T) => all.filter((x) => (x === one ? !some.includes(x) : some.includes(x)));
+
+/** The parts of the Bible, each with a picture: all of them are chosen until somebody takes some out. Above them a whole Testament with one press; under them how hard, folded, as most people never ask for it. */
+export function Parts({ now, taps, onDone }: { now: Mix; taps: (then: () => void) => (e: MouseEvent) => void; onDone: (some: Mix) => void }) {
+  const [{ parts, levels }, setMix] = useState(now), [open, setOpen] = useState(false), says = { b: t.partB, k: t.partK, w: t.partW, p: t.partP, j: t.partJ, c: t.partC };
+  const whole = parts.length === EVERY.length, its = testamentOf(parts), ready = parts.length > 0 && levels.length > 0;
+  const shortcut = (name: string, on: boolean, some: readonly Part[]) => <button key={name} type="button" aria-pressed={on} onClick={() => setMix({ parts: some, levels })}>{name}</button>;
   return (
     <>
-      <p class="asks-hint">{t.whichPartsHint}</p>
+      <div class="testaments" role="group" aria-label={t.changeParts}>
+        {shortcut(t.wholeBible, whole, EVERY)}
+        {(["old", "new"] as const).map((one) => shortcut(pick(TESTAMENT[one], lang.value), its === one, TESTAMENTS[one]))}
+      </div>
       <div class="cats">
         {PARTS.map(({ is, picture }) => {
-          const on = some.includes(is);
+          const on = parts.includes(is);
           return (
-            <button key={is} type="button" class="cat" aria-pressed={on} onClick={() => setSome(on ? some.filter((one) => one !== is) : [...some, is])}>
+            <button key={is} type="button" class="cat" aria-pressed={on} onClick={() => setMix({ parts: turned(EVERY, parts, is), levels })}>
               <Picture src={pictureOf(`rc-${picture}-1`)!} /><span><b>{pick(partName(is), lang.value)}</b><small>{says[is]}</small></span><i class="chosen" aria-hidden="true">{on && <Icon name="check" />}</i>
             </button>
           );
         })}
       </div>
-      <button type="button" class="btn big cats-on" disabled={!some.length} onClick={taps(() => onDone(EVERY.filter((one) => some.includes(one))))}>{some.length ? t.partsGoOn : t.partsNone}</button>
+      <div class="hardness-set">
+        <button type="button" class="hardness-key" aria-expanded={open} onClick={() => setOpen(!open)}><b>{t.howHard}</b><span>{levels.length ? levelsSaid(levels) : t.levelsNone}</span><Icon name={open ? "up" : "down"} /></button>
+        {open && (
+          <div class="hardness-of" role="group" aria-label={t.howHard}>
+            {LEVELS.map((level) => { const on = levels.includes(level); return <button key={level} type="button" class={`of-${level}`} aria-pressed={on} onClick={() => setMix({ parts, levels: turned(LEVELS, levels, level) })}><i class="chosen" aria-hidden="true">{on && <Icon name="check" />}</i>{levelName(level)}</button>; })}
+          </div>
+        )}
+      </div>
+      <button type="button" class="btn big cats-on" disabled={!ready} onClick={taps(() => onDone({ parts, levels }))}>{ready ? t.partsGoOn : parts.length ? t.levelsPick : t.partsNone}</button>
     </>
   );
 }

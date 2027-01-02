@@ -14,7 +14,7 @@ import { BOOKS } from "../shared/bible";
 import { plain } from "./find";
 import type { Played } from "./game";
 import { line } from "./line";
-import { easeIn } from "./ranks";
+import { easeIn, levelIn } from "./ranks";
 import { arrange } from "./order";
 import { Refused } from "./quizzes";
 
@@ -61,7 +61,7 @@ const within = (about: string | null) => (!about ? "^(rc-(?!general-)|eb-)" : (T
 
 const WIDER = 1.7; // so many times as many as are asked are chosen for their mix, and of those the ones that are as hard as they should be
 /** Questions for whoever has this taste, in the order in which they are asked. Those that they had lately come only when there is nothing else, and a few that they missed come again. */
-export function drawFor(db: Database, { count, about, parts }: Draw, { seen = [], missed = [], level = NEW.level }: { seen?: Iterable<string>; missed?: readonly string[]; level?: number } = {}): Promise<{ slides: Question[]; ease: Record<string, number> }> {
+export function drawFor(db: Database, { count, about, parts, levels }: Draw, { seen = [], missed = [], level = NEW.level }: { seen?: Iterable<string>; missed?: readonly string[]; level?: number } = {}): Promise<{ slides: Question[]; ease: Record<string, number> }> {
   const before = [...seen];
   return drawing(async () => {
     // Some hundred at random are enough to choose a good mix from, and few enough to read quickly.
@@ -69,7 +69,8 @@ export function drawFor(db: Database, { count, about, parts }: Draw, { seen = []
     const among = (some: readonly string[]) => sql`${questionSearch.id} = ANY(${list(some)}::text[])`;
     const chosen = read.select({ id: questionSearch.id, quizId: questionSearch.quizId, nth: questionSearch.nth }).from(sources)
       .innerJoin(questionSearch, eq(questionSearch.id, sources.asked)).innerJoin(holder, and(eq(holder.id, questionSearch.quizId), isNull(holder.ownerId)))
-      .leftJoin(questionRank, eq(questionRank.question, questionSearch.id)).where(parts && sql`${questionRank.part} = ANY(${list(parts)}::text[])`)
+      .leftJoin(questionRank, eq(questionRank.question, questionSearch.id)).leftJoin(questionPlay, eq(questionPlay.question, questionSearch.id))
+      .where(and(parts && sql`${questionRank.part} = ANY(${list(parts)}::text[])`, levels && sql`${levelIn} = ANY(${list(levels.map(String))}::int[])`))
       .orderBy(sql`NOT ${among(missed)}`, among(before), sql`random()`).limit(Math.max(120, count * 6)).as("chosen");
     const results = await read.select({ id: chosen.id, slide: sql<string>`(${quizzes.data}::json -> 'slides' -> ${chosen.nth})::text`, ease: easeIn }).from(chosen).innerJoin(quizzes, eq(quizzes.id, chosen.quizId))
       .leftJoin(questionRank, eq(questionRank.question, chosen.id)).leftJoin(questionPlay, eq(questionPlay.question, chosen.id));
@@ -89,8 +90,8 @@ export const draw = async (db: Database, what: Draw, seen: Iterable<string> = []
 export async function drawn(db: Database, quizId: string, taste?: Taste): Promise<(Played & { quizId: string }) | null> {
   const asked = drawOf(quizId);
   if (!asked) return null;
-  const { about, parts } = asked;
+  const { about, parts, levels } = asked;
   const { slides, ease } = await drawFor(db, asked, taste);
   const subject = parts ? partsTitle(parts) : !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
-  return { quizId, title: drawTitle(slides.length, subject), bare: drawTitle(null, subject), slides, ease, auto: true };
+  return { quizId, title: drawTitle(slides.length, subject, levels), bare: drawTitle(null, subject, levels), slides, ease, auto: true };
 }

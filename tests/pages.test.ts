@@ -77,7 +77,7 @@ const toWho = async (page: Page, game: string, parts?: string[]) => {
 const toCategories = async (page: Page, game: string) => {
   await button(page, "Settings").dispatchEvent("click"); // in a window too, which this browser lays under the page
   if (game === "Win the map") (await asksFor(page, "Game settings"), await answer(page, "Categories"));
-  await asksFor(page, "Pick the categories");
+  await asksFor(page, "Pick your questions");
 };
 const goIn = (page: Page) => button(page, "I'm in!").click();
 /** The page is at this address, or will be in a moment: the browser's history takes one step at a time. */
@@ -398,12 +398,28 @@ describe("before a game", () => {
     expect([await page.locator("dialog").count(), await signs()]).toEqual([0, null]);
   }));
 
-  test("behind Settings, each on a screen of its own: what the questions are from, and the country; both are there when the game begins", () => visit(async (page) => {
+  test("behind Settings, each on a screen of its own: what the questions are from and how hard they are, and the country; both are there when the game begins", () => visit(async (page) => {
     await toWho(page, "Win the map", ["The Beginnings", "The Prophets"]);
     const change = async (what: string) => { await button(page, "Settings").click(); await asksFor(page, "Game settings"); await answer(page, what); };
     await change("Categories");
-    await asksFor(page, "Pick the categories");
-    await page.locator(".cat", { hasText: "The Prophets" }).click();
+    await asksFor(page, "Pick your questions");
+    // A whole Testament with one press, which the pictures under it show; changed there, it is none any more.
+    const pressed = (what: string) => page.locator(`${what}[aria-pressed="true"]`).allInnerTexts();
+    expect(await pressed(".testaments button")).toEqual([]);
+    await page.locator(".testaments button", { hasText: "The New Testament" }).click();
+    expect([await pressed(".testaments button"), (await pressed(".cat")).length]).toEqual([["The New Testament"], 2]);
+    await page.locator(".testaments button", { hasText: "The Old Testament" }).click();
+    expect([await pressed(".testaments button"), (await pressed(".cat")).length]).toEqual([["The Old Testament"], 4]);
+    for (const name of ["Heroes and Kings", "Psalms and Wisdom", "The Prophets"]) await page.locator(".cat", { hasText: name }).click();
+    expect(await pressed(".testaments button")).toEqual([]);
+    // How hard: folded, all of them until some are taken out; with none left nothing goes on.
+    expect([await page.locator(".hardness-key").innerText(), await page.locator(".hardness-of").count()]).toEqual(["Difficulty\nAll", 0]);
+    await page.locator(".hardness-key").click();
+    expect(await pressed(".hardness-of button")).toEqual(["Easy", "Medium", "Hard"]);
+    for (const name of ["Easy", "Medium", "Hard"]) await page.locator(".hardness-of button", { hasText: name }).click();
+    expect([await page.locator(".cats-on").innerText(), await page.locator(".cats-on").isDisabled()]).toEqual(["Pick at least one difficulty", true]);
+    for (const name of ["Hard", "Easy"]) await page.locator(".hardness-of button", { hasText: name }).click();
+    expect(await page.locator(".hardness-key span").innerText()).toBe("Easy, Hard");
     await page.locator(".cats-on").click();
     await asksFor(page, "Who are you playing with?");
     await change("Map");
@@ -413,7 +429,7 @@ describe("before a game", () => {
     await asksFor(page, "Who are you playing with?");
     await button(page, "Settings").click();
     await asksFor(page, "Game settings");
-    expect((await page.locator(".pick").allInnerTexts()).map((text) => text.split(/\s*\n\s*/))).toEqual([["Map", "Romania"], ["Categories", "The Beginnings"]]);
+    expect((await page.locator(".pick").allInnerTexts()).map((text) => text.split(/\s*\n\s*/))).toEqual([["Map", "Romania"], ["Categories", "The Beginnings · Easy, Hard"]]);
     await page.evaluate(() => history.back());
     await asksFor(page, "Who are you playing with?");
     await answer(page, "With my friends");
@@ -421,8 +437,8 @@ describe("before a game", () => {
     await answer(page, "Surprise questions");
     await page.locator("#name").waitFor();
     const code = page.url().slice(-6), seat = await Seat.player(code, { name: "Dan" });
-    expect(seat.view!.title.en).toBe("The Beginnings"); // with no number of questions: a battle asks for as long as it lasts
-    expect(await page.evaluate(() => [localStorage.getItem("bq:country"), localStorage.getItem("bq:parts")])).toEqual(["RO", "b"]);
+    expect(seat.view!.title.en).toBe("The Beginnings: easy and hard questions"); // with no number of questions: a battle asks for as long as it lasts
+    expect(await page.evaluate(() => [localStorage.getItem("bq:country"), localStorage.getItem("bq:parts"), localStorage.getItem("bq:levels")])).toEqual(["RO", "b", "13"]);
   }));
 
   test("somebody whose name is taken in the lobby comes in under a playful one, and still plays for their own rating", () => visit(async (page) => {
@@ -1688,11 +1704,11 @@ describe("in a game", () => {
     };
     await over();
     await presses("Settings", ".to-set");
-    await asks("Pick the categories");
+    await asks("Pick your questions");
     await presses("The Prophets", ".cat");
     await presses("", ".cats-on");
     await asks("Pick a quiz");
-    await presses("We pick from your categories", ".pick");
+    await presses("We pick them by your settings", ".pick");
     await begins();
 
     await over();

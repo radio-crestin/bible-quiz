@@ -1,6 +1,11 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { ranksOf } from "../scripts/quizzes/levels";
 import { everyReady } from "../scripts/quizzes/load";
+import { eq } from "drizzle-orm";
+import { questionPlay, questionRank } from "../src/db/schema";
+import { EVERY, type Part, TESTAMENTS } from "../src/shared/parts";
 import type { Question } from "../src/shared/quiz";
+import { type Level, easeOf, levelOf } from "../src/shared/ranks";
 import { drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
 import { BOOKS } from "../src/shared/bible";
 import { slideProblems } from "../src/shared/check";
@@ -9,6 +14,7 @@ import { asNumber, leading } from "../src/shared/numbers";
 import { readNumbers, supplyFor } from "../src/worker/supply";
 import { countAnswers, inOrder } from "../src/worker/plays";
 import { draw, drawFor, drawn } from "../src/worker/random";
+import { putRanks } from "../src/worker/ranks";
 import { keepReport } from "../src/worker/reports";
 import { type Ready, putReady } from "../src/worker/shelf";
 import { table } from "./database";
@@ -99,10 +105,28 @@ describe("the questions drawn", () => {
     expect(low).toBeGreaterThan(high + 0.1);
   });
 
+  test("with a Testament, a difficulty or both chosen every question is one of those, by how people really answer it, and there are enough for any choice", async () => {
+    await putRanks(t.d1, await ranksOf(all));
+    // The test before this one gave each question answers of its own, so hardly any has the level we gave it.
+    const answers = async () => new Map((await t.d1.read.select({ id: questionRank.question, part: questionRank.part, level: questionRank.level, asked: questionPlay.asked, hits: questionPlay.hits }).from(questionRank).leftJoin(questionPlay, eq(questionPlay.question, questionRank.question))).map((r) => [r.id, { part: r.part, level: levelOf(easeOf(r.level, r.asked ?? 0, r.hits ?? 0)), ours: r.level }]));
+    const facts = await answers(), some: readonly Level[][] = [[1], [2], [3], [1, 3], [1, 2, 3]];
+    await Promise.all([TESTAMENTS.old, TESTAMENTS.new, EVERY, ...EVERY.map((one) => [one])].flatMap((parts) => some.map(async (levels) => {
+      const name = drawName({ count: 50, about: null, parts, levels }), game = (await drawn(t.d1, name))!.slides as Question[], its = ids(game).map((id) => facts.get(id)!);
+      expect([name, game.length, new Set(ids(game)).size]).toEqual([name, 50, 50]);
+      if (parts.length < EVERY.length) expect([name, its.filter((q) => !(parts as readonly (Part | null)[]).includes(q.part)).length]).toEqual([name, 0]);
+      expect([name, its.filter((q) => !levels.includes(q.level)).length]).toEqual([name, 0]);
+    })));
+    // Those that they missed, and a taste for hard ones, bring nothing that was left out.
+    const missed = [...facts].filter(([, q]) => q.part === "b" || q.level === 3).slice(0, 30).map(([id]) => id);
+    const { slides } = await drawFor(t.d1, { count: 15, about: null, parts: TESTAMENTS.new, levels: [1] }, { missed, level: 0.95 });
+    expect(ids(slides).filter((id) => facts.get(id)!.level !== 1 || !(TESTAMENTS.new as (Part | null)[]).includes(facts.get(id)!.part))).toEqual([]);
+  });
+
   test("the quiz is named for what it is about, in both languages", async () => {
     const title = async (id: string) => (await drawn(t.d1, id))!.title;
     expect(await title("random-15")).toEqual({ ro: "15 întrebări la întâmplare", en: "15 random questions" });
     expect(await title("random-20-people-david")).toEqual({ ro: "David: 20 de întrebări la întâmplare", en: "David: 20 random questions" });
+    expect(await title("random-15-of-jc-at-13")).toEqual({ ro: "Noul Testament: 15 întrebări ușoare și grele la întâmplare", en: "The New Testament: 15 random easy and hard questions" });
     expect(await title("random-10-books")).toEqual({ ro: "Cărți ale Bibliei: 10 întrebări la întâmplare", en: "Books of the Bible: 10 random questions" });
     expect((await drawn(t.d1, "random-20-people-david"))!.bare).toEqual({ ro: "David", en: "David" }); // in a battle, which has no number of them
     expect(await drawn(t.d1, "rc-people-david-1")).toBeNull();
@@ -135,6 +159,22 @@ describe("what a battle for a map asks", () => {
       had.push(...now);
     }
     expect(await supplyFor(t.d1, "random-40", { choice: 0, number: 0 }, [])).toEqual({ choice: [], number: [], ease: {} });
+  });
+
+  test("with a Testament and a difficulty chosen a battle goes on with those, and a number to guess is never from the other Testament", async () => {
+    await putRanks(t.d1, await ranksOf(all));
+    const facts = new Map((await t.d1.read.select({ id: questionRank.question, part: questionRank.part, level: questionRank.level, asked: questionPlay.asked, hits: questionPlay.hits }).from(questionRank).leftJoin(questionPlay, eq(questionPlay.question, questionRank.question))).map((r) => [r.id, { part: r.part, level: levelOf(easeOf(r.level, r.asked ?? 0, r.hits ?? 0)) }]));
+    const own = new Map((await readNumbers()).own.map(({ q, part }) => [q.id as string, part]));
+    for (const parts of [TESTAMENTS.old, TESTAMENTS.new] as (Part | null)[][]) for (const level of [1, 2, 3] as Level[]) {
+      const had: string[] = [], id = drawName({ count: 40, about: null, parts: parts as Part[], levels: [level] });
+      for (let n = 0; n < 3; n++) {
+        const { choice, number } = await supplyFor(t.d1, id, { choice: 24, number: 16 }, had);
+        expect([id, choice.length, number.length]).toEqual([id, 24, 16]);
+        expect([id, ids(choice).filter((q) => !parts.includes(facts.get(q)!.part) || facts.get(q)!.level !== level)]).toEqual([id, []]);
+        expect([id, ids(number).filter((q) => !parts.includes(own.has(q) ? own.get(q)! : facts.get(q)!.part))]).toEqual([id, []]);
+        had.push(...ids([...choice, ...number]));
+      }
+    }
   });
 
   test("a ready one that was asked for its number is reported as the question that it is, where it can be corrected", async () => {

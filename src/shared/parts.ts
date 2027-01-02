@@ -16,6 +16,11 @@ export const PARTS = [
 export type Part = (typeof PARTS)[number]["is"];
 const LETTERS = PARTS.map((part) => part.is) as readonly Part[];
 export const EVERY: readonly Part[] = LETTERS;
+/** The two Testaments, each as all of its parts: Malachi, the last book of the Old one, is the 39th. */
+export const TESTAMENTS = { old: PARTS.filter((part) => part.to <= 39).map((part) => part.is), new: PARTS.filter((part) => part.to > 39).map((part) => part.is) } satisfies Record<string, Part[]>;
+export type Testament = keyof typeof TESTAMENTS;
+/** The Testament that these parts are, neither more nor less of it; null where they are anything else. */
+export const testamentOf = (parts: readonly Part[]): Testament | null => (["old", "new"] as const).find((one) => TESTAMENTS[one].length === parts.length && TESTAMENTS[one].every((part) => parts.includes(part))) ?? null;
 
 /** Those letters in the order of the Bible, each once; null where one of them is none, or there are none. */
 export function partsIn(letters: unknown): Part[] | null {
@@ -35,8 +40,9 @@ const NAMES: Record<Part, Text> = {
   p: { ro: "Profeții", en: "The Prophets" }, j: { ro: "Viața Domnului Isus", en: "The Life of Jesus" }, c: { ro: "Apostolii și Biserica", en: "The Apostles and the Church" },
 };
 export const partName = (part: Part): Text => NAMES[part];
-/** What a game about some of them is called: both names, or how many there are. */
+export const TESTAMENT: Record<Testament, Text> = { old: { ro: "Vechiul Testament", en: "The Old Testament" }, new: { ro: "Noul Testament", en: "The New Testament" } };
+/** What a game about some of them is called: a whole Testament by its name, else both names, or how many there are. */
 export const partsTitle = (parts: readonly Part[]): Text => {
-  const [one, two] = parts.map(partName);
-  return parts.length === 1 ? one! : parts.length === 2 ? { ro: `${one!.ro}, ${two!.ro}`, en: `${one!.en}, ${two!.en}` } : { ro: `${parts.length} categorii`, en: `${parts.length} categories` };
+  const [one, two] = parts.map(partName), whole = testamentOf(parts);
+  return whole ? TESTAMENT[whole] : parts.length === 1 ? one! : parts.length === 2 ? { ro: `${one!.ro}, ${two!.ro}`, en: `${one!.en}, ${two!.en}` } : { ro: `${parts.length} categorii`, en: `${parts.length} categories` };
 };

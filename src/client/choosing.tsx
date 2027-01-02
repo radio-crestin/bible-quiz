@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { EVERY, type Part } from "../shared/parts";
+import { EVERY } from "../shared/parts";
+import { LEVELS } from "../shared/ranks";
 import { type Text, pick } from "../shared/text";
 import { Asked } from "./add-question";
 import { type Picked, type QuizCard, type Step, choose, loadMe, me, quizzes } from "./api";
@@ -8,7 +9,7 @@ import { Window } from "./art";
 import { Ideas, WishBox, WishFailed, WishGoes, useAI } from "./create";
 import { Find } from "./find";
 import { useAct } from "./online";
-import { Pick } from "./start";
+import { type Mix, Pick } from "./start";
 import { Icon, Loading } from "./ui";
 import { counted, lang, num, t } from "./words";
 import { fill } from "./words-look";
@@ -17,11 +18,11 @@ import { fill } from "./words-look";
 type Taps = (then: () => void) => (e: MouseEvent) => void;
 
 /** What can be played. Random questions go by the categories in the settings, which nobody is asked about. `children`: what stands between, as the same quiz once more. */
-export function Choices({ parts, busy, taps, onMixed, onTheme, onList, onSet, children }: { parts: readonly Part[] | null; busy?: boolean; taps: Taps; onMixed: () => void; onTheme: () => void; onList: () => void; onSet: () => void; children?: ComponentChildren }) {
+export function Choices({ mix: { parts, levels }, busy, taps, onMixed, onTheme, onList, onSet, children }: { mix: Mix; busy?: boolean; taps: Taps; onMixed: () => void; onTheme: () => void; onList: () => void; onSet: () => void; children?: ComponentChildren }) {
   const ai = useAI();
   return (
     <>
-      <Pick icon="dice" title={t.asksMixed} hint={parts && parts.length < EVERY.length ? t.asksMixedParts : t.asksMixedHint} busy={busy} onClick={taps(onMixed)} />
+      <Pick icon="dice" title={t.asksMixed} hint={parts.length < EVERY.length || levels.length < LEVELS.length ? t.asksMixedParts : t.asksMixedHint} busy={busy} onClick={taps(onMixed)} />
       {ai !== false && <Pick icon="pencil" title={t.asksTheme} hint={t.asksThemeHint} busy={busy} onClick={taps(onTheme)} />}
       <Pick icon="list" title={t.asksList} hint={t.asksListHint} busy={busy} onClick={taps(onList)} />
       {children}
