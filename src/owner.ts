@@ -1,7 +1,7 @@
 /**
  * Says whose the site is: bun src/owner.ts you@example.com, with DATABASE_URL set. The owner alone fills the public list.
  * Only who can change the site's database can run it, so making an account first gives nobody anything.
- * Google proves an email; an account made with a password alone needs --sure, once the person has said that they made it.
+ * Google or Apple proves an email; an account made with a password alone needs --sure, once the person has said that they made it.
  */
 import { and, eq, ne, sql } from "drizzle-orm";
 import { account as ways, quiz, site, user } from "./db/schema";
@@ -14,7 +14,7 @@ if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be set");
 
 const db = new Database(process.env.DATABASE_URL);
 const [account] = await db.read.select({
-  id: user.id, name: user.name, createdAt: user.createdAt, proven: sql<boolean>`EXISTS (SELECT 1 FROM ${ways} WHERE ${ways.userId} = ${user.id} AND ${ways.providerId} = 'google')`,
+  id: user.id, name: user.name, createdAt: user.createdAt, proven: sql<boolean>`EXISTS (SELECT 1 FROM ${ways} WHERE ${ways.userId} = ${user.id} AND ${ways.providerId} IN ('google', 'apple'))`,
 }).from(user).where(eq(user.email, email));
 if (!account) throw new Error(`No account has the email ${email}. Make it on the site first.`);
 const who = `${account.name} (${email}), with an account since ${account.createdAt.toISOString()}`;

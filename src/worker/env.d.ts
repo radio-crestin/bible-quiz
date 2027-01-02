@@ -6,6 +6,7 @@ import type { Alone } from "./alone";
 import type { Online } from "./online";
 import type { Media } from "./media";
 import type { PostHog } from "./posthog";
+import type { Push } from "./push";
 import type { GameRoom } from "./room";
 import type { Vault } from "./vault";
 
@@ -46,6 +47,10 @@ declare global {
     CHAPTERS: Limit;
     /** Whose wishes are at work: choose.ts. */
     WISHING: ReturnType<typeof atOnce>;
+    /** What signing in with Apple needs, if the site has it. */
+    APPLE?: import("./apple").Apple;
+    /** Words to the phones of who asked for them in the app: push.ts. */
+    PUSH: Push;
     // Secrets. Without Google's two there is no Google sign-in, without Telnyx's no "Forgot your password?", and without OpenRouter's nobody can say in words what quiz they want.
     BETTER_AUTH_SECRET: string;
     GOOGLE_CLIENT_ID?: string;

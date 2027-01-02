@@ -15,7 +15,7 @@ import { shareGame } from "../link";
 import { CopyLink, Invite, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
-import { address, back, go, useHold } from "../route";
+import { address, back, go, useHold, inStoreApp } from "../route";
 import { tell } from "../steps";
 import { inHand } from "../store";
 import { useTune } from "../tune";
@@ -125,7 +125,7 @@ export function Host({ code }: { code: string }) {
           {failed && <p class="error" role="alert">{failed}</p>}
         </Settings>
       )}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere}</p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {passOf(code, "host")?.by ? t.leaveBackAnywhere : inStoreApp ? t.leaveBackApp : t.leaveBackHere}</p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setSetting(false), game.say({ t: "end" }))} onClose={() => setEnding(false)} />}
       <Reading view={view} say={game.say} live={link === "live"} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}

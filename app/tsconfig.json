@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["vite/client"], "customConditions": ["react-native"], "noImplicitOverride": false },
+  "include": ["*.ts", "*.tsx", "jsx", "../src/client/*.native.ts", "../src/worker/env.d.ts"],
+  "exclude": ["update.ts", "sheets.ts"]
+}
