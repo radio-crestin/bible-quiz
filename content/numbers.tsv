@@ -280,23 +280,23 @@ esther-fast	3	Câte zile le-a cerut Estera iudeilor să postească pentru ea?	Fo
 job-oxen	500	Câte perechi de boi avea Iov la început?	How many yoke of oxen did Job have at first?	Iov 1:3	Job 1:3
 job-donkeys	500	Câte măgărițe avea Iov la început?	How many female donkeys did Job have at first?	Iov 1:3	Job 1:3
 job-oxen-after	1000	Câte perechi de boi a avut Iov la sfârșit?	How many yoke of oxen did Job have in the end?	Iov 42:12	Job 42:12
-job-chapters	42	Câte capitole are cartea Iov?	How many chapters does the book of Job have?	Iov	Job
+job-chapters	42	Câte capitole are cartea Iov?	How many chapters does the book of Job have?	Iov 42	Job 42
 job-sons	7	Câți fii avea Iov la începutul cărții?	How many sons did Job have at the beginning of the book?	Iov 1:2	Job 1:2
 life-years	70	Câți ani ține viața omului, după rugăciunea lui Moise din Psalmul 90?	How many years does a life last, as Moses prays in Psalm 90?	Psalmii 90:10	Psalms 90:10
 psalm-136	26	Câte versete are Psalmul 136?	How many verses does Psalm 136 have?	Psalmii 136	Psalms 136
 psalm-seven	7	De câte ori pe zi Îl lăuda pe Dumnezeu cel care a scris Psalmul 119?	How many times a day did the writer of Psalm 119 praise God?	Psalmii 119:164	Psalms 119:164
-psalm-books	5	În câte cărți sunt împărțiți Psalmii?	Into how many books is the book of Psalms divided?	Psalmii	Psalms
+psalm-books	5	În câte cărți sunt împărțiți Psalmii?	Into how many books is the book of Psalms divided?	Psalmii 1	Psalms 1
 righteous-falls	7	De câte ori cade cel neprihănit și se ridică iarăși, după Proverbe?	How many times does the righteous one fall and rise again, in Proverbs?	Proverbele 24:16	Proverbs 24:16
 wisdom-pillars	7	Câți stâlpi și-a tăiat înțelepciunea pentru casa ei?	How many pillars did wisdom carve out for her house?	Proverbele 9:1	Proverbs 9:1
 lord-hates	7	Câte lucruri Îi sunt urâte Domnului, după Proverbe 6?	How many things are detestable to the Lord in Proverbs 6?	Proverbele 6:16	Proverbs 6:16
-song-chapters	8	Câte capitole are Cântarea Cântărilor?	How many chapters does the Song of Songs have?	Cântarea Cântărilor	Song of Songs
+song-chapters	8	Câte capitole are Cântarea Cântărilor?	How many chapters does the Song of Songs have?	Cântarea Cântărilor 8	Song of Songs 8
 song-vineyard	1000	Câți sicli de argint aducea fiecare păzitor pentru roadele viei lui Solomon?	How many shekels of silver was each tenant to bring for the fruit of Solomon's vineyard?	Cântarea Cântărilor 8:11	Song of Songs 8:11
-isaiah-chapters	66	Câte capitole are cartea Isaia?	How many chapters does the book of Isaiah have?	Isaia	Isaiah
+isaiah-chapters	66	Câte capitole are cartea Isaia?	How many chapters does the book of Isaiah have?	Isaia 66	Isaiah 66
 isaiah-seraph	6	Câte aripi avea fiecare serafim din vedenia lui Isaia?	How many wings did each seraph have in Isaiah's vision?	Isaia 6:2	Isaiah 6:2
-jeremiah-chapters	52	Câte capitole are cartea Ieremia?	How many chapters does the book of Jeremiah have?	Ieremia	Jeremiah
+jeremiah-chapters	52	Câte capitole are cartea Ieremia?	How many chapters does the book of Jeremiah have?	Ieremia 52	Jeremiah 52
 jeremiah-field	17	Câți sicli de argint a plătit Ieremia pentru ogorul din Anatot?	How many shekels of silver did Jeremiah pay for the field at Anathoth?	Ieremia 32:9	Jeremiah 32:9
 exile-years	70	Câți ani aveau să fie robi neamurile acestea împăratului Babilonului, după Ieremia?	For how many years were these nations to serve the king of Babylon, in Jeremiah's words?	Ieremia 25:11	Jeremiah 25:11
-lamentations	5	Câte capitole are cartea Plângerile lui Ieremia?	How many chapters does the book of Lamentations have?	Plângerile lui Ieremia	Lamentations
+lamentations	5	Câte capitole are cartea Plângerile lui Ieremia?	How many chapters does the book of Lamentations have?	Plângerile lui Ieremia 5	Lamentations 5
 ezekiel-wings	4	Câte aripi avea fiecare dintre făpturile vii văzute de Ezechiel?	How many wings did each living creature that Ezekiel saw have?	Ezechiel 1:6	Ezekiel 1:6
 gog-weapons	7	Câți ani vor arde oamenii armele lui Gog?	For how many years will people burn the weapons of Gog?	Ezechiel 39:9	Ezekiel 39:9
 statue-height	60	Câți coți înălțime avea chipul de aur al lui Nebucadnețar?	How many cubits high was Nebuchadnezzar's golden image?	Daniel 3:1	Daniel 3:1
@@ -309,15 +309,15 @@ daniel-vegetables	10	Câte zile a cerut Daniel să fie încercați cu zarzavatur
 daniel-weeks	70	Câte săptămâni au fost hotărâte asupra poporului în vedenia lui Daniel?	How many weeks were decreed for the people in Daniel's vision?	Daniel 9:24	Daniel 9:24
 nineveh-days	40	Peste câte zile avea să fie nimicită Ninive, după cuvintele lui Iona?	In how many days was Nineveh to be overturned, in Jonah's words?	Iona 3:4	Jonah 3:4
 nineveh-people	120000	Peste câți oameni, care nu știau să deosebească dreapta de stânga, erau în Ninive?	More than how many people who could not tell their right hand from their left were in Nineveh?	Iona 4:11	Jonah 4:11
-jonah-chapters	4	Câte capitole are cartea Iona?	How many chapters does the book of Jonah have?	Iona	Jonah
+jonah-chapters	4	Câte capitole are cartea Iona?	How many chapters does the book of Jonah have?	Iona 4	Jonah 4
 zechariah-silver	30	Câți arginți a primit Zaharia ca plată?	How many pieces of silver did Zechariah receive as his wages?	Zaharia 11:12	Zechariah 11:12
-zechariah-chapters	14	Câte capitole are cartea Zaharia?	How many chapters does the book of Zechariah have?	Zaharia	Zechariah
+zechariah-chapters	14	Câte capitole are cartea Zaharia?	How many chapters does the book of Zechariah have?	Zaharia 14	Zechariah 14
 john-fish	153	Câți pești mari au prins ucenicii după învierea Domnului Isus?	How many large fish did the disciples catch after Jesus rose from the dead?	Ioan 21:11	John 21:11
 bethesda	38	De câți ani era bolnav omul de la scăldătoarea Betesda?	For how many years had the man at the pool of Bethesda been ill?	Ioan 5:5	John 5:5
 perfume	300	Cu câți lei se putea vinde mirul Mariei, după spusele lui Iuda?	For how many denarii could Mary's perfume have been sold, as Judas said?	Ioan 12:5	John 12:5
-john-chapters	21	Câte capitole are Evanghelia după Ioan?	How many chapters does the Gospel of John have?	Ioan	John
-luke-chapters	24	Câte capitole are Evanghelia după Luca?	How many chapters does the Gospel of Luke have?	Luca	Luke
-mark-chapters	16	Câte capitole are Evanghelia după Marcu?	How many chapters does the Gospel of Mark have?	Marcu	Mark
+john-chapters	21	Câte capitole are Evanghelia după Ioan?	How many chapters does the Gospel of John have?	Ioan 21	John 21
+luke-chapters	24	Câte capitole are Evanghelia după Luca?	How many chapters does the Gospel of Luke have?	Luca 24	Luke 24
+mark-chapters	16	Câte capitole are Evanghelia după Marcu?	How many chapters does the Gospel of Mark have?	Marcu 16	Mark 16
 jesus-age	30	Cam câți ani avea Domnul Isus când a început să-i învețe pe oameni?	About how old was Jesus when He began His ministry?	Luca 3:23	Luke 3:23
 jesus-temple	12	Câți ani avea Isus când a rămas în Templu, printre învățători?	How old was Jesus when He stayed in the temple among the teachers?	Luca 2:42	Luke 2:42
 bent-woman	18	De câți ani era gârbovă femeia vindecată în ziua Sabatului?	For how many years had the woman healed on the Sabbath been bent over?	Luca 13:11	Luke 13:11
@@ -342,7 +342,7 @@ burned-books	50000	La câți arginți s-a ridicat prețul cărților arse în Ef
 paul-soldiers	200	Câți ostași trebuiau să-l însoțească pe Pavel la Cezareea, pe lângă călăreți și sulițași?	How many soldiers were to take Paul to Caesarea, besides the horsemen and spearmen?	Faptele Apostolilor 23:23	Acts 23:23
 paul-horsemen	70	Câți călăreți trebuiau să-l însoțească pe Pavel la Cezareea?	How many horsemen were to take Paul to Caesarea?	Faptele Apostolilor 23:23	Acts 23:23
 malta-months	3	Câte luni a stat Pavel pe insula Malta?	How many months did Paul stay on the island of Malta?	Faptele Apostolilor 28:11	Acts 28:11
-romans-chapters	16	Câte capitole are epistola către Romani?	How many chapters does the letter to the Romans have?	Romani	Romans
+romans-chapters	16	Câte capitole are epistola către Romani?	How many chapters does the letter to the Romans have?	Romani 16	Romans 16
 paul-lashes	5	De câte ori a primit Pavel de la iudei patruzeci de lovituri fără una?	How many times did Paul receive from the Jews the forty lashes minus one?	2 Corinteni 11:24	2 Corinthians 11:24
 paul-peter	15	Câte zile a rămas Pavel la Petru, în Ierusalim?	How many days did Paul stay with Peter in Jerusalem?	Galateni 1:18	Galatians 1:18
 paul-fourteen	14	După câți ani s-a suit Pavel din nou la Ierusalim, împreună cu Barnaba?	After how many years did Paul go up to Jerusalem again, with Barnabas?	Galateni 2:1	Galatians 2:1
