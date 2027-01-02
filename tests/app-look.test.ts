@@ -138,10 +138,9 @@ test("on the first page no card of the fan reaches the button, on any screen, an
     const free = (fan.height as number) - reach + Number(band.rowGap ?? band.gap) + Number(play.marginTop);
     expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
   }
-  // A card pointed at only slides, with those further out: none comes before another, grows or leans, and the middle one stays.
-  const pointed = [...css.matchAll(/([^{}]*\.fan[^{}]*:hover[^{}]*)\{([^{}]*)\}/g)].map(([, who, what]) => [who!.trim(), what!.trim()]), slides = expect.stringMatching(/^transform: translate\([^;]*\);$/);
-  expect(pointed).toEqual([[".fan li:nth-child(-n+3):hover a, .fan li:has(~ li:nth-child(-n+3):hover) a", slides], [".fan li:nth-child(n+5):hover a, .fan li:nth-child(n+5):hover ~ li a", slides]]);
-  for (const [, what] of pointed) expect(what).not.toMatch(/rotate|scale/);
+  // Only the card pointed at moves, and only aside: it doesn't come before another, grow or lean. What the mouse feels of it stays where it was.
+  const pointed = [...css.matchAll(/([^{}]*\.fan[^{}]*:hover[^{}]*)\{([^{}]*)\}/g)].map(([, who, what]) => [who!.trim(), what!.trim()]);
+  expect(pointed).toEqual([[".fan li:hover a", "transform: translate(var(--x), var(--y));"], [".fan li:hover a::before", "transform: translate(calc(var(--x) * -1), calc(var(--y) * -1));"]]);
   // It opens from a closed deck, and no card waits for its turn: the phone can draw one that waits where it ends.
   const world = made(css), [first, end] = [-2, 2].map((k) => (last(world, ["div", "home-band"], ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": 2 }]).box.ways as Way[])[0]!), leans = (way: Way) => parseFloat((way.frames["0%"]!.transform as { rotate?: string }[])[1]!.rotate!);
   expect([first!.wait, end!.wait]).toEqual([0, 0]);

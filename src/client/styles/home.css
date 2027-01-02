@@ -12,11 +12,11 @@
 .fan.held { opacity: 0; } .fan.held, .fan.held li { animation: none; }
 .fan a { display: flex; flex-direction: column; height: 100%; padding: calc(var(--h) * .019); border-radius: calc(var(--h) * .076); background: #fff; color: var(--ink); box-shadow: 0 calc(var(--h) * .03) 0 #0a1a78, 0 calc(var(--h) * .07) calc(var(--h) * .11) #0006; font: 800 max(13px, calc(var(--h) * .066))/1.1 var(--loud); text-decoration: none; transition: transform .32s cubic-bezier(.3, 1.5, .5, 1); }
 .fan .picture { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: calc(var(--h) * .057); object-fit: cover; } .fan b { display: grid; place-items: center; min-height: calc(var(--h) * .22); font-weight: inherit; text-wrap: balance; }
-/* The card that is pointed at slides to its own side, level, just far enough for its name to be read (--slide, and never past the edge of the screen: --half is how far the hand reaches to each side, in card heights). It stays under the card that lies over it, and those further out move along, so that none goes over another. The middle one is whole as it is. */
+/* The card that is pointed at, and no other, slides to its own side (--side; the middle one is whole as it is), level, just far enough for its name to be read (--slide, and never past the edge of the screen: --half is how far the hand reaches to each side, in card heights). It stays under the card that lies over it. The mouse feels each card where it lies at rest (::before, which stays there): the one that has moved would hide the next from it. */
 @media (hover: hover) {
-  .home-band { --slide: .57; --half: .95; --wide: 25vw; } .fan a { --by: clamp(0px, calc(50vw - var(--half) * var(--h)), calc(var(--slide) * var(--h))); --lean: calc(var(--k) * var(--step)); }
-  .fan li:nth-child(-n+3):hover a, .fan li:has(~ li:nth-child(-n+3):hover) a { transform: translate(calc(var(--by) * -1 * cos(var(--lean))), calc(var(--by) * sin(var(--lean)))); }
-  .fan li:nth-child(n+5):hover a, .fan li:nth-child(n+5):hover ~ li a { transform: translate(calc(var(--by) * cos(var(--lean))), calc(var(--by) * -1 * sin(var(--lean)))); }
+  .home-band { --slide: .57; --half: .95; --wide: 25vw; }
+  .fan a { --by: clamp(0px, calc(50vw - var(--half) * var(--h)), calc(var(--slide) * var(--h))); --side: clamp(-1, var(--k), 1); --lean: calc(var(--k) * var(--step)); --x: calc(var(--by) * var(--side) * cos(var(--lean))); --y: calc(var(--by) * var(--side) * -1 * sin(var(--lean))); position: relative; pointer-events: none; }
+  .fan a::before { content: ""; position: absolute; inset: 0; pointer-events: auto; transition: inherit; } .fan li:hover a { transform: translate(var(--x), var(--y)); } .fan li:hover a::before { transform: translate(calc(var(--x) * -1), calc(var(--y) * -1)); }
 }
 @media (hover: hover) and (min-width: 760px) { .home-band { --slide: .335; --half: 1.64; } }
 .fan li:has(a:focus-visible) { z-index: 9; } .fan a:active { transform: translateY(-2%) scale(1.02); } .fan a:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
