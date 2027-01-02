@@ -7,7 +7,7 @@ const nothing = () => {};
 const played = { localStorage: { getItem: () => null, setItem: nothing, removeItem: nothing }, location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, addEventListener: nothing, querySelector: () => ({}), title: "" }, addEventListener: nothing, matchMedia: () => ({ matches: false, addEventListener: nothing }), navigator: { languages: ["ro"], language: "ro", userAgent: "" } };
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { LandMap, changeOf, mapSays } = await import("../src/client/battle"), { comesAnew } = await import("../src/client/bible");
+const { LandMap, Sides, changeOf, mapSays } = await import("../src/client/battle"), { signed } = await import("../src/shared/names"), { comesAnew } = await import("../src/client/bible");
 const { lang } = await import("../src/client/words"), before = lang.value; // another test may have read the page's words already, in its own language
 lang.set("ro");
 afterAll(() => { lang.set(before); for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
@@ -33,6 +33,13 @@ test("of a base it says how many towers stand, and when it falls, who is out", (
   expect([ana, dan, eva].map((me) => says({ what: "attack", ...at }, me))).toEqual([["Dan îți atacă baza!", "Turnuri în picioare: 2"], ["Ataci o bază!", "Ana se apără. Turnuri în picioare: 2"], ["Dan atacă o bază!", "Ana se apără. Turnuri în picioare: 2"]]);
   expect([ana, dan].map((me) => says({ what: "tower", ...at }, me)[0])).toEqual(["Ți-a căzut un turn!", "Ai dărâmat un turn!"]);
   expect([ana, dan, eva].map((me) => says({ what: "fell", ...at }, me)[1])).toEqual(["Dan ia toate regiunile tale. Rămâi să vezi cine câștigă?", "Toate regiunile ei sunt acum ale tale.", "Ana nu mai e în luptă."]);
+});
+
+test("a robot is named with its sign in all that is said, but not in what is only read aloud, where nothing is drawn", () => {
+  const its = view({ what: "took", side: 1, of: 0, region: 0 }, true, { robots: [1] });
+  expect(mapSays(its, shapes, ana as never).title).toContain(signed("Dan"));
+  const { children } = (Sides({ view: its, me: ana as never }) as { props: { children: { props: Record<string, string> }[] } }).props;
+  expect(children[0]!.props["aria-label"]).toContain("Dan 1.000");
 });
 
 test("whose turn it is hears what to do, and who took something of theirs; the others, that it may be them", () => {
