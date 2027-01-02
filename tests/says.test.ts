@@ -7,7 +7,9 @@ const played = { localStorage: { getItem: () => null, setItem: nothing, removeIt
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const { mapSays } = await import("../src/client/battle");
-afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
+const { lang } = await import("../src/client/words"), before = lang.value; // another test may have read the page's words already, in its own language
+lang.set("ro");
+afterAll(() => { lang.set(before); for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const shapes = { w: 1, h: 1, regions: [{ name: "Alba și Sibiu", d: "", at: [0, 0], room: 1 }] } as never;
 /** Dan's side, 1, has just won the region of `from`. */
