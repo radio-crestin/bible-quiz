@@ -1647,6 +1647,14 @@ describe("the page a game is hosted from", () => {
     await page.locator(".play-top.on").waitFor();
 
     const hall = (await new Person().send("POST", "/api/games", { quizId: READY })).body, boss = await Seat.open(hall.code, { role: "host", token: hall.token });
+    // Its code leads back too, as the app has no line for an address: whoever runs it from here to its controls.
+    await page.evaluate(([code, token, quizId]) => localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId, plays: false, at: Date.now() })), [hall.code, hall.token, READY]);
+    for (const [typed, path] of [[code, code], [hall.code, `host/${hall.code}`]]) {
+      await page.goto(`${SITE}/en/`);
+      await button(page, "I have a code").click();
+      await page.fill("#code", typed!);
+      await at(page, `/en/${path}`);
+    }
     boss.say({ t: "end" });
     await boss.until((s) => s.closed !== null);
     for (const path of [hall.code, `host/${hall.code}`]) {
