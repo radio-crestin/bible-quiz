@@ -6,7 +6,7 @@ const nothing = () => {};
 const played = { localStorage: { getItem: () => null, setItem: nothing, removeItem: nothing }, location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, addEventListener: nothing, querySelector: () => ({}), title: "" }, addEventListener: nothing, matchMedia: () => ({ matches: false, addEventListener: nothing }), navigator: { languages: ["ro"], language: "ro", userAgent: "" } };
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { mapSays } = await import("../src/client/battle");
+const { mapSays } = await import("../src/client/battle"), { comesAnew } = await import("../src/client/bible");
 afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const shapes = { w: 1, h: 1, regions: [{ name: "Alba și Sibiu", d: "", at: [0, 0], room: 1 }] } as never;
@@ -38,4 +38,11 @@ test("whose turn it is hears what to do, and who took something of theirs; the o
   expect(turn(ana, { revenge: { side: 1, region: 0 } }).hint).toBe("Dan ți-a luat Alba și Sibiu. Ia-ți regiunea înapoi!");
   expect(turn(ana, { pick: { ...pick.pick, from: [0, 1] } }).hint).toBe("Sau atinge baza ta, ca să ridici un turn la loc.");
   expect([turn(dan), turn()]).toEqual([{ title: "Ana alege pe cine atacă…", hint: "Poate chiar pe tine." }, { title: "Ana alege pe cine atacă…", hint: undefined }]);
+});
+
+test("a long name of a region breaks after its dashes, and an open verse steps aside when it is this player's turn on the map, not while another one chooses", () => {
+  const long = { ...(shapes as object), regions: [{ name: "Oklahoma–Arkansas–Louisiana", d: "", at: [0, 0], room: 1 }] } as never, seen = view({ what: "attack", side: 1, of: 0, region: 0 }, true) as Parameters<typeof mapSays>[0];
+  expect(mapSays(seen, long, { name: "x", team: 1 } as never).title).toContain("Oklahoma–\u200aArkansas–\u200aLouisiana");
+  const at = (phase: "map" | "reveal" | "ready", pick?: object) => comesAnew({ phase, battle: { ...seen.battle!, pick } as never });
+  expect([at("map", { side: 0, since: 1, until: 2, from: [1] }), at("map", { side: 1, since: 1, until: 2 }), at("map"), at("reveal"), at("ready")]).toEqual([true, false, false, false, true]);
 });

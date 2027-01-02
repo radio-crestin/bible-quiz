@@ -164,7 +164,7 @@ type BattleWord = keyof typeof BATTLE;
 /** What the map says now, to this player or, without one, to a whole room. */
 export function mapSays(view: View, shapes: Shapes | null, me?: Me | null): { title: string; hint?: string } {
   const { pick, news = [], stage, revenge, fight, land } = view.battle!, mine = me?.team, own = (n?: number) => mine !== undefined && n === mine;
-  const who = (n?: number) => (n === undefined ? "" : sideName(view, n, me)), region = (r?: number) => (r === undefined ? "" : regionName(shapes, r)), to = (key: BattleWord) => toMe(view, key);
+  const who = (n?: number) => (n === undefined ? "" : sideName(view, n, me)), region = (r?: number) => (r === undefined ? "" : regionName(shapes, r).replaceAll("–", "–\u200a")/* a hair of space: Android breaks a long one anywhere but at its dashes */), to = (key: BattleWord) => toMe(view, key);
   const left = (side: number) => fill(t.towersLeft, { n: land!.towers[side]! });
   if (pick) {
     if (!own(pick.side)) {

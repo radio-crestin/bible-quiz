@@ -232,6 +232,12 @@ test("the parts of a drawing have colours and lines of their own, which may move
   expect(last(world, ["svg", "map"], ["path", "fresh"]).paint).toEqual({ fill: "none", stroke: "#123" });
 });
 
+test("two colours mixed are one, as shapes know no other, also where the colour moves", () => {
+  const world = made(".map { --c: #14a4ff; } .may { fill: color-mix(in srgb, var(--c) 34%, #eaf0ff); animation: calls 1s infinite alternate; } @keyframes calls { to { fill: color-mix(in srgb, var(--c) 74%, #eaf0ff); } } .out { background: color-mix(in srgb, #fff 50%, #000); }"), { paint, box } = last(world, ["svg", "map"], ["path", "may"]);
+  expect([paint!.fill, (box.ways as Way[])[0]!.paint]).toEqual(["#a1d6ff", [[1, { fill: "#4cb8ff" }]]]); // as a browser mixes them
+  expect(last(world, ["p", "out"]).box.backgroundColor).toBe("#808080");
+});
+
 test("a finger finds the region under it, its islands too, and a hole belongs to nobody", () => {
   const island = "M10 10l40 0 0 40 -40 0zM100 10l20 0 0 20 -20 0z", ring = "M0 0l30 0 0 30 -30 0zM10 10l10 0 0 10 -10 0z";
   expect(ringsOf(island)).toEqual([[[10, 10], [50, 10], [50, 50], [10, 50]], [[100, 10], [120, 10], [120, 30], [100, 30]]]);
