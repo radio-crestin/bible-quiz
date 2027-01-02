@@ -108,6 +108,19 @@ test("cards held like a fan: each turned, moved and over the next by its own num
   expect(card(-2).transform).toEqual([{ translateX: -20 }, { rotate: "-24deg" }, { scale: 0.9 }]);
 });
 
+test("on the first page no card of the fan reaches the button, on any screen, and the one pointed at is over the others", async () => {
+  const css = await Bun.file("src/client/styles/home.css").text(), sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [667, 375], [740, 300], [844, 390], [932, 430], [768, 1024], [1180, 820], [1280, 720], [1440, 900], [2560, 1300]];
+  for (const [width, height] of sizes as [number, number][]) {
+    const world = made(css, { width, height, top: 0, right: 0, bottom: 0, left: 0 }), part = (...all: Parameters<typeof last>[1][]) => last(world, ["div", "home-band"], ...all).box;
+    const fan = part(["ul", "fan"]), play = part(["div", "play-now"]), band = part(), k = width < 760 ? 2 : 3, card = part(["ul", "fan"], ["li", "", {}, { "--k": k, "--far": k }]);
+    const [, { rotate }, { scale }] = card.transform as [unknown, { rotate: string }, { scale: number }], turn = (parseFloat(rotate) * Math.PI) / 180, high = card.height as number, from = (high * parseFloat(String(card.transformOrigin).split(" ")[1]!)) / 100;
+    const reach = from + scale * (Math.sin(turn) * ((card.width as number) / 2) + Math.cos(turn) * (high * 1.03 - from)); // the lowest corner of the outer card, with its edge
+    const free = (fan.height as number) - reach + Number(band.rowGap ?? band.gap) + Number(play.marginTop);
+    expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
+  }
+  expect(css).toContain("@media (hover: hover) { .fan li:hover { z-index: 9; }");
+});
+
 test("letters measured by the box they are in, once it is known how wide that is", () => {
   const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } strong { font-size: min(40px, 10cqi); }");
   expect(([{}, { ":wide": "220" }] as Record<string, string>[]).map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
