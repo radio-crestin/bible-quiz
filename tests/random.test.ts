@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { ranksOf } from "../scripts/quizzes/levels";
 import { everyReady } from "../scripts/quizzes/load";
 import { eq } from "drizzle-orm";
 import { questionPlay, questionRank } from "../src/db/schema";
@@ -9,6 +10,7 @@ import { drawName, drawOf, isRandom, subjectIn } from "../src/shared/random";
 import { BOOKS } from "../src/shared/bible";
 import { countAnswers, inOrder } from "../src/worker/plays";
 import { draw, drawFor, drawn } from "../src/worker/random";
+import { putRanks } from "../src/worker/ranks";
 import { keepReport } from "../src/worker/reports";
 import { type Ready, putReady } from "../src/worker/shelf";
 import { table } from "./database";
@@ -100,6 +102,7 @@ describe("the questions drawn", () => {
   });
 
   test("with a Testament, a difficulty or both chosen every question is one of those, by how people really answer it, and there are enough for any choice", async () => {
+    await putRanks(t.d1, await ranksOf(all));
     // The test before this one gave each question answers of its own, so hardly any has the level we gave it.
     const answers = async () => new Map((await t.d1.read.select({ id: questionRank.question, part: questionRank.part, level: questionRank.level, asked: questionPlay.asked, hits: questionPlay.hits }).from(questionRank).leftJoin(questionPlay, eq(questionPlay.question, questionRank.question))).map((r) => [r.id, { part: r.part, level: levelOf(easeOf(r.level, r.asked ?? 0, r.hits ?? 0)), ours: r.level }]));
     const facts = await answers(), some: readonly Level[][] = [[1], [2], [3], [1, 3], [1, 2, 3]];
