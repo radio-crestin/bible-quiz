@@ -6,6 +6,7 @@ import { flat, nothingIn } from "../app/flat";
 import { aboutFoot } from "../app/foot";
 import { Handle, Matrix } from "../app/handle";
 import { evenly, linesOf } from "../app/measure";
+import { type Piece, layersOf } from "../app/layers";
 import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
 import { holds, middleOf, ringsOf } from "../app/outline";
 import { sheetOf } from "../app/sheets";
@@ -273,6 +274,19 @@ test("a tower moves about its foot as far as the map is large, and each moment o
   // And a circle that grows from where the style of it says.
   const pour = nodeOf(nodeOf(null, world, "svg", "map"), world, "circle", "pour", undefined, { "--from": "12px" }).look;
   expect((pour.box.ways as Way[])[0]!.paint).toEqual([[0, { r: 12 }]]);
+});
+
+test("as land fills or a tower falls, all that stands still on the map stays: only what moves is in a layer that moves", async () => {
+  const world = worldOf(await sheetOf(), PHONE), map = nodeOf(nodeOf(null, world, "div", "map-play"), world, "svg", "land-map");
+  const one = (tag: string, named: string, key: string, style?: Record<string, unknown>): Piece => ({ key, tag, props: { d: "M0 0" }, node: nodeOf(map, world, tag, named, { class: named }, style) });
+  const inPlace = (named: string, key: string): Piece => { const piece = one("g", "place", key); return { ...piece, props: { transform: "translate(10 20) scale(.5)" }, inner: { node: nodeOf(piece.node, world, "g", named, { class: named }), children: key } }; };
+  const all = [one("path", "region team-1", "region"), ...["pour", "front"].map((part) => one("circle", `${part} team-1 `, part, { "--from": "0px" })), one("path", "border", "border"), one("text", "worth on-0 ", "worth"), one("text", "worth on-0 late", "late"), one("text", "worth on-1 ", "worth more"),
+    inPlace("tower team-1 falls right", "falls"), inPlace("ruin comes ", "ruin"), inPlace("tower team-1 ", "stands"), inPlace("tower team-2 rises", "rises"), inPlace("tower team-2 ", "stands too")];
+  const layers = layersOf<string>(all, { shown: ({ key }) => key, standing: (key) => key, moving: () => ({}) });
+  const its = (key: string) => layers.filter((layer) => layer.what.includes(key) || layer.grows?.key === key), moves = (key: string) => its(key).map(({ moves, foot, grows }) => Boolean(moves || foot || grows));
+  for (const still of ["region", "border", "worth", "worth more", "stands", "stands too"]) expect([still, moves(still)]).toEqual([still, [false]]);
+  for (const moved of ["pour", "front", "late", "falls", "ruin", "rises"]) { expect([moved, moves(moved)]).toEqual([moved, [true]]); expect(its(moved)[0]!.what.filter((other) => other !== moved)).toEqual([]); }
+  expect(layers.findIndex((layer) => layer.what.includes("border"))).toBeGreaterThan(layers.findIndex(({ grows }) => grows?.key === "front")); // and each is drawn over what came before it
 });
 
 test("two colours mixed are one, as shapes know no other, also where the colour moves", () => {

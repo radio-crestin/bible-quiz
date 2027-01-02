@@ -8,6 +8,7 @@ import { Where, attrsOf, boxOf, curve, happened, heard, spacedIn, tagOf, useNode
 import { flat } from "./flat";
 import { aboutFoot } from "./foot";
 import { type Handle, Matrix } from "./handle";
+import { type Layer as Layers, type Piece, STEPS, layersOf } from "./layers";
 import { type Look, type Node, type Paint, type Way, nodeOf } from "./look";
 import { holds, middleOf } from "./outline";
 
@@ -37,54 +38,15 @@ export function Drawing({ tag: _, children, ref, ...props }: Props) {
   return spacedIn(up, look, <Svg viewBox={viewBox} width={width ?? 24} height={height ?? 24} color={look.text.color as string} fill={fill} style={box as object} aria-hidden={props["aria-hidden"] ? true : undefined} aria-label={props["aria-label"]}>{lines(children)}</Svg>);
 }
 
-/** One part of a drawing with the look that the style sheets give it. */
-interface Piece { key: string; tag: string; props: Props; node: Node; /** Of a group that only has a place: the one in it, which the style sheets dress and move about that place. */ inner?: { node: Node; children: ReactNode }; /** What it is cut off by. */ clip?: string[] }
-/** Parts that are drawn together; where they move, all in the same way: then the phone moves the layer, and draws nothing anew. */
-interface Layer { sign: string; what: ReactNode[]; moves?: Props; foot?: { x: number; y: number; by: number; way: Way; rests: number }; grows?: Piece }
-
+type Layer = Layers<ReactNode>;
 const shown = ({ key, tag, props, node }: Piece, paint: Paint = {}, opacity = Number(node.look.box.opacity ?? 1)): ReactNode => {
   const Line = LINES[tag];
   const { fontFamily, fontWeight } = node.look.text, words = Line === Text; // on a map: what a region is worth, in the letters that the style sheets ask for
   return Line && <Line key={key} {...camel(props)} {...node.look.paint} {...paint} {...(words && { fontFamily, fontWeight })} opacity={opacity}>{words ? String(props.children) : props.children ? lines(props.children) : null}</Line>;
 };
-const signOf = ({ key, props, node }: Piece, more: unknown = "") => `${key} ${JSON.stringify(node.look.paint)} ${node.look.box.opacity ?? ""} ${props.transform ?? ""} ${props.d?.length ?? `${props.x} ${props.children}`} ${JSON.stringify(more)}`;
-/** How much a movement has of something at a moment of it, between what it has at some: in even steps. */
-const between = (all: [at: number, is: number][], at: number) => { const after = all.findIndex(([one]) => one >= at), [b, y] = all[after < 0 ? all.length - 1 : after]!, [a, x] = all[Math.max(0, after - 1)]!; return b === a ? y : x + ((y - x) * (at - a)) / (b - a); };
-const STEPS = [0, 0.25, 0.5, 0.75, 1];
 /** `rests`: what it has before and after. */
 const moving = ({ ms, wait, ease, times, turns, fill }: Way, rests: number, has: (at: number) => number): Props => ({ opacity: rests, animationName: Object.fromEntries(STEPS.map((at) => [`${at * 100}%`, { opacity: has(at) }])), animationDuration: ms, animationDelay: wait, animationTimingFunction: curve(ease), animationIterationCount: times, animationDirection: turns ? "alternate" : "normal", animationFillMode: fill });
-
-/** Puts the parts into layers, from below to above. A colour or a line that moves is another layer over the part, which comes and goes. */
-function layersOf(all: Piece[]): Layer[] {
-  const out: Layer[] = [], over = new Map<string, Layer>();
-  const add = (piece: Piece, into: Layer, paint?: Paint) => { into.what.push(shown(piece, paint, into.moves ? 1 : undefined)); into.sign += signOf(piece, paint); };
-  const still = () => { const last = out.at(-1); if (last && !last.moves) return last; out.push({ sign: "", what: [] }); return out.at(-1)!; };
-  const lay = () => { out.push(...over.values()); over.clear(); };
-  const place = ({ key, props }: Piece, { node: { look, classes }, children }: NonNullable<Piece["inner"]>) => {
-    const [x = 0, y = 0, by = 1] = String(props.transform).match(/-?[\d.]+/g)?.map(Number) ?? [], [way] = (look.box.ways as Way[] | undefined) ?? [], rests = Number(look.box.opacity ?? 1), colour = look.text.color as string;
-    const what = <G key={key} transform={props.transform}>{lines(children, colour)}</G>;
-    if (way) out.push({ sign: key, what: [what], foot: { x, y, by, way, rests } });
-    else if (rests) { const last = still(); last.what.push(what); last.sign += `${key} ${classes.join(".")} ${colour} ${props.transform} `; }
-  };
-  all.forEach((piece, i) => {
-    const { look, classes } = piece.node, way = (look.box.ways as Way[] | undefined)?.find((one) => one.paint), own = Number(look.box.opacity ?? 1);
-    if (i && classes[0] !== all[i - 1]!.node.classes[0]) lay();
-    if (piece.inner) return lay(), place(piece, piece.inner);
-    if (way?.paint!.some(([, { r }]) => r !== undefined)) return lay(), void out.push({ sign: piece.key, what: [], grows: piece });
-    if (!way) return add(piece, still());
-    const frames = way.paint!, ends = <T,>(has: (one: Paint) => T | undefined, usual: T): [number, T][] => STEPS.map((at) => [at, has(frames.find(([one]) => one === at)?.[1] ?? {})] as const).filter(([at, is]) => is !== undefined || at === 0 || at === 1).map(([at, is]) => [at, is ?? usual]);
-    const opacity = ends((one) => one.opacity, own), comes = opacity.some(([, is]) => is !== own), named = classes.join(".");
-    const layer = (name: string, rests: number, has: (at: number) => number) => over.get(name) ?? over.set(name, { sign: name, what: [], moves: moving(way, rests, has) }).get(name)!;
-    if (comes) add(piece, layer(`${named} itself`, own, (at) => between(opacity, at)));
-    else add(piece, still());
-    for (const [at, { opacity: _, ...paint }] of frames) if (Object.keys(paint).length) {
-      const near = ends((one) => (one === frames.find(([when]) => when === at)![1] ? 1 : undefined), 0);
-      add(piece, layer(`${named} ${at}`, 0, (when) => between(near, when) * between(opacity, when)), paint);
-    }
-  });
-  lay();
-  return out;
-}
+const DRAWS = { shown, moving, standing: (key: string, transform: string, children: unknown, colour: string): ReactNode => <G key={key} transform={transform}>{lines(children as ReactNode, colour)}</G> };
 /** As the browser does it ("xMidYMid meet"): where a point of the drawing is in a place of this size, and how large the drawing is there. */
 const placed = (viewBox: string, [across, down]: readonly [number, number]) => { const [left = 0, top = 0, wide = 1, high = 1] = viewBox.split(/[\s,]+/).map(Number), by = Math.min(across / wide, down / high); return { by, at: (x: number, y: number): [number, number, number] => [(across - wide * by) / 2 + (x - left) * by, (down - high * by) / 2 + (y - top) * by, 0] }; };
 const OVER = { position: "absolute", inset: 0 } as const;
@@ -135,7 +97,7 @@ function Painted({ parts, node, viewBox, style, native, me, ...props }: { parts:
   const keys = listens ? found.filter(({ props }) => props.role === "button") : [];
   return (
     <Pressable ref={native} accessible={!keys.length} {...heard("svg", props)} disabled={!props.onClick} onPress={({ nativeEvent }) => press(nativeEvent.pageX, nativeEvent.pageY)} style={style}>
-      {layersOf(found).map((layer, i) => <Laid key={layer.moves || layer.foot || layer.grows ? layer.sign : `still ${i}`} viewBox={viewBox} layer={layer} />)}
+      {layersOf(found, DRAWS).map((layer, i) => <Laid key={layer.moves || layer.foot || layer.grows ? layer.sign : `still ${i}`} viewBox={viewBox} layer={layer} />)}
       {fading.map(({ n, ms, was }) => <Laid key={n} viewBox={viewBox} layer={{ sign: String(n), what: was.map(([piece, paint]) => shown(piece, paint)), moves: { opacity: 0, animationName: { from: { opacity: 1 }, to: { opacity: 0 } }, animationDuration: ms } }} />)}
       {keys.map(({ key, props }) => { const { x, y } = matrix().of(...middleOf(props.d)), its = matrix().of(0, 0), { x: left, y: top } = { x: x - its.x, y: y - its.y }; return <Pressable key={key} {...heard("path", props)} onPress={() => props.onKeyDown?.({ ...happened(null), key: "Enter" })} style={{ position: "absolute", left: left - 22, top: top - 22, width: 44, height: 44 }} />; })}
     </Pressable>
