@@ -233,7 +233,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
       {told && <div key="reason" class="turn-why">{why}{line}</div>}
       {seen ? <div key="after" class="turn-after">{after}</div> : (
         slide.typed ? <div key="tiles" ref={tiles} class={`tiles ${told ? `voted of-${wrote === undefined || exact!.right ? 1 : 2} ${inRows([slide.options![0]!, { ro: wrote ?? "", en: "" }]) ? "stacked" : ""}` : "writes"}`}>
-          {told ? Told({ typed: slide.typed, right: slide.options!, said: wrote, result: exact! }) : wrote !== undefined ? <Sent typed={slide.typed} said={wrote} /> : goes && watches !== undefined ? <div class="tile tells"><Icon name="eye" /></div> : goes && <Write typed={slide.typed} until={view.frozen ? 0 : view.closesAt} live={live} free={Boolean(view.battle)} onSend={give} />}
+          {told ? Told({ typed: slide.typed, right: slide.options!, said: wrote, result: exact! }) : wrote !== undefined ? <Sent typed={slide.typed} said={wrote} /> : goes && watches !== undefined ? <div class="tile tells"><Icon name="eye" /><span class="tile-text">{t.theyWrite}</span></div> : goes && <Write typed={slide.typed} until={view.frozen ? 0 : view.closesAt} live={live} free={Boolean(view.battle)} onSend={give} />}
         </div> :
         <div key="tiles" ref={tiles} class={`tiles ${others ? "voted" : ""} of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
           {open && slide.options!.map((o, n) => (

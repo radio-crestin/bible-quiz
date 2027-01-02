@@ -163,6 +163,7 @@ export const BATTLE = {
   towerUp: ["Turnul se ridică!", "The tower goes up!"],
   towerDown: ["Turnul rămâne jos.", "The tower stays down."],
   youWatch: ["Acum răspund alții. Tu știi?", "Others answer now. Do you know it?"],
+  theyWrite: ["Ei scriu acum un număr", "They are typing a number"],
   hasAnswered: ["a răspuns deja", "has answered"],
   whoseTurn: ["Ordinea la rând", "Whose turn it is"],
   theTowers: ["turnuri în picioare", "towers standing"],
