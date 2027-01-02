@@ -15,6 +15,8 @@ It needs a PostgreSQL 17 or newer (UTF-8) and these settings; `src/server.ts` an
 - `EBIBLIA_QUIZZES`: the quizzes of ebiblia.pro, which only our own site may use ([why](licences.md)). `src/prepare.ts` reads it. Without it, or when it can't be read, a line in the log says so and all else works; those that are online already stay.
 - `MEDIA_URL` and `MEDIA_SECRET` turn on pictures and videos: see below.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` turn on Google sign-in.
+- `APPLE_CLIENT_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` and `APPLE_TEAM` together turn on Apple sign-in: see [Signing in with Apple](#signing-in-with-apple).
+- `FIREBASE_KEY`, a service account's key as Firebase gives it, lets the site tell an Android phone with the [app](app.md) that a game starts; the Apple key above does the same for iPhones, once it is ticked for **Apple Push Notifications service** too. The site hands these words to `fcm.googleapis.com` and `api.push.apple.com`.
 
 `src/prepare.ts` runs while the version before still answers. The tables of all domains change together or not at all, so if it fails, that version goes on with its data as it was. A change that has to wait for a busy table lets the visitors through and tries again. The new version looks for itself, too: until every migration has run it answers nobody.
 
@@ -78,6 +80,17 @@ Back the same way: one replica first, then take `REDIS_URL` out, or go back to a
 
 **Pictures and videos:** `src/files.ts` may run in several copies too, each with a disk of its own and an address of its own, on servers of their own. `MEDIA_URL` names them all, with commas. All pieces of a file go to the same one. A finished picture is shown whichever of them is away.
 
+## Signing in with Apple
+It needs a paid [developer account at Apple](https://developer.apple.com/programs/). Under **Certificates, Identifiers & Profiles** there:
+
+1. **Identifiers › App IDs:** the app's own, `ro.versetebiblice.concurs`, with **Sign In with Apple** switched on.
+2. **Identifiers › Services IDs:** a new one, such as `ro.versetebiblice.concurs.web`. This is `APPLE_CLIENT_ID`. Switch **Sign In with Apple** on, choose the App ID above, and add each domain with its return URL, `https://<domain>/api/auth/callback/apple`. Apple takes no `localhost` and no plain http.
+3. **Keys:** a new one with **Sign In with Apple**, for the same App ID. Its ID is `APPLE_KEY_ID`; the `.p8` file, which can be downloaded only once, is `APPLE_PRIVATE_KEY` (its line breaks may be written as `\n`). Keep that one as a secret.
+4. `APPLE_TEAM` is the ten letters and digits at the top right.
+5. **Services › Sign in with Apple for Email Communication:** the domain that the site's emails come from (`MAIL_FROM`). Whoever hides their email gets an address at Apple instead, and Apple passes on only what comes from there. Without this step they never get the email for a new password.
+
+The key itself never leaves the site: Apple gets words signed with it, each good for five minutes. When somebody deletes their account here, the site tells Apple, as [Apple asks](https://developer.apple.com/support/offering-account-deletion-in-your-app).
+
 ## A test site
 Each release runs at a second site before it goes online, so that it can be tried as it will really be. It is the same image with a database, a `BETTER_AUTH_SECRET` and an address of its own, and it shares nothing with the real one.
 - `TRIAL_OF=https://quiz.example.org` names the real site. Every page then says "Site de probă" along its left edge, and the home page leads to the real one. Every answer tells a search not to list it. No email goes out and no step is counted, even if the keys for both are there (`src/worker/trial.ts`).
@@ -90,7 +103,7 @@ Each release runs at a second site before it goes online, so that it can be trie
 `SITES='{"quiz.example.org": {"APP_NAME": "Joc Biblic", "MAIL_FROM": "quiz@example.org"}, "quiz.example.net": {}}'` makes each of these a site of its own. It has its own accounts, quizzes, games, results and history, in a part of the same database named after it (a PostgreSQL schema), so nothing that is asked at one domain can reach another's. `src/prepare.ts` makes that part and puts the ready quizzes in it; the database's user must be allowed to make schemas. One more domain is one more name there, with no new code. Everything from before stays with the main site.
 
 - A domain may have its own `APP_NAME`, the site's name in Romanian (in English it is Bible Quiz everywhere), `MAIL_FROM`, `CONTACT` (where answers go) and `CONTROLLER` (who the privacy page names). Without its own `MAIL_FROM` its emails come from the main one's, with its own name and links in them. The 100 emails a day are for all domains together, and the last 20 for the main one; so are the quizzes that may be asked of the AI in a day.
-- Google sign-in needs `https://<domain>/api/auth/callback/google` among the client's redirect addresses.
+- Google sign-in needs `https://<domain>/api/auth/callback/google` among the client's redirect addresses, and Apple's needs `https://<domain>/api/auth/callback/apple` among the Services ID's return URLs.
 - The proxy in front must set `CF-Connecting-IP` for each domain by itself. Whoever holds a domain's DNS could stand in the way there: so nothing that signs somebody in at one domain is good at another.
 - Its owner may keep every usual setting of their Cloudflare. The pages of these domains ask it not to change them (`no-transform`): it would hide email addresses, hold scripts back and add its own count of visitors.
 - **Where the owner's Cloudflare comes over plain http** (its encryption mode "Flexible"): a proxy that sends every http request to https sends the visitor round and round. Give that name a small proxy of its own on port 80. It answers no other name, lets in only [Cloudflare's addresses](https://www.cloudflare.com/ips/), redirects nothing, and passes on the `X-Forwarded-Proto` and `CF-Connecting-IP` that Cloudflare sends. What goes between Cloudflare and the site, passwords too, is then not encrypted: "Full (strict)" and a certificate are better, whenever the owner can change it.

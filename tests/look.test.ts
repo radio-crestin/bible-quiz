@@ -112,7 +112,7 @@ test("the button that starts a game, or moves it on, stays in view while the pag
 
 test("on a phone a question's letters are measured in a place as high as its card allows, with a picture or without: a place as high as the words themselves holds any of them, and a long question then stood out of its card", async () => {
   const phone = await Bun.file("src/client/phone.tsx").text(), place = /<div class="([\w-]+)"><h1>\{slide\.text \?/.exec(phone)![1]!;
-  expect(phone).toContain("words(asks, asks.parentElement!, least())");
+  expect(await Bun.file("src/client/letters.ts").text()).toContain("words(asks, asks.parentElement!, least())");
   const rules = [...(await css("game")).replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, of, says]) => ({ of: of!.trim(), says: says! }));
   const cards = rules.filter(({ of }) => /^\.turn \.sheet(\.pictured)?(:not\(.*\))?$/.test(of));
   expect(cards.find(({ of }) => of === ".turn .sheet")!.says).toContain("grid-template: minmax(0, 1fr) / minmax(0, 1fr);");
