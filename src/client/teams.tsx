@@ -8,18 +8,18 @@ import { TeamNames, keptNames } from "./team-names";
 import { counted, lang, num, place, t } from "./words";
 import { PLACES } from "./words-teams";
 
-/** As the host called it. Else teams that are dealt have a colour and are called by it; those that players make are called by a place, and share eight colours. None is one of the four answers'. */
-export function teamName(view: Pick<View, "teamNames">, n: number): string {
-  const written = Object.values(view.teamNames ?? {}), [name, round] = readyFor(n);
+/** As the host called it. In a battle the sides have the colours of the map: styles/battle.css. Else teams that are dealt have a colour and are called by it; those that players make are called by a place, and share eight colours. None is one of the four answers'. */
+export function teamName(view: Pick<View, "teamNames" | "battle">, n: number): string {
+  const written = Object.values(view.teamNames ?? {}), [name, round] = readyFor(n, Boolean(view.battle));
   if (view.teamNames?.[n]) return view.teamNames[n];
   // The host may have called another team so: that name is passed over, and no two are called the same.
   for (let i = 1, before = round; ; i++) if (!written.some((other) => sameName(other, numbered(name, i))) && before-- === 0) return numbered(name, i);
 }
 const numbered = (name: string, i: number) => (i > 1 ? `${name} ${i}` : name);
-export const readyName = (n: number) => numbered(readyFor(n)[0], readyFor(n)[1] + 1);
+export const readyName = (n: number, onMap?: boolean) => numbered(readyFor(n, onMap)[0], readyFor(n, onMap)[1] + 1);
 /** A team's colour or place, and how many had the same place before it. */
-function readyFor(n: number): [name: string, round: number] {
-  if (n < OWN_FROM) return [t[`team${n}` as "team0"], 0];
+function readyFor(n: number, onMap = false): [name: string, round: number] {
+  if (n < OWN_FROM) return [t[`${onMap ? "side" : "team"}${n}` as "team0"], 0];
   return [PLACES[(n - OWN_FROM) % PLACES.length]![lang.value === "ro" ? 0 : 1], Math.floor((n - OWN_FROM) / PLACES.length)];
 }
 export const teamLook = (n: number) => `team-${n < OWN_FROM ? n : (n - OWN_FROM) % 8}`;
@@ -31,7 +31,7 @@ export function widths(name: string) {
   return { "--letters": all, "--half": half, "--word": Math.max(...words.map(wide)) };
 }
 export const isLong = (name: string) => name.length > 11;
-export const TeamTag = ({ view, n }: { view: Pick<View, "teamNames">; n: number }) => <b class={`team-tag ${teamLook(n)} ${isLong(teamName(view, n)) ? "long-name" : ""}`} style={widths(teamName(view, n))}>{teamName(view, n)}</b>;
+export const TeamTag = ({ view, n }: { view: Pick<View, "teamNames" | "battle">; n: number }) => <b class={`team-tag ${teamLook(n)} ${isLong(teamName(view, n)) ? "long-name" : ""}`} style={widths(teamName(view, n))}>{teamName(view, n)}</b>;
 
 type Me = NonNullable<View["me"]>;
 /** The names of a team in one line, `me` before the others, and how many more there are. */

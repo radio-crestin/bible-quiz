@@ -31,7 +31,7 @@ export const PAID_MS = 1300; // alone, the right answer is looked at first, then
 
 /** Who plays here, and how far the game is: along the lower edge, from the first question to the last. `action`: what the thumb presses there; null keeps its place. */
 export function Mine({ view, me, children, action }: { view: View; me: Me; children?: ComponentChildren; action?: ComponentChildren }) {
-  if (view.battle && !me.name && action === undefined) return null; // alone on a map there is nothing to say there, and nothing to press
+  if (view.battle && (view.battle.alone || !me.name) && action === undefined) return null; // in a battle each one's own side stands there, with their name
   return <footer class={`mine-foot ${action === undefined ? "" : "acts"}`}>{me.name && <strong>{me.name}</strong>}{!view.battle?.alone && children}<AwayNow view={view} most={1} />{view.index >= 0 && !view.battle && <span class="nth"><span aria-hidden="true">{view.index + 1}/{view.total}</span><span class="spoken">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span></span>}{action}</footer>;
 }
 

@@ -102,7 +102,7 @@ export function Play({ code }: { code: string }) {
   const steps = !view.held && !view.movesAt, hold = !me?.leads ? undefined : alone ? !(steps && closed) && <Pause view={view} say={game.say} /> : view.next ? <GoOn view={view} say={game.say} label={t.goNext} /> : <Pause view={view} say={game.say} words />;
   const waiting = !inside || view.phase === "lobby";
   return (
-    <div class={`play ${view.phase === "podium" ? "night" : ""}`}>
+    <div class={`play ${view.phase === "podium" ? "night" : ""} ${view.battle ? "on-map" : ""}`}>
       <Walls view={view} once />
       {view.teams && me && <Moved view={view} me={me} />}
       <header class={waiting ? "play-top" : "play-top on"}>

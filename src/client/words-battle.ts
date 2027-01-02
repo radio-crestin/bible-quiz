@@ -56,6 +56,11 @@ export const BATTLE = {
   missedBack: ["Întrebările la care ai greșit revin peste câteva zile.", "The questions you missed come back in a few days."],
   chooseHow: ["Alege cum joci", "Choose how to play"],
 
+  side0: ["Albastru", "Blue"],
+  side1: ["Galben", "Yellow"],
+  side2: ["Roșu", "Red"],
+  side3: ["Negru", "Black"],
+
   // On the map, and over each question of a battle. Where a name ends in Team, a whole team is spoken to.
   mapEmpty: ["Harta e goală!", "The map is empty!"],
   mapEmptyHint: ["Pe rând, fiecare își alege locul bazei.", "In turn, everyone chooses where their base stands."],
@@ -168,6 +173,7 @@ export const BATTLE = {
   whoseTurn: ["Ordinea la rând", "Whose turn it is"],
   theTowers: ["turnuri în picioare", "towers standing"],
   leads: ["pe primul loc", "in the lead"],
+  shares: ["Cât are fiecare", "What each side has"],
   hasFallen: ["nu mai e în luptă", "out of the battle"],
 
   youWonMap: ["Ai cucerit harta!", "You won the map!"],

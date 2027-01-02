@@ -20,7 +20,7 @@ import { tell } from "../steps";
 import { inHand } from "../store";
 import { useTune } from "../tune";
 import { useOtherDevice } from "../devices";
-import { BattleChoice, FightBar, LandMap, MapEnd, Sides, Turns, mapSays, mapWon, sideName, useShapes } from "../battle";
+import { BattleChoice, FightBar, LandMap, MapEnd, Sides, Turns, mapSays, mapWon, useShapes } from "../battle";
 import { useSuspense } from "../reveal";
 import { Suggestions } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
@@ -85,7 +85,7 @@ export function Host({ code }: { code: string }) {
   const reads = view.phase === "reveal" || view.phase === "board" || view.phase === "map" || view.slide?.type === "info";
   const pauses = beside ? reads && (view.auto || view.held) : (view.next !== null || flows) && view.phase !== "lobby" && view.phase !== "open";
   return (
-    <div class="host">
+    <div class={`host ${view.battle ? "on-map" : ""}`}>
       <TopBar onBack={asksToLeave ? leave : undefined} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.share} title={t.share} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
@@ -353,7 +353,7 @@ function ScreenButton({ view, code, hint = t.wallHint }: { view: View; code: str
 /** The map of a battle, as the players see it. */
 function HostMap({ view }: { view: View }) {
   const battle = view.battle!, shapes = useShapes(battle.country), { title, hint } = mapSays(view, shapes);
-  return <div class="card host-card host-map"><h1>{title}</h1>{hint && <p>{hint}</p>}<Turns view={view} /><LandMap shapes={shapes} battle={battle} label={t.mapOf} names={battle.alone && ((side) => sideName(view, side))} /><Sides view={view} /></div>;
+  return <div class="card host-card host-map"><h1>{title}</h1>{hint && <p>{hint}</p>}<Turns view={view} /><LandMap shapes={shapes} battle={battle} label={t.mapOf} /><Sides view={view} /></div>;
 }
 
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */

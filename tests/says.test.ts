@@ -19,9 +19,9 @@ test("whoever is attacked, loses a region or keeps it is spoken to, in a team al
   const attack = { what: "attack", side: 1, of: 0, region: 0 } as const, took = { ...attack, what: "took" } as const, held = { what: "held", side: 0, of: 1, region: 0 } as const;
   expect([ana, dan, eva, undefined].map((me) => says(attack, me)[0])).toEqual(["Dan te atacă!", "Ataci Alba și Sibiu!", "Dan atacă Alba și Sibiu", "Dan atacă Alba și Sibiu"]);
   expect(says(attack, { name: "", team: 0 })[0]).toBe("Dan te atacă!"); // alone, where they have no name
-  expect([says(attack, ana, false)[0], says(attack, ana)[1], says(attack, eva)[1]]).toEqual(["Verde vă atacă!", "Apără Alba și Sibiu!", "Ana se apără."]);
+  expect([says(attack, ana, false)[0], says(attack, ana)[1], says(attack, eva)[1]]).toEqual(["Galben vă atacă!", "Apără Alba și Sibiu!", "Ana se apără."]);
   expect([ana, dan, eva].map((me) => says(took, me)[0])).toEqual(["Dan ți-a luat Alba și Sibiu!", "Ai cucerit Alba și Sibiu!", "Dan a cucerit Alba și Sibiu!"]);
-  expect([says(took, ana, false)[0], says(took, dan, false)[0]]).toEqual(["Verde v-a luat Alba și Sibiu!", "Ați cucerit Alba și Sibiu!"]);
+  expect([says(took, ana, false)[0], says(took, dan, false)[0]]).toEqual(["Galben v-a luat Alba și Sibiu!", "Ați cucerit Alba și Sibiu!"]);
   expect([ana, dan].map((me) => says(held, me)[0])).toEqual(["Ți-ai apărat regiunea!", "Ana s-a apărat!"]);
 });
 

@@ -42,7 +42,7 @@ const sign = (key: string, name: IconName, look: string, [x, y]: readonly [numbe
 const words = (key: string, look: string, [x, y]: readonly [number, number], size: number, said: string | number) => <text key={key} class={look} x={x} y={y + size * 0.35} font-size={size} text-anchor="middle">{said}</text>;
 
 /** The map as it is now: each side's regions in its colour with what they are worth, its base with the towers that stand, what is marked or attacked. `onTake`: this player may choose one of `pick.from`. */
-export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes: Shapes | null; battle?: BattleView; label: string; onTake?: (region: number) => void; mine?: number; names?: (side: number) => string }) {
+export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shapes | null; battle?: BattleView; label: string; onTake?: (region: number) => void; mine?: number }) {
   const svg = useRef<SVGSVGElement>(null);
   if (!shapes) return <div class="land-map waits" />;
   const { w, h, regions } = shapes, { land, marks = {}, news = [], fight } = battle ?? {}, from = battle?.pick?.from ?? [], choices = onTake ? from : [];
@@ -60,22 +60,24 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
   const fresh = news.flatMap(({ what, region }) => (region !== undefined && ["base", "won", "took", "fell", "rebuilt"].includes(what) ? [region] : [])), hit = news.find(({ what }) => what === "tower" || what === "held");
   const aim = news.find(({ what }) => what === "attack"), target = aim && aim.side !== aim.of ? aim.region : undefined;
   return (
-    <svg ref={svg} class={`land-map ${choices.length ? "picks" : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
+    <svg ref={svg} class={`land-map ${choices.length ? `picks ${teamLook(battle!.pick!.side)}` : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
+      {regions.map(({ d }, r) => <path key={`s${r}`} class="shore" d={d} />)}
       <g class="under" transform="translate(0 14)">{regions.map(({ d }, r) => <path key={r} d={d} />)}</g>
       {regions.map(({ d }, r) => {
         const owner = land?.owners[r] ?? FREE, free = choices.includes(r), marked = marker.get(r), side = owner === FREE ? marked : owner;
-        return <path key={r} data-r={r} d={d} class={`region ${side === undefined ? "" : teamLook(side)} ${owner === FREE && marked !== undefined ? "marked" : ""} ${free ? (owner === FREE ? "gold" : "aim") : ""}`} {...(free && { role: "button", tabIndex: 0, "aria-label": regionName(shapes, r), "aria-pressed": r === mine, onKeyDown: keys(r) })} />;
+        return <path key={r} data-r={r} d={d} class={`region ${side === undefined ? "" : teamLook(side)} ${owner === FREE && marked !== undefined ? "marked" : ""} ${free ? (owner === FREE ? "may" : "aim") : ""}`} {...(free && { role: "button", tabIndex: 0, "aria-label": regionName(shapes, r), "aria-pressed": r === mine, onKeyDown: keys(r) })} />;
       })}
-      {choices.map((r) => <path key={`g${r}`} class={`edge ${land!.owners[r] === FREE ? "" : "aims"} ${r === mine ? "mine" : ""}`} d={regions[r]!.d} />)}
-      {fresh.map((r) => <path key={`f${r}`} class="fresh" d={regions[r]!.d} />)}
+      {choices.flatMap((r) => [<path key={`gu${r}`} class="ring-under" d={regions[r]!.d} />, <path key={`g${r}`} class={`edge ${land!.owners[r] === FREE ? "" : "aims"} ${r === mine ? "mine" : ""}`} d={regions[r]!.d} />])}
+      {fresh.flatMap((r) => [<path key={`fu${r}`} class="ring-under" d={regions[r]!.d} />, <path key={`f${r}`} class="fresh" d={regions[r]!.d} />])}
+      {target !== undefined && <path key="target-under" class="ring-under" d={regions[target]!.d} />}
+      {target !== undefined && <path key="target" class={`target ${teamLook(aim!.side!)}`} d={regions[target]!.d} />}
       {regions.flatMap(({ at, room }, r) => {
         const owner = land?.owners[r] ?? FREE, marked = marker.get(r), base = land?.bases[r] ?? FREE;
-        if (base !== FREE) return baseAt(r, at, land!.towers[base]!, hit?.region === r, names?.(base));
-        if (owner !== FREE) return words(`w${r}`, "worth", at, Math.max(30, Math.min(44, room * 0.95)), land!.worth[r]!);
+        if (base !== FREE) return baseAt(r, at, land!.towers[base]!, hit?.region === r);
+        if (owner !== FREE) return words(`w${r}`, `worth on-${owner}`, at, Math.max(30, Math.min(44, room * 0.95)), land!.worth[r]!);
         const size = Math.max(44, Math.min(70, room * 1.5));
         return marked === undefined ? [] : [sign(`m${r}`, "flag", "flagged-edge", at, size), sign(`n${r}`, "flag", `flagged ${teamLook(marked)}`, at, size)];
       })}
-      {target !== undefined && <path key="target" class="target" d={regions[target]!.d} />}
       {target !== undefined && attackOn(shapes, land!, aim!.side!, target)}
       {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
       {mine !== undefined && choices.includes(mine) && <path class="chosen" transform={`translate(${regions[mine]!.at[0] - 32} ${regions[mine]!.at[1] - 32}) scale(.25)`} d={ICONS.check} />}
@@ -83,14 +85,13 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
   );
 }
 
-const TOWER = 58; // how large each tower of a base is on the map, which is 1000 units long
+const TOWER = 45; // how large each tower of a base is on the map, which is 1000 units long
 /** A base: its three towers, those that fell only as a trace of where they stood. The one in the middle is the last. */
-function baseAt(r: number, [x, y]: readonly [number, number], towers: number, hit: boolean, name?: string) {
-  const all = [[0, 1], [2, 2], [1, 0]].map(([n, before]) => ({ n: n!, stands: towers > before!, at: [x + (n! - 1) * TOWER * 0.78, y + (n === 1 ? -7 : 2)] as const, size: n === 1 ? TOWER * 1.16 : TOWER })), under = [x, y + TOWER * 1.05] as const;
+function baseAt(r: number, [x, y]: readonly [number, number], towers: number, hit: boolean) {
+  const all = [[0, 1], [2, 2], [1, 0]].map(([n, before]) => ({ n: n!, stands: towers > before!, at: [x + (n! - 1) * TOWER * 0.72, y + (n === 1 ? -4 : 2)] as const, size: n === 1 ? TOWER * 1.16 : TOWER }));
   return [
-    ...all.filter(({ stands }) => stands).map(({ n, at, size }) => sign(`h${r}-${n}`, "turret", "tower-edge", at, size)),
+    <circle key={`c${r}`} class="base-seal" cx={x} cy={y} r={TOWER * 1.28} />,
     ...all.map(({ n, stands, at, size }) => sign(`t${r}-${n}`, "turret", stands ? `tower ${hit ? "hit" : ""}` : "tower-gone", at, size)),
-    ...(name ? [words(`e${r}`, "base-edge", under, 27, name), words(`b${r}`, "base-name", under, 27, name)] : []),
   ];
 }
 
@@ -119,9 +120,12 @@ export function Sides({ view, me }: { view: View; me?: Me | null }) {
   const sides = view.teams!.toSorted((a, b) => a.n - b.n), { land, out = [], pick, fight, turns, stage } = view.battle!, leader = stage === "base" ? undefined : leaderOf(view);
   const now = pick?.side ?? (fight?.from !== undefined ? fight.from : turns?.all[turns.round]?.[turns.turn]), mark = view.phase === "map" && now !== undefined && !(fight && fight.from === undefined);
   return (
+    <div class="standing-now">
+    <div class="shares" role="img" aria-label={`${t.shares}: ${sides.map((team) => `${sideName(view, team.n, me)} ${num(team.score)}`).join(", ")}`}>{sides.filter((team) => team.score > 0).map((team) => <i key={team.n} class={teamLook(team.n)} style={{ flexGrow: team.score }} />)}</div>
     <ol class={`sides of-${sides.length}`}>
       {sides.map((team) => <SideCard key={team.n} view={view} team={team} me={me} out={out.includes(team.n)} leads={leader === team.n} turn={mark && now === team.n} towers={land!.bases.includes(team.n) ? land!.towers[team.n]! : undefined} />)}
     </ol>
+    </div>
   );
 }
 function SideCard({ view, team: { n, score, size, gained }, me, out, leads, turn, towers }: { view: View; team: Team; me?: Me | null; out: boolean; leads: boolean; turn: boolean; towers?: number }) {
@@ -219,7 +223,7 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
   useEffect(() => void (bad && feelHit(news!.what !== "attack")), [view.since]);
   return (
     <main class={`map-scene ${chooses ? "my-turn" : bad ? "under-attack" : good ? "good-news" : ""}`}>
-      <div class="map-says" role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>
+      <div class={`map-says ${bad ? teamLook(news!.side!) : ""}`} role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>
       <div class="map-time">{chooses ? <TimeBar way="goes" since={pick!.since} until={pick!.until}><b class={left <= 3 ? "beat" : ""}>{left}</b></TimeBar> : <Turns view={view} />}</div>
       <LandMap shapes={shapes} battle={battle} mine={mine} label={t.mapOf} onTake={chooses ? take : undefined} />
       <Sides view={view} me={me} />

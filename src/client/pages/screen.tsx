@@ -8,7 +8,7 @@ import { Film, Look, useSoon } from "../film";
 import { type Shell, sky } from "../fireworks";
 import { Graph } from "../graph";
 import { type Live, passOf, serverNow, useAwake, useHeld, useLeft, useLive } from "../live";
-import { FightBar, LandMap, MapEnd, Sides, Turns, mapSays, mapWon, sideName, useShapes } from "../battle";
+import { FightBar, LandMap, MapEnd, Sides, Turns, mapSays, mapWon, useShapes } from "../battle";
 import { onMap } from "../alone";
 import { DRUMS_MS, PLACES_MS, TEAMS_AFTER_MS, isShown, suspenseUntil } from "../pace";
 import { back } from "../route";
@@ -113,7 +113,7 @@ export function BigScreen({ code }: { code: string }) {
   if (!view) return <>{link === "lost" && <header class="top"><Back /></header>}<LinkLost link={link} /><Loading /></>;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   return (
-    <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""} ${view.phase === "podium" ? "night" : ""}`}>
+    <div class={`wall ${isFull ? "is-full" : ""} ${idle ? "idle" : ""} ${view.phase === "podium" ? "night" : ""} ${view.battle ? "on-map" : ""}`}>
       <Walls view={view} />
       <LinkLost link={link} />
       <div class="big-in" key={`${view.phase === "ready" || view.phase === "open" || view.phase === "reveal" ? "ask" : view.phase}-${view.index}`}>
@@ -446,7 +446,7 @@ function WallMap({ view }: { view: View }) {
     <div class="scene wall-map">
       <div class="scene-in">
         <header><h1 key={title} class={title.length > 60 ? "long" : ""}>{title}</h1><p>{hint}</p></header>
-        <LandMap shapes={shapes} battle={battle} label={t.mapOf} names={battle.alone && ((side) => sideName(view, side))} />
+        <LandMap shapes={shapes} battle={battle} label={t.mapOf} />
         <div class="wall-sides"><Turns view={view} /><Sides view={view} /></div>
       </div>
       {view.index < 0 ? <footer class="foot"><Logo /><span><Words of={view.title} /></span></footer> : <Foot view={view} />}
