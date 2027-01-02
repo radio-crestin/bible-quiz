@@ -1778,7 +1778,7 @@ describe("the page a game is hosted from", () => {
     const inView = () => page.locator(".host-main :is(button, select, input), .host-next button").evaluateAll((all) => all.map((e) => e.getAttribute("aria-label") ?? e.textContent!.trim()));
 
     await button(page, "Remove from the game: Eva").waitFor();
-    expect(await inView()).toEqual(["Copy the link", "On another device", "Open the big screen", "Remove from the game: Dan", "Remove from the game: Eva", "Start the game"]);
+    expect(await inView()).toEqual(["Enlarge the QR code", "Copy the link", "On another device", "Open the big screen", "Remove from the game: Dan", "Remove from the game: Eva", "Start the game"]);
     await gear.click();
     expect(await headings()).toEqual(["Are you playing too?", "Pace of the game", "The map", "Play in teams?", "Is everyone in the same room?", "Sound and music"]);
     await panel.getByRole("switch", { name: /The game moves on by itself/ }).click();
