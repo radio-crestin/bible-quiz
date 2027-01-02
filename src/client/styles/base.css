@@ -39,7 +39,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 button:disabled { cursor: default; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-.icon, .symbol { display: block; width: 1.25em; height: 1.25em; flex: none; }
+.icon, .symbol { display: block; width: 1.25em; height: 1.25em; flex: none; } .signed { white-space: nowrap; } .signed > .icon { display: inline-block; width: 1em; height: 1em; margin-right: .22em; vertical-align: -.12em; }
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fine { font-size: .9rem; color: var(--quiet-words); }
 .error { color: var(--wrong); font-weight: 700; } .error:empty { display: none; }

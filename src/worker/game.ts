@@ -27,7 +27,7 @@ const AWAY_MS = 10_000; // someone gone for longer than this before a question o
 const LOOK_MS = 3000;
 /** How much longer than a video its place is kept, for a slow line; then the game goes on without whoever has not seen all of it. */
 export const WATCH_MORE_MS = 20_000;
-const AFTER_VERSE_MS = 3000; // once the host closes a verse that the big screen showed: a last look at the answer
+const AFTER_VERSE_MS = 3000; // once whoever leads closes a verse that everyone saw: a last look at the answer
 const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each stays in a game that moves by itself
 const BOARD_MS = 6000;
 const READ_MS = 4000; // before and after what there is to read
@@ -88,7 +88,7 @@ export interface State extends Played {
   wall?: boolean; // a big screen was open when this answer came
   warmAll?: boolean; // in the lobby: whoever leads sent everybody to the warm-up
   teamNames?: string[]; // what the host wrote for the teams, the first one first; "": its ready name
-  reading?: boolean; // a game that moves by itself waits, as its host shows a verse on the big screen
+  reading?: boolean; // a game that moves by itself waits, as whoever leads it shows everyone a verse
   lang?: Lang; // of whoever opened the game: everyone sees it in this one at first
   teams?: TeamsState; // none: everyone for themselves
   counted?: "played" | "ended"; // what the site has counted of this game: see `counts`
@@ -210,7 +210,7 @@ export class Game {
     battle.dealt = true;
     this.regroup(null);
     if (sides === people.length) {
-      if (sides === 1) for (const robot of someRobots(2, this.langs)) people.push(this.seat({ ...robot, came: now, hidden: false }));
+      if (sides === 1) for (const robot of someRobots(2, this.langs, (name) => this.hasName(name))) people.push(this.seat({ ...robot, came: now, hidden: false }));
       this.regroup(Teams.dealt(people.length));
       people.forEach((p, side) => (p.team = side));
       battle.heads = people.map(shownName);
@@ -317,9 +317,10 @@ export class Game {
 
   /** The players' names in small letters: made anew for each of them whenever somebody joins, they would take most of the time of a full room's rush. */
   private readonly small = new WeakMap<Player, string>();
-  hasName(name: string): boolean {
+  hasName(name: string, robots = true): boolean {
     const asked = small(name);
     for (const p of this.players.values()) {
+      if (!robots && p.robot !== undefined) continue;
       let known = this.small.get(p);
       if (known === undefined) this.small.set(p, (known = small(p.name)));
       if (known === asked) return true;
@@ -327,11 +328,21 @@ export class Game {
     return false;
   }
 
+  /** People come before robots: one that is called as somebody who is here now gets another name. */
+  private giveWay(name: string) {
+    const robot = [...this.players.values()].find((p) => p.robot !== undefined && sameName(p.name, name));
+    if (!robot) return;
+    const { heads } = this.state.battle ?? {}, other = someRobots(1, this.langs, (name) => this.hasName(name))[0]!.name;
+    if (heads && robot.team !== undefined && heads[robot.team] === robot.name) heads[robot.team] = other;
+    robot.name = other;
+    this.small.delete(robot);
+  }
+
   /** `name` is as nameOf (names.ts) gives it. `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
   join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined, rated = account, guest?: string): Player | "taken" | "full" | "started" {
     const online = this.state.way === "online";
     if (online && this.state.phase !== "lobby") return "started";
-    if (likeRobot(name) || this.hasName(name)) return "taken";
+    if (likeRobot(name) || this.hasName(name, false)) return "taken";
     if (this.players.size >= MAX_IN[this.state.way]) {
       const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
@@ -349,6 +360,7 @@ export class Game {
     // Where players make their own teams, whoever comes before the start chooses; later there is no time to.
     if (teams && !instead && !(teams.own && phase === "lobby")) this.teams!.place(player);
     if (battle?.heads && player.team !== undefined && ![...this.players.values()].some((p) => p.team === player.team)) battle.heads[player.team] = shownName(player); // nobody was in that side any more
+    if (player.robot === undefined) this.giveWay(player.name);
     this.players.set(player.id, player);
     this.rank();
     player.before = player.rank;
@@ -417,7 +429,7 @@ export class Game {
   /** The room started again, as with each new version of the site, and every phone fell off: whoever was here has only just gone. */
   restarted(here: ReadonlySet<string>, now: number, away = 0) {
     for (const p of this.players.values()) if (!p.left && !here.has(p.id)) p.left = now;
-    if (this.state.reading) this.showsVerse(false, now); // the host's page says it again, if it is still there
+    if (this.state.reading) this.showsVerse(false, now); // the page that opened it says it again, if it is still there
     // Alone it waits from when the site stopped. Where nobody knows when that was, what was on has its whole time again.
     if (!here.size) this.pause(this.due && this.due < now - away ? this.state.since : now - away);
     if (!away || this.state.frozen) return;
@@ -484,7 +496,8 @@ export class Game {
   /** Before an online game: the others see them from now on, under this name, which they wrote beside those words. False: somebody has it. */
   rename(id: string, name: string): boolean {
     const player = this.players.get(id)!;
-    if (!sameName(player.name, name) && (likeRobot(name) || this.hasName(name))) return false;
+    if (!sameName(player.name, name) && (likeRobot(name) || this.hasName(name, false))) return false;
+    this.giveWay(name);
     Object.assign(player, { name, hidden: false });
     this.small.delete(player);
     return true;
@@ -737,7 +750,7 @@ export class Game {
     const order = this.rank();
     order.forEach((p, i) => {
       const above = order.slice(0, i).findLast((o) => o.score > p.score && !o.hidden);
-      if (p.result) p.result.behind = above ? { name: above.name, gap: above.score - p.score } : null;
+      if (p.result) p.result.behind = above ? { name: above.name, gap: above.score - p.score, ...(above.robot !== undefined && { robot: true }) } : null;
     });
   }
 
@@ -1025,10 +1038,10 @@ export class Game {
     if (wasRead) this.state.movesAt = now;
   }
 
-  /** While the host shows a verse on the big screen a game that moves by itself waits, and goes on a moment after it is closed. */
+  /** While whoever leads shows everyone a verse a game that moves by itself waits, and goes on a moment after it is closed. Online nobody leads. */
   showsVerse(on: boolean, now: number) {
     const { state } = this;
-    if (on === Boolean(state.reading) || (on && !(this.screens && this.moves && state.movesAt))) return;
+    if (on === Boolean(state.reading) || (on && !(this.hosted && this.moves && state.movesAt))) return;
     state.reading = on || undefined;
     if (!on && !state.held) return; // let go on meanwhile
     state.held = on;

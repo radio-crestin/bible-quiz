@@ -22,14 +22,23 @@ const CARDS: [subject: string, name: Text][] = [
   ["topics-miracles-of-jesus", { ro: "Minunile Domnului Isus", en: "Miracles of Jesus" }],
   ["people-goliath", { ro: "David și Goliat", en: "David and Goliath" }], ["people-solomon", { ro: "Solomon", en: "Solomon" }], ["people-daniel", { ro: "Daniel", en: "Daniel" }],
 ];
-const Cards = () => (
-  <ul class="fan" aria-label={t.pickOne}>
+const PICTURES_MS = 900;
+/** They open as in a hand (home.css), once their pictures are there, or after a moment without them. */
+function Cards() {
+  const [held, setHeld] = useState(typeof Image !== "undefined");
+  useEffect(() => {
+    if (!held) return;
+    const open = () => setHeld(false), late = setTimeout(open, PICTURES_MS);
+    void Promise.all(CARDS.map(([subject]) => { const picture = new Image(); picture.src = pictureOf(`rc-${subject}-1`)!; return picture.decode?.().catch(() => {}); })).then(open);
+    return () => clearTimeout(late);
+  }, []);
+  return <ul class={held ? "fan held" : "fan"} aria-label={t.pickOne}>
     {CARDS.map(([subject, name], i) => {
       const id = `rc-${subject}-1`, off = i - (CARDS.length - 1) / 2; // how far from the middle
       return <li key={id} style={{ "--k": off, "--far": Math.abs(off) }}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
     })}
-  </ul>
-);
+  </ul>;
+}
 
 /** One thing to do: start a game. Under it, a game of one's own; a friend's code is typed behind a button in the bar at the top, and the list of quizzes is a page further. */
 export function Home() {
