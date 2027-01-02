@@ -82,5 +82,6 @@ test("a picture of a page beside the website's can be made on any Android phone:
     const its = screen("Physical size: 1440x3120\nOverride size: 1080x2340\n", `Physical density: 560\nOverride density: ${density}\n`, bars(101, 47, 2340)), exact = [101, 47].map((one) => (one * 160) / density);
     expect([its.top, its.bottom].map((one, n) => Number.isInteger(one) && Math.abs(one - exact[n]!) <= 0.5)).toEqual([true, true]);
   }
-  expect(screen("Physical size: 1080x2400\n", "Physical density: 420\n", "")).toMatchObject({ top: 0, bottom: 0 });
+  const top = (said: string) => screen("Physical size: 1080x2400\n", "Physical density: 420\n", said).top, camera = (frame: string) => `\n type=displayCutout frame=${frame} visible=true`;
+  expect([top(""), top(bars(136, 63, 2400) + camera("[0,0][1080,171]")), top(bars(136, 63, 2400) + camera("[0,0][53,2400]") + camera("[1027,0][1080,2400]"))]).toEqual([0, 65, 52]); // a camera lower than the bar; the sides of a bent screen
 });

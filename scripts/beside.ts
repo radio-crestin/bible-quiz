@@ -15,11 +15,11 @@ const said = async (...all: string[]) => String((await run(...all).catch(() => n
 const having = async (names: string[], ask: (name: string) => string[]) => { for (const name of names) if (await said(...ask(name))) return name; };
 /** A phone that is on: how large it is in points, what its bars take, and how it opens a page and is photographed. */
 interface Phone { wide: number; high: number; dots: number; top: number; bottom: number; open(link: string): Promise<unknown>; photo(): Promise<Buffer | null> }
-/** An Android screen in points, by what the phone says of it. Its bars in whole points, as Chrome takes no others: at 420 dots an inch, the 128 of a bar are 48.76. */
+/** An Android screen in points, by what the phone says of it. Its bars in whole points, as Chrome takes no others: at 420 dots an inch, the 128 of a bar are 48.76. A camera may reach lower than the bar at the top. */
 export function screen(size: string, density: string, bars: string): Pick<Phone, "wide" | "high" | "dots" | "top" | "bottom"> {
   const [, x, y] = /(\d+)x(\d+)\s*$/.exec(size)!.map(Number) as [number, number, number], dots = Number(/(\d+)\s*$/.exec(density)![1]) / 160;
-  const edge = (type: string, n: 1 | 2) => Number(new RegExp(`type=${type} .*?frame=\\[\\d+,(\\d+)\\]\\[\\d+,(\\d+)\\]`).exec(bars)?.[n] ?? NaN);
-  return { wide: x / dots, high: y / dots, dots, top: Math.round((edge("statusBars", 2) || 0) / dots), bottom: Math.round((y - (edge("navigationBars", 1) || y)) / dots) };
+  const top = Math.max(0, ...[...bars.matchAll(/type=(?:statusBars|displayCutout) .*?frame=\[0,0\]\[(\d+),(\d+)\]/g)].map(([, wide, high]) => (Number(wide) === x ? Number(high) : 0))), bottom = y - Number(/type=navigationBars .*?frame=\[\d+,(\d+)\]/.exec(bars)?.[1] ?? y);
+  return { wide: x / dots, high: y / dots, dots, top: Math.round(top / dots), bottom: Math.round(bottom / dots) };
 }
 async function android(): Promise<Phone | null> {
   const name = await having([...(await said("adb", "devices")).matchAll(/^(\S+)\tdevice$/gm)].map(([, one]) => one!), (one) => ["adb", "-s", one, "shell", "pm", "path", APP]), shell = (...all: string[]) => said("adb", "-s", name!, "shell", ...all);
