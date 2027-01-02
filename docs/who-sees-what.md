@@ -34,9 +34,14 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `GET /en/top/:id` | anyone | The same in English | |
 | `GET /.well-known/openai-apps-challenge` | anyone | The proof for ChatGPT's directory that the address is ours | |
 | `GET /.well-known/mcp-registry-auth` | anyone | The same, for the MCP registry | |
+| `GET /.well-known/apple-app-site-association` | anyone | Which links an iPhone may open in the app; nothing until the app has an Apple account | |
+| `GET /.well-known/assetlinks.json` | anyone | The same for Android; nothing until the app is at Google Play | |
 | `GET /.well-known/*` | anyone | Where an assistant signs a person in | |
 | `POST /.well-known/*` | anyone | Nothing | |
-| `GET /api/site` | anyone | Whether Google sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
+| `GET /api/app/updates` | anyone | The newest version of the app's own screens, if it is newer than the one that asks | |
+| `GET /hymns/:name` | anyone | One of the site's own hymns, for the app | |
+| `GET /tunes/:name` | anyone | One of the tunes that the game plays, for the app | |
+| `GET /api/site` | anyone | Whether Google and Apple sign-in, emails and quizzes described in words work here, whether there are quizzes from ebiblia.pro, and who answers for people's data | |
 | `GET /api/now` | anyone | How many people are in games or about to play, and how many wait for others online: two numbers | |
 | `POST /api/ranking` | anyone | The best at playing online: the names that they have on the leaderboards, and their ratings. Nobody who took themselves off, or has no name there. And their own place among them, which nobody else is told: by their account, or without one by the random key of their browser | |
 | `GET /api/where` | anyone | The country that Cloudflare sees the asker in, for the map of a battle: theirs alone, and kept nowhere | |
@@ -124,12 +129,18 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/admin/notes` | owner | The note as it is now | Writes, changes or takes away the note on one question |
 | `POST /api/auth/sign-up/email` | anyone | Their own new account. Says when the email has one already | Makes an account |
 | `POST /api/auth/sign-in/email` | anyone | Their own account; the same refusal for a wrong password and for no account | Signs in |
-| `POST /api/auth/sign-in/social` | anyone | The way to Google | |
+| `POST /api/auth/sign-in/social` | anyone | The way to Google or Apple | |
+| `POST /api/auth/app/begin` | anyone | The app for phones begins a sign-in with Google or Apple: a proof that it keeps, and its fingerprint | |
+| `GET /api/app/sign-in/:way` | anyone | The same way to Google or Apple, for the phone's browser that the app opens over itself | |
+| `GET /api/auth/app/hand` | anyone | The way back from there into the app: a code that works once, for a minute, and only with that proof. Only for a sign-in just made at Google or Apple; the browser is signed out again | |
+| `POST /api/auth/app/take` | anyone | A session for the app, to whoever brings that code with its proof | Signs in |
 | `GET /api/auth/callback/google` | anyone | The way back from Google | Signs in |
+| `GET /api/auth/callback/apple` | anyone | The way back from Apple | Signs in |
+| `POST /api/auth/callback/apple` | anyone | The same address with what Apple's form says, for the browser to ask again | |
 | `GET /api/auth/error` | anyone | A page that says that signing in failed | |
 | `POST /api/auth/sign-out` | anyone | | Ends this browser's sign-in |
 | `POST /api/auth/reset-password` | anyone | | The password of whoever has the emailed link |
-| `POST /api/auth/link-social` | signed in | The way to Google | Adds Google to their account |
+| `POST /api/auth/link-social` | signed in | The way to Google or Apple | Adds Google or Apple to their account |
 | `POST /api/auth/delete-user` | signed in | | Deletes their account, with its password |
 | `GET /api/auth/oauth2/public-client` | signed in | The name of an assistant that asks to be let in | |
 | `POST /api/auth/oauth2/consent` | signed in | | Lets an assistant in, or not |
@@ -173,6 +184,7 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `watched`: the video is over on this page, which ends it for nobody else | anyone |
 | `join` | anyone |
 | `ready`, `name`, `answer`, `take`, `gone`, `leave` | player |
+| `call`: in the lobby, in the app, their phone tells them when the game starts, or need not. Nobody is shown which phone; it is forgotten as the game starts, and with the player | player |
 | `away`: their page is hidden, or looked at again, which stops the game for nobody else | player |
 | `whoChose`, `places` | player |
 | `warmUp`: in the lobby, the warm-up questions with their right answers, which their page then asks by itself | player |

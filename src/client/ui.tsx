@@ -13,7 +13,7 @@ import { ICONS, type IconName } from "./icons";
 import { LanguageButton } from "./language";
 import { type Link as LinkState, isFrozen, serverNow, useLeft } from "./live";
 import { paceOf } from "./pace";
-import { address, back, hold, path } from "./route";
+import { address, back, hold, inStoreApp, path } from "./route";
 import { store, useStore } from "./store";
 import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./words";
 import { whole } from "./words-look";
@@ -242,8 +242,8 @@ export function Notice({ title, corner, children }: { title: string; /** What st
 
 /** At the address of a game that is over for good. */
 export const GameOver = ({ corner }: { corner?: ComponentChildren }) => <Notice title={whole(t.goneTitle)} corner={corner}><p>{t.goneBody}</p><a class="btn big" href="/play">{t.newGame}</a></Notice>;
-/** Where whoever leaves a game comes back to it: nothing else leads there. */
-export const GameAddress = ({ path }: { path: string }) => <strong class="game-address">{location.host}{address(path)}</strong>;
+/** How whoever leaves a game comes back to it: no page leads there. The app has no line for an address, and there the code does it. */
+export const WayBack = ({ code, path }: { code: string; path: string }) => <>{inStoreApp ? t.pressCode : t.backAt} <strong class="game-address">{inStoreApp ? spaced(code) : location.host + address(path)}</strong></>;
 
 /** For an address where there is nothing, or nothing for this person: the two look the same. */
 export const Nowhere = () => <Notice title={t.errMissing}><a class="btn big" href="/">{t.home}</a></Notice>;

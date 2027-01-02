@@ -160,8 +160,10 @@ const WORDS = {
   leaveAsk: ["Ieși din joc?", "Leave the game?"],
   leaveHostAuto: ["Jocul continuă automat.", "The game goes on by itself."],
   leaveHostHeld: ["Jocul te așteaptă. Dacă o întrebare e în curs, timpul ei se scurge în continuare.", "The game waits for you. Only a question that is already open ends by itself, on its own time."],
-  leaveBackHere: ["Poți reveni până la o oră de la început, din același browser, la adresa:", "You can come back within an hour of its start, in this browser, at:"],
-  leaveBackAnywhere: ["Poți reveni până la o oră de la început, de pe orice dispozitiv conectat la contul tău, la adresa:", "You can come back within an hour of its start, on any device where you're signed in, at:"],
+  leaveBackHere: ["Poți reveni până la o oră de la început, din același browser.", "You can come back within an hour of its start, in this browser."],
+  leaveBackApp: ["Poți reveni până la o oră de la început.", "You can come back within an hour of its start."],
+  leaveBackAnywhere: ["Poți reveni până la o oră de la început, de pe orice dispozitiv conectat la contul tău.", "You can come back within an hour of its start, on any device where you're signed in."],
+  backAt: ["Adresa jocului:", "The game's address:"],
   leaveYes: ["Ies", "Leave"],
   leaveNo: ["Rămân", "Stay"],
   refusedFull: ["Nu mai sunt locuri.", "This game is full."],
@@ -299,11 +301,12 @@ const WORDS = {
   installAdd: ["Alege „Adăugați la ecranul principal”.", "Choose “Add to Home Screen”."],
   installDone: ["Atinge „Adăugați”. Gata!", "Tap “Add”. That's it!"],
   notNow: ["Nu acum", "Not now"],
-  google: ["Continuă cu Google", "Continue with Google"],
+  continueWith: ["Continuă cu {way}", "Continue with {way}"],
   orEmail: ["sau cu email", "or with email"],
-  googleJoin: ["Ai deja un cont cu această adresă. Intră acum cu parola, apoi vei putea folosi și Google.", "You already have an account with this email. Sign in with its password now, and next time Google works too."],
-  googleStuck: ["Nu știi parola sau nu ai făcut tu contul? Scrie-ne la", "Don't know the password, or didn't make that account? Write to us at"],
-  googleFailed: ["Nu am reușit cu Google. Încearcă din nou sau folosește emailul.", "It didn't work with Google. Try again, or use your email."],
+  wayTaken: ["Ai deja un cont cu această adresă. Intră cu parola lui.", "You already have an account with this email. Sign in with its password."],
+  wayJoins: ["Ai deja un cont cu această adresă. Intră acum cu parola, apoi vei putea folosi și {way}.", "You already have an account with this email. Sign in with its password now, and next time {way} works too."],
+  wayStuck: ["Nu știi parola sau nu ai făcut tu contul? Scrie-ne la", "Don't know the password, or didn't make that account? Write to us at"],
+  wayFailed: ["Nu am reușit cu {way}. Încearcă din nou sau folosește emailul.", "It didn't work with {way}. Try again, or use your email."],
   consentTitle: ["Permiți accesul?", "Allow access?"],
   consentBody: ["vrea să-ți vadă concursurile de pe acest site, să le schimbe, să le șteargă și să facă altele noi.", "wants to see, change and delete your quizzes on this site, and to make new ones."],
   consentGoes: ["Apoi vei ajunge la:", "Your answer takes you to:"],
@@ -493,8 +496,10 @@ export const pageTitle = store<string | null>(null);
 const dress = () => {
   document.documentElement.lang = lang.value;
   document.title = pageTitle.value ?? t.appName;
-  document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]")!.content = t.appName;
-  document.querySelector<HTMLLinkElement>("link[rel=manifest]")!.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
+  const named = document.querySelector<HTMLMetaElement>("meta[name=apple-mobile-web-app-title]"), installs = document.querySelector<HTMLLinkElement>("link[rel=manifest]");
+  if (!named || !installs) return; // the app from a store has neither
+  named.content = t.appName;
+  installs.href = lang.value === "ro" ? "/site.webmanifest" : "/site.en.webmanifest";
 };
 lang.watch(dress);
 pageTitle.watch(dress);

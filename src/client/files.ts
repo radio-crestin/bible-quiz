@@ -18,9 +18,10 @@ export type FileWindows = Awaited<ReturnType<typeof fileWindows>>;
 
 export function save(file: Blob, name: string) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
+  const at = URL.createObjectURL(file);
+  link.href = `${at}#${encodeURIComponent(name)}`; // the Android app is told only the address, and finds the name there: app/android
   link.download = name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  setTimeout(() => URL.revokeObjectURL(at), 10_000);
 }
 export const fileName = (quiz: Quiz) => (pick(quiz.title, lang.value) || t.untitled).normalize("NFD").replace(/[^\w ]/g, "").trim().toLowerCase().replace(/ +/g, "-") || "bible";

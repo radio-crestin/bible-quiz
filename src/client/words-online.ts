@@ -67,6 +67,12 @@ export const ONLINE = {
   invite: ["Invită-ți prietenii", "Invite your friends"],
   whatsApp: ["Invită pe WhatsApp", "Invite on WhatsApp"],
   shareWords: ["Hai la un concurs biblic!", "Let's play a Bible quiz!"],
+  callMe: ["Anunță-mă când începe", "Tell me when it starts"],
+  callsName: ["Când începe jocul", "When a game starts"],
+  willCall: ["Te anunțăm când începe, chiar dacă ieși din aplicație.", "We'll tell you when it starts, even if you leave the app."],
+  noCall: ["Nu mai e nevoie", "No need"],
+  callsOff: ["Notificările sunt oprite pentru această aplicație.", "Notifications are off for this app."],
+  openSettings: ["Deschide setările", "Open the settings"],
   leaderStarts: ["Începem când gazda apasă „Pornește jocul”.", "We start when the host taps “Start the game”."],
 
   // In the game
@@ -126,10 +132,10 @@ export const ONLINE = {
   soloKept: ["Rezultatul e păstrat la", "This result is kept in"],
   soloHalf: ["În jocul individual primești jumătate din puncte ({half} din {all}).", "Playing alone earns half the points ({half} of {all})."],
   playNext: ["Joacă din nou", "Play again"],
-  leaveOnline: ["Jocul continuă fără tine. Poți reveni până se termină, altfel poți pierde puncte din scorul tău online. Adresa lui:", "The game continues without you. Come back before it ends, or you may lose points from your online score. Its address:"],
-  leaveApart: ["Jocul continuă fără tine. Îți păstrezi numele și punctele dacă revii până se termină, la adresa:", "The game continues without you. You keep your name and points if you come back before it ends, at:"],
+  leaveOnline: ["Jocul continuă fără tine. Poți reveni până se termină, altfel poți pierde puncte din scorul tău online.", "The game continues without you. Come back before it ends, or you may lose points from your online score."],
+  leaveApart: ["Jocul continuă fără tine. Îți păstrezi numele și punctele dacă revii până se termină.", "The game continues without you. You keep your name and points if you come back before it ends."],
 
-  leaveAlone: ["Jocul te așteaptă până la o oră de la început, la adresa:", "Your game waits until an hour after its start, at:"],
+  leaveAlone: ["Jocul te așteaptă până la o oră de la început.", "Your game waits until an hour after its start."],
 
   // The leaderboard
   topTitle: ["Clasament online", "Online leaderboard"],

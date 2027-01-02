@@ -1,0 +1,6 @@
+# Made from app.json by `expo prebuild`, and from the style sheets by metro.config.js
+/android/
+/ios/
+/.expo/
+/.made/
+modules/*/android/build/

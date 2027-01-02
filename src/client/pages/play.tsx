@@ -18,7 +18,7 @@ import { Score } from "../score";
 import { address, back, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
-import { GameAddress, GameOver, Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
+import { GameOver, WayBack, Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
 import { Walls } from "../walls";
 import { WarmUp, useWarmUp } from "../warm-up";
 import { t } from "../words";
@@ -111,7 +111,7 @@ export function Play({ code }: { code: string }) {
       </header>
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart} <GameAddress path={`/${code}`} /></p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart} <WayBack code={code} path={`/${code}`} /></p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} battle={view.battle?.country} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />

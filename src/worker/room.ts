@@ -11,7 +11,8 @@ import type { Question, Slide } from "../shared/quiz";
 import { drawOf, isRandom } from "../shared/random";
 import { START, changes, robotRating } from "../shared/rating";
 import { countedAlone } from "../shared/results";
-import type { Lang, Text } from "../shared/text";
+import { addressIn } from "../shared/address";
+import { type Lang, type Text, pick } from "../shared/text";
 import { type Answer, Game, MAX_IN, MAX_PLAYERS, type Once, type Player, type Played, type State } from "./game";
 import { keepReport } from "./reports";
 import { type Note, countAnswers, countPlay, noteGame } from "./plays";
@@ -21,12 +22,14 @@ import { drawFor } from "./random";
 import { Results } from "./results";
 import type { Finished } from "./solo";
 import { accountOf, isGuestKey, matches, newSecret, ratingFor, secretHash } from "./hashes";
+import { isPhone } from "./push";
 import { guestRatingsOf, moveGuests, moveRatings, ratingsOf } from "./rating";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
 const MOST_MS = HOUR; // a game lasts so long at most from its first question, however it is played, and a lobby that nobody starts as long
 const OVER_MS = HOUR; // its end can be looked at for so long, and another game begun from there
+const CALL_MS = 90_000; // a phone that is off hears of the start of a game for so long, and then it is too late
 const MOST_REPORTS = 10; // by one player in one game
 const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
 const SHORT_OVER_MS = HOUR / 6; // but less online, where everyone leaves for the next game, and after a game that its hour ended
@@ -455,6 +458,13 @@ export class GameRoom extends LiveObject<Env> {
           if (!game.rename(player.id, name)) return send(ws, { t: "refused", why: "taken" });
         }
         return this.crowd(now);
+      }
+      case "call": {
+        const player = game.players.get(seat.id ?? "");
+        if (!player || game.state.phase !== "lobby" || (m.phone && !(isPhone(m.phone) && this.env.PUSH.phones.includes(m.phone.system)))) return;
+        player.calls = m.phone ? { system: m.phone.system, token: m.phone.token, lang: seat.lang ?? game.state.lang ?? "ro" } : undefined;
+        this.savePlayers();
+        return this.show(ws, now);
       }
       case "away": {
         const player = game.players.get(seat.id ?? "");
@@ -941,10 +951,22 @@ export class GameRoom extends LiveObject<Env> {
     this.ctx.waitUntil(meeting(this.env).tell(...news).catch(console.error));
   }
 
+  /** The game starts: whoever asked for it hears so on their phone, once. If they look at the game already, the app shows nothing. */
+  private callAll(now: number) {
+    const { state: { code, phase, title }, players } = this.game!;
+    if (phase === "lobby") return;
+    for (const player of players.values()) if (player.calls) {
+      const { lang, ...phone } = player.calls;
+      delete player.calls;
+      this.ctx.waitUntil(this.env.PUSH.tell(phone, { title: lang === "ro" ? "Jocul începe!" : "Your game is starting!", body: pick(title, lang), link: addressIn(lang, `/${code}`), of: `game-${code}`, until: now + CALL_MS }));
+    }
+  }
+
   /** Which online game's end was seen to, however it came: by the clock, or by the last one who saw a video to its end. */
   private settled?: string;
   /** A new phase: kept, timed, and shown to everyone at once. An online game's end is shown with what it did to everybody's rating. */
   private changed(now: number) {
+    this.callAll(now);
     const game = this.game!;
     if (game.state.way === "online" && game.state.phase === "podium" && this.settled !== game.name) {
       this.settled = game.name;

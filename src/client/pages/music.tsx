@@ -4,6 +4,7 @@ import { HYMNS, type Music, NoSong, dropSong, listen, lone, music, setLone, setM
 import { soundWaits } from "../alone";
 import { cues } from "../cues";
 import { sound } from "../sound";
+import { inStoreApp } from "../route";
 import { useStore } from "../store";
 import { Dialog, Icon, type IconName, Switch } from "../ui";
 import { lang, t } from "../words";
@@ -131,7 +132,7 @@ function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void
           {own && row("own", own.name, t.ownSong)}
           {row("none", t.noMusic)}
         </ul>
-        <div class="own-song">
+        {!inStoreApp && <div class="own-song">
           <div class="row">
             <button type="button" class="btn small quiet" disabled={busy} onClick={() => file.current?.click()}><Icon name="plus" />{own ? t.otherSong : t.addSong}</button>
             {own && <button type="button" class="btn small quiet" disabled={busy} onClick={() => (hear(null), void dropSong())}><Icon name="trash" />{t.dropSong}</button>}
@@ -139,7 +140,7 @@ function MusicWindow({ onWall, onClose }: { onWall: boolean; onClose: () => void
           <input ref={file} type="file" hidden accept="audio/*" onChange={({ currentTarget }) => (void take(currentTarget.files?.[0]), (currentTarget.value = ""))} />
           <p class="fine">{t.ownSongHint}</p>
           <p class="error" role="alert">{failed}</p>
-        </div>
+        </div>}
         <p class="fine">{t.hymnsFree}</p>
       </div>
     </Dialog>
