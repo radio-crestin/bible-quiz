@@ -1240,6 +1240,7 @@ describe("in a game", () => {
     await end(page).getByRole("button", { name: "How do I move up?" }).click();
     await page.locator("dialog").getByText("From third place on, points are lost.").last().waitFor();
     await page.locator("dialog:has(.rank-up) .dialog-close").last().dispatchEvent("click");
+    await page.locator(".rank-up").waitFor({ state: "detached" });
     await closes(page);
     await button(page, "I want a rematch").click();
     await at(page, `/en/${again}`);
