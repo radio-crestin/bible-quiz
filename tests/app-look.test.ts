@@ -119,6 +119,11 @@ test("on the first page no card of the fan reaches the button, on any screen, an
     expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
   }
   expect(css).toContain("@media (hover: hover) { .fan li:hover { z-index: 9; }");
+  // It opens from a closed deck, and no card waits for its turn: the phone can draw one that waits where it ends.
+  const world = made(css), [first, end] = [-2, 2].map((k) => (last(world, ["div", "home-band"], ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": 2 }]).box.ways as Way[])[0]!), leans = (way: Way) => parseFloat((way.frames["0%"]!.transform as { rotate?: string }[])[1]!.rotate!);
+  expect([first!.wait, end!.wait]).toEqual([0, 0]);
+  expect(Math.abs(leans(first!) - leans(end!))).toBeLessThan(5);
+  expect(end!.ms).toBeGreaterThan(first!.ms);
 });
 
 test("letters measured by the box they are in, once it is known how wide that is", () => {
