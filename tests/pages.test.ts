@@ -311,7 +311,7 @@ describe("before a game", () => {
     await page.locator(".pick", { hasText: "1 person waiting" }).click();
     await at(page, `/en/${waits}`);
     await page.locator(".who-is-here li", { hasText: "Busy Bee" }).waitFor();
-    await other.until((s) => s.view!.title.en.startsWith("The Life of Jesus:")); // what they have in common
+    await other.until((s) => s.view!.title.en === "The Life of Jesus"); // what they have in common
     await button(page, "Let's start sooner").click();
     await page.getByText("We start once everyone has pressed it").waitFor();
     other.say({ t: "ready" });

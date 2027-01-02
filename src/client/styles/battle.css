@@ -74,8 +74,8 @@
 /* A phone held sideways: the map at the left with the whole height, the rest beside it. */
 @media (orientation: landscape) and (max-height: 520px) {
   .map-scene { grid-template: "land says" minmax(0, 1fr) "land time" auto "land sides" auto / minmax(0, 1.25fr) minmax(0, 1fr); gap: 6px 18px; width: min(900px, 100%); padding: 2px 16px 8px; } .map-scene > .land-map { grid-area: land; } .map-says { grid-area: says; min-height: 0; } .map-time { grid-area: time; } .map-scene > .standing-now { grid-area: sides; gap: 11px; } .map-says { align-self: end; margin-top: 42px; padding: 4px 10px 7px; } .map-says h1 { font-size: clamp(1.2rem, 6.4dvh, 1.8rem); } .map-says .some { font-size: clamp(1.1rem, 5.6dvh, 1.55rem); } .map-says .long { font-size: clamp(1rem, 5dvh, 1.3rem); } .map-time { height: 30px; } .sides b { font-size: 1.15rem; } .map-scene .turns-row { height: 24px; }
-  .finish .map-end .land-map { max-height: 62dvh; }
-  .finish:has(.map-end) { width: min(760px, 100%); gap: 8px; padding-top: 0; } .finish:has(.map-end) h1 { font-size: 1.7rem; } .finish .map-end { grid-template: auto / minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; }
+  .finish .map-end .land-map { max-height: 54dvh; }
+  .play.night .finish:has(.map-end) { grid-template-columns: minmax(0, 1fr) minmax(190px, 27%); align-items: start; width: min(860px, 100%); } .finish:has(.map-end) h1 { font-size: 1.6rem; } .finish .map-end { grid-template: auto / minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; } .finish:has(.map-end) .sides { gap: 6px; } .finish:has(.map-end) .sides b { font-size: 1.05rem; } .finish:has(.map-end) .sides.of-4 b { font-size: .84rem; } .finish:has(.map-end) .sides li { padding-inline: 2px; } .finish:has(.map-end) .end-acts { align-self: center; }
 }
 
 /* The host's page, and the country in the settings */
@@ -101,5 +101,6 @@
 /* The end on a phone */
 .near-miss { font: 800 1.15rem/1.2 var(--loud); color: var(--gold); text-align: center; } .facts.deeds > div { flex-direction: row; align-items: center; justify-content: center; gap: 8px; padding: 7px 8px 11px; } .facts.deeds dd { flex: none; font-size: 1.5rem; } .deeds dt { line-height: 1.15; text-align: left; }
 .host-card .fight { padding: 0 0 10px; } .host-card .fight > p { color: var(--soft); } .host-map .turns-row { width: fit-content; height: 38px; margin: 6px auto 10px; padding: 0 14px; border-radius: 10px; background: var(--blue7); } .host-card .sides { padding-top: 12px; }
-/* On a phone held upright the whole end is in view over the button for the next game. */
-@media (max-width: 759px) and (orientation: portrait) and (max-height: 740px) { .finish:has(.map-end) { gap: 9px; padding-top: 4px; } .finish:has(.map-end) h1 { font-size: 1.9rem; } .finish .map-end { gap: 9px; } .finish .map-end .land-map { height: min(30dvh, 210px); } .finish .map-end .standing-now { gap: 10px; } .finish:has(.map-end) .facts > div { padding: 7px 6px 11px; } .finish:has(.map-end) .facts dd { font-size: 1.45rem; } }
+/* The end of a battle: the words in one line, so that the map, the sides and the deeds are all seen over the buttons. */
+@media (max-width: 759px) and (orientation: portrait) { .finish:has(.map-end) h1 { font-size: clamp(1.5rem, 8.2vw, 2.1rem); } .finish:has(.map-end) .its-end { gap: 11px; } .finish .map-end { gap: 11px; } .finish .map-end .land-map { max-height: 34dvh; } .finish:has(.map-end) .facts > div { padding: 7px 8px 11px; } .finish:has(.map-end) .facts dd { font-size: 1.5rem; } }
+@media (max-width: 759px) and (orientation: portrait) and (max-height: 740px) { .finish:has(.map-end) { padding-top: 4px; } .finish:has(.map-end) .its-end { gap: 9px; } .finish .map-end { gap: 9px; } .finish .map-end .land-map { height: min(28dvh, 210px); } .finish .map-end .standing-now { gap: 10px; } .finish:has(.map-end) .facts > div { padding: 7px 6px 11px; } .finish:has(.map-end) .facts dd { font-size: 1.45rem; } }
