@@ -179,6 +179,8 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const under = votes && others!.chosen?.index === view.index && others!.chosen.options.length === votes.length ? others!.chosen.options : undefined, names = Boolean(votes) && view.players <= NAMES_UP_TO;
   useEffect(() => void (names && !under && others!.say({ t: "whoChose" })), [names, view.phase, view.players, !under]);
   const look = () => Date.now() - since.current > HURRY_MS && setAsks(true); // not by the press that was still meant for an answer
+  // In a battle whoever is closest to a number has won, though theirs need not be the right one.
+  const exact = told && view.battle && slide.typed === "number" && wrote !== undefined ? { right: numberIn(wrote) === numberIn(slide.options![0]!.ro), close: result!.right } : result;
   const pays = told && result!.points > 0;
   const gained = useCount(told && (paid || !goOn) ? result!.points : 0, 0, 750, goOn ? 0 : 250);
   const verdict = told && (result!.watched ? watches || t.rightAnswer : result!.right && view.battle && slide.typed === "number" ? t.theClosest : result!.right ? t.right : result!.close ? t.isClose : result!.answered ? t.wrong : t.late);
@@ -230,8 +232,8 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
       </div>
       {told && <div key="reason" class="turn-why">{why}{line}</div>}
       {seen ? <div key="after" class="turn-after">{after}</div> : (
-        slide.typed ? <div key="tiles" ref={tiles} class={`tiles ${told ? `voted of-${wrote === undefined || result!.right ? 1 : 2} ${inRows([slide.options![0]!, { ro: wrote ?? "", en: "" }]) ? "stacked" : ""}` : "writes"}`}>
-          {told ? Told({ typed: slide.typed, right: slide.options!, said: wrote, result: view.battle && wrote !== undefined && slide.typed === "number" ? { right: numberIn(wrote) === numberIn(slide.options![0]!.ro), close: result!.right } : result! }) : wrote !== undefined ? <Sent typed={slide.typed} said={wrote} /> : goes && watches !== undefined ? <div class="tile tells"><Icon name="eye" /></div> : goes && <Write typed={slide.typed} until={view.frozen ? 0 : view.closesAt} live={live} free={Boolean(view.battle)} onSend={give} />}
+        slide.typed ? <div key="tiles" ref={tiles} class={`tiles ${told ? `voted of-${wrote === undefined || exact!.right ? 1 : 2} ${inRows([slide.options![0]!, { ro: wrote ?? "", en: "" }]) ? "stacked" : ""}` : "writes"}`}>
+          {told ? Told({ typed: slide.typed, right: slide.options!, said: wrote, result: exact! }) : wrote !== undefined ? <Sent typed={slide.typed} said={wrote} /> : goes && watches !== undefined ? <div class="tile tells"><Icon name="eye" /></div> : goes && <Write typed={slide.typed} until={view.frozen ? 0 : view.closesAt} live={live} free={Boolean(view.battle)} onSend={give} />}
         </div> :
         <div key="tiles" ref={tiles} class={`tiles ${others ? "voted" : ""} of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
           {open && slide.options!.map((o, n) => (

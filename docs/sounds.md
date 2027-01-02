@@ -8,14 +8,15 @@ Every sound of a game, but for the hymns ([hymns.md](hymns.md)): the music while
 
 | File | When |
 |---|---|
-| `join` | Someone comes in; in a battle for the map, a region is won |
+| `join` | Someone comes in; in a battle for the map, a base stands or a region is won |
 | `question`, `answers` | A question appears, then its answers |
 | `last` | The last five seconds, over whichever tune is on, up to the stroke at zero |
 | `hold`, `right` | The breath before the answer, and the answer |
-| `wrong` | Alone: the answer, when theirs was not right |
-| `board`, `climb` | The table, or the map of a battle, and the places changing |
+| `wrong` | Alone: the answer, when theirs was not right; in a battle, a region of theirs is lost |
+| `board`, `climb` | The table, or the map of a battle, and the places changing; on their own page, it is a player's turn on the map |
+| `second` | In a battle, somebody attacks |
 | `roll`, `third`, `second`, `roll-long`, `win` | The podium |
-| `boom1` to `boom4` | One firework each |
+| `boom1` to `boom4` | One firework each; in a battle, a tower falls |
 
 On a player's own page, `right` comes at once, with no breath before it; at the end comes `win`, or `board` for whoever has no points, then the waiting music until the next game.
 
