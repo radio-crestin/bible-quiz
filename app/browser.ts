@@ -11,6 +11,7 @@ import { AccessibilityInfo, AppState, Dimensions, Image, Platform, Share, Vibrat
 import { Film } from "./film";
 import { Made, type Matrix, page as drawn } from "./handle";
 import { APP_NAME, SITE } from "./site";
+import { type Stroke, strokesOf } from "./strokes";
 
 type Told = (event: any) => void;
 /** Something that tells of what happens, as a page's window and its document do. */
@@ -119,9 +120,13 @@ word(Intl, {
   Locale: class { region: string | undefined; constructor(tag: string) { this.region = /-([A-Z]{2})\b/.exec(tag)?.[1]; } maximize() { return this; } } as never,
 });
 
+const HOW = { light: Haptics.ImpactFeedbackStyle.Light, medium: Haptics.ImpactFeedbackStyle.Medium, heavy: Haptics.ImpactFeedbackStyle.Heavy }, stroke = (how: Stroke["how"]) => void Haptics.impactAsync(HOW[how]).catch(() => {});
+let strokes: ReturnType<typeof setTimeout>[] = [];
 const beat = (ms: number | number[]) => {
-  if (Array.isArray(ms)) Vibration.vibrate(Platform.OS === "android" ? [0, ...ms] : ms.map((one, i) => (i % 2 ? one : 0)).filter((_, i) => i % 2));
-  else void Haptics.impactAsync(ms > 40 ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  if (Array.isArray(ms) && Platform.OS === "android") return Vibration.vibrate([0, ...ms]), true;
+  for (const one of strokes.splice(0)) clearTimeout(one); // as in a browser, a new one takes the place of what still trembles
+  if (Array.isArray(ms)) strokes = strokesOf(ms).map(({ at, how }) => setTimeout(stroke, at, how));
+  else stroke(ms > 40 ? "medium" : "light");
   return true;
 };
 const words = Intl.DateTimeFormat().resolvedOptions().locale;

@@ -3,7 +3,7 @@ import type { View } from "../shared/protocol";
 
 /**
  * What a player's phone lets them feel: one short tremble when a question appears, one when they answer it, and one when the host puts them in another team; in a battle, what happens to them on the map.
- * Nothing on an iPhone, where a site has no way to do it: there the movement on the screen is all, except in the app, which gives the page one (app/ios).
+ * Nothing on an iPhone, where a site has no way to do it: there the movement on the screen is all, except in the app, which has strokes of its own for it (app/strokes.ts).
  */
 const tremble = (what: "question" | "answer" | "moved" | "map", which: string, ms: number | number[]) => {
   const key = `bq:felt:${what}`;

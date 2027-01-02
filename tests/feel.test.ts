@@ -1,5 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { strokesOf } from "../app/strokes";
+import type { News } from "../src/shared/battle";
 import type { View } from "../src/shared/protocol";
 
 const kept = new Map<string, string>();
@@ -45,6 +47,20 @@ test("the next game with the same code is felt from its first question, also whe
   game(1, 1);
   game(1, 1);
   expect(phone.felt.length).toBe(4);
+});
+
+test("an iPhone, which has strokes but none of a length, feels each thing of a battle too, for as long, and a region won otherwise than one lost", () => {
+  const felt = (["attack", "base", "won", "took", "rebuilt", "held", "tower", "fell"] as const).flatMap((what) => [1, 2].map((mine) => hitOf([{ what, side: 1, of: 2 } as News], mine))).filter((ms) => ms !== undefined);
+  expect(felt.length).toBe(11);
+  for (const ms of felt) {
+    const strokes = strokesOf(ms), starts = ms.flatMap((_, i) => (i % 2 ? [] : [ms.slice(0, i).reduce((a, b) => a + b, 0)])), whole = ms.reduce((a, b) => a + b, 0);
+    expect(strokes.map(({ at }) => at)).toEqual(expect.arrayContaining(starts)); // each tremble begins when it should
+    expect(strokes.at(-1)!.at).toBeWithin(Math.max(0, whole - 90), whole); // and the last one lasts
+    for (const [i, { at }] of strokes.entries()) expect(at - (strokes[i - 1]?.at ?? -99)).toBeGreaterThanOrEqual(40); // near ones are still felt one by one
+  }
+  const took = { what: "took", side: 1, of: 2 } as News, how = (mine: number) => strokesOf(hitOf([took], mine)!).map((one) => one.how);
+  expect(how(1)).toEqual(["medium", "heavy"]);
+  expect(how(2)).toEqual(["heavy", "heavy", "heavy", "heavy"]);
 });
 
 test("being moved to another team is news once each time, however often the phone hears of it", () => {
