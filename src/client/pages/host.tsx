@@ -81,8 +81,9 @@ export function Host({ code }: { code: string }) {
 
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   // An open question goes by its own clock, paused or not. Where they play too, only what there is to read is paused, and only in a game that moves by itself.
-  const reads = view.phase === "reveal" || view.phase === "board" || (view.phase === "map" && !view.battle!.pick) || view.slide?.type === "info";
-  const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
+  const flows = Boolean(view.battle?.land) && view.phase !== "podium"; // a battle goes on by itself: there is only the pause, for whoever wants to say something
+  const reads = view.phase === "reveal" || view.phase === "board" || view.phase === "map" || view.slide?.type === "info";
+  const pauses = beside ? reads && (view.auto || view.held) : (view.next !== null || flows) && view.phase !== "lobby" && view.phase !== "open";
   return (
     <div class="host">
       <TopBar onBack={asksToLeave ? leave : undefined} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.share} title={t.share} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
@@ -243,7 +244,7 @@ function Settings({ view, code, say, live, hears, onClose, children }: { view: V
       <div class="host-settings">
         {!early && !hosts && <section><h3>{t.invite}</h3><Invite url={joinAddress(code)} /></section>}
         {early && hosts && <section><h3>{t.playAsk}</h3><PlayOrHost plays={view.way === "friends"} disabled={!live} onChange={() => (view.way === "friends" ? say({ t: "lead", plays: false }) : (willPlay(code), say({ t: "lead", plays: true })))} /></section>}
-        {early && (
+        {early && !view.battle && (
           <section>
             <h3>{t.pace}</h3>
             <Pace view={view} say={say} />
@@ -295,11 +296,11 @@ export function TvCard({ view }: { view: View }) {
   return <div class="card team-card tv-card"><h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>{view.screens ? view.muted && <p>{t.mutedWall}</p> : <div class="wall-window"><ScreenButton view={view} code={view.code} hint={view.apart ? t.tvMakesRoom : undefined} /></div>}</div>;
 }
 
-/** Before the start: whether the game moves on by itself, and when it shows the leaderboard. */
+/** Before the start: whether the game moves on by itself, and when it shows the leaderboard. A battle always does, and has none. */
 const Pace = ({ view, say }: { view: View; say: Live["say"] }) => (
   <>
     <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
-    {!view.battle && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
+    <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
   </>
 );
 

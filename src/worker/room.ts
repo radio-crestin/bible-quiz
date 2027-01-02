@@ -508,7 +508,7 @@ export class GameRoom extends LiveObject<Env> {
         if (!seat.id || !game.answer(seat.id, m.index, m.choice, now)) return;
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
         this.show(ws, now);
-        return this.closeIfDone(now) || this.tally();
+        return this.closeIfDone(now) || (game.state.battle?.heads ? this.tell(now) : this.tally()); // a rival on the map sees at once who was faster
       case "watched":
         if (!seat.role || game.state.phase !== "watch" || m.index !== game.state.index) return;
         this.sit(ws, { ...seat, watched: game.state.since });

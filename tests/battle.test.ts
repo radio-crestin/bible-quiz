@@ -423,13 +423,32 @@ describe("its questions", () => {
 });
 
 describe("its clock", () => {
-  test("where the host takes each step the answers wait for them, and what happens on the map goes on by itself", () => {
-    const game = begins(make("hall", { auto: false }), "ana", "dan");
+  test("it goes on by itself from its first moment to its last, alone, among friends and with a host, also where the quiz waits for one: there is nothing to press, and nobody can", () => {
+    for (const way of ["alone", "friends", "hall"] as const) {
+      const game = make(way, { auto: false });
+      (game.state.slides[0] as Question).showText = false; // one that a host would read aloud, and then go on
+      begins(game, ...(way === "alone" ? ["me"] : ["ana", "dan"]));
+      for (let n = 0; n < 3000 && game.state.phase !== "podium"; n++) {
+        const { phase, index, since, opensAt } = game.state;
+        for (const view of [told(game, undefined, "host"), told(game, undefined, "screen")]) expect([phase, view.next]).toEqual([phase, null]);
+        expect([phase, game.next(phase, index, since + 1)]).toEqual([phase, false]);
+        expect([phase, game.due! - Math.max(since, phase === "open" ? opensAt : 0) <= 31_000, told(game, [...game.players.keys()][0]!).slide?.text]).toEqual([phase, true, phase === "map" ? undefined : expect.anything()]);
+        step(game);
+      }
+      expect([way, its(game).over]).toEqual([way, true]);
+    }
+  });
+
+  test("whoever hosts it may hold it for a moment, and it goes on as soon as they let it", () => {
+    const game = begins(make("hall"), "ana", "dan");
     until(game, ({ state }) => state.phase === "open");
     answer(game, { ana: true });
-    expect([game.due, told(game, undefined, "host").next]).toEqual([null, "map"]);
-    expect(game.next("reveal", game.state.index, game.state.since + 10)).toBe(true);
-    expect([game.state.phase, game.due! > 0]).toEqual(["map", true]);
+    game.setAuto(false, game.state.since + 10);
+    expect(game.due).toBeNull();
+    game.setAuto(true, game.state.since + 60_000);
+    expect(game.due! <= game.state.since + 60_000).toBe(true);
+    step(game);
+    expect(game.state.phase).toBe("map");
   });
 
   test("alone, the time to choose stands still with the game", () => {
@@ -446,7 +465,7 @@ describe("its clock", () => {
   test("robots among themselves take little time, and a side that everybody left holds up nobody", () => {
     const game = war(make("alone"), "me");
     for (let n = 0; n < 200 && game.state.phase !== "podium"; n++) {
-      if (game.state.phase === "open" && !its(game).fight!.sides.includes(0)) expect(game.state.closesAt - game.state.opensAt).toBeLessThan(7000);
+      if (game.state.phase === "open" && !its(game).fight!.sides.includes(0)) expect(game.state.closesAt - game.state.opensAt).toBeLessThan(5500);
       step(game);
     }
     const two = begins(make(), "ana", "dan");

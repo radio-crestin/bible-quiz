@@ -378,7 +378,7 @@ describe("before a game", () => {
     await asksFor(page, "Which questions would you like?");
     await answer(page, "Surprise us!");
     await page.locator("#name").waitFor();
-    expect(await page.locator(".join .tag").innerText()).toBe("The Beginnings: 20 random questions"); // as many as Romania has regions
+    expect(await page.locator(".join .tag").innerText()).toBe("The Beginnings");
     expect(await page.evaluate(() => [localStorage.getItem("bq:country"), localStorage.getItem("bq:parts")])).toEqual(["RO", "b"]);
   }));
 

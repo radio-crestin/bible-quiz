@@ -14,6 +14,8 @@
 .land-map .flagged { fill: var(--c); } .land-map .flagged-edge { fill: none; stroke: #0b1a78; stroke-width: 30; stroke-linejoin: round; } .land-map .flagged, .land-map .flagged-edge { animation: shows .35s backwards; }
 .land-map .way, .land-map .way-edge { fill: none; stroke: var(--c); stroke-width: 15; stroke-linecap: round; stroke-dasharray: 1; animation: flies .7s var(--out) backwards; } .land-map .way-edge { stroke: var(--ink); stroke-width: 27; } @keyframes flies { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .land-map .tip { fill: var(--c); stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; animation: shows .2s .5s backwards; } @keyframes shows { from { opacity: 0; } }
+/* Alone there is no line at the foot of the page, as nobody presses anything to go on. */
+.play:not(:has(.mine-foot)) :is(.map-scene, .turn) { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 @media (forced-colors: active) { .land-map .region { stroke: CanvasText; } .land-map .gold { fill: Highlight; } }
 
 /* What each side has: its points, its towers, who leads, whose turn it is and who is out */

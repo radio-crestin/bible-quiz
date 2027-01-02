@@ -223,6 +223,7 @@ test("whoever is losing loses also when they leave: the others play on, and with
   const alone = await comes("Noah", { battle: "RO" }), [noah] = alone.sockets as [Phone];
   await pass(alone, 65_000);
   while (noah.views.at(-1)!.phase !== "open") await pass(alone, 1000);
+  await pass(alone, 1000); // the answers come a moment after the word that they do
   await says(alone, noah, { t: "answer", index: 0, choice: [1] });
   await drops(alone, noah);
   await pass(alone, 10 * 60_000);

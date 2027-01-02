@@ -7,7 +7,7 @@ import { attackFor, baseFor, conquer, emptyLand, fill, forAttack, forBase, forFr
 export const PICK_MS = 10_000; // how long a side has to choose a region
 const ROBOT_MS = [1100, 2400] as const; // and a robot, or a side that nobody is in now
 /** How long what just happened on the map stays, for all to see. */
-export const NEWS_MS = { start: 3600, base: 1500, marked: 800, won: 2600, none: 2400, attack: 2600, took: 3200, held: 2800, tower: 2600, fell: 5200, rebuilt: 2400, war: 3400, last: 3400, decided: 2600 } as const;
+export const NEWS_MS = { start: 3200, base: 1500, marked: 800, won: 2500, none: 2200, attack: 2400, took: 2900, held: 2500, tower: 2400, fell: 4800, rebuilt: 2200, war: 3200, last: 3200, decided: 2600 } as const;
 const CLAIMS = 6; // rounds in which free land is won by right answers; then the rest is shared out
 const ROUNDS = (sides: number) => (sides > 3 ? 4 : 6); // of the war
 /** A battle that lasts longer than this, as where a host leads each step, is in its last round with the next one. */

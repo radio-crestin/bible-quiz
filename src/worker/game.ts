@@ -34,11 +34,11 @@ const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each 
 const BOARD_MS = 6000;
 /** In a battle: the question alone is shorter, as who fights whom was told on the map already, and so is its answer. Explanations are read up to here, and a number is asked for no longer than this many seconds. */
 export const DUEL_READY_MS = 2600, DUEL_REVEAL_MS = 4800;
-const DUEL_READ_MS = 9000, NUMBER_S = 22, ROBOTS_REVEAL_MS = 3400;
+const DUEL_READ_MS = 9000, NUMBER_S = 22, ROBOTS_READY_MS = 1900, ROBOTS_REVEAL_MS = 3000;
 /** A robot knows the exact number so much more seldom than the right answer among some, as a person does: mostly it is only near. */
 const ROBOT_KNOWS = 0.3;
 /** With nobody but robots to answer, they take no longer than this. */
-const ROBOTS_MS = 6000;
+const ROBOTS_MS = 4500;
 const TRIES = 20; // while the next question of a battle has not come yet
 /** With fewer left than this, more questions are brought for a battle; and so many of each kind. */
 const LOW = { choice: 12, number: 7 }, MORE = { choice: 24, number: 16 };
@@ -185,9 +185,9 @@ export class Game {
     return this.led || this.waits || this.state.wall === true;
   }
 
-  /** Nothing goes on by itself but the questions, each with its own clock: whoever leads takes the other steps, or whoever plays alone. Online there is nobody to do it. */
+  /** Nothing goes on by itself but the questions, each with its own clock: whoever leads takes the other steps, or whoever plays alone. Online there is nobody to do it, and a battle always moves on by itself. */
   private get steps(): boolean {
-    return !this.state.auto && this.state.way !== "online";
+    return !this.state.auto && this.state.way !== "online" && !this.state.battle;
   }
 
   /** The same among friends, where whoever leads plays too. */
@@ -263,9 +263,9 @@ export class Game {
     this.turned = true;
   }
 
-  /** As a battle begins: the questions of its quiz come first, then those that were brought. What was asked stands in `slides`, one by one. */
+  /** As a battle begins: the questions of its quiz come first, each shown in words, as nobody reads one aloud and then presses on; then those that were brought. What was asked stands in `slides`, one by one. */
   private arms() {
-    const { slides, supply } = this.state, own = slides.filter((s): s is Question => s.type === "question"), of = new Set(own.map(keyOf)), others = (some: Question[] = []) => some.filter((q) => !of.has(keyOf(q)));
+    const { slides, supply } = this.state, own = slides.flatMap((s) => (s.type === "question" ? [{ ...s, showText: true }] : [])), of = new Set(own.map(keyOf)), others = (some: Question[] = []) => some.filter((q) => !of.has(keyOf(q)));
     this.state.supply = { quiz: slides, choice: [...own.filter((q) => q.typed !== "number"), ...others(supply?.choice)], number: [...own.filter((q) => q.typed === "number"), ...others(supply?.number)] };
     this.state.slides = [];
     this.turned = true;
@@ -645,10 +645,15 @@ export class Game {
 
   /** The host's button. `phase` and `index` are what they saw: a second press in a hurry changes nothing. */
   next(phase: Phase, index: number, now: number): boolean {
-    return phase === this.state.phase && index === this.state.index && !this.picks && this.step(now);
+    return phase === this.state.phase && index === this.state.index && !(this.flows && phase !== "watch") && this.step(now);
   }
 
-  /** The winners of a question are choosing their region: nobody takes that moment from them. */
+  /** A battle is on: each of its steps comes by itself, and nobody presses for it or past it. */
+  private get flows(): boolean {
+    return Boolean(this.state.battle?.land) && this.state.phase !== "podium";
+  }
+
+  /** Somebody is choosing their region. */
   private get picks(): boolean {
     return this.state.phase === "map" && this.state.battle?.pick !== undefined;
   }
@@ -857,7 +862,7 @@ export class Game {
   }
 
   private everyone(here: ReadonlySet<string>) {
-    return [...this.players.values()].filter((p) => p.robot === undefined).map((p) => ({ id: p.id, name: p.name, here: this.looks(p, here), gone: p.gone !== undefined || undefined, score: p.score, team: p.team }));
+    return [...this.players.values()].filter((p) => p.robot === undefined).map((p) => ({ id: p.id, name: p.name, here: this.looks(p, here), gone: p.gone !== undefined || undefined, score: this.scoreOf(p), team: p.team }));
   }
 
   /** The controls of whoever opened the game and plays in it, on another device than the one they play on: all that a host has, but no question or option before the players see it. */
@@ -968,13 +973,11 @@ export class Game {
   get nextStep(): View["next"] {
     const { phase } = this.state;
     if (phase === "lobby") return "start";
-    if (phase === "ready") return "options";
     if (phase === "watch" && this.slide?.type === "question") return "skip";
+    if (this.flows) return null;
+    if (phase === "ready") return "options";
     if (phase === "open") return "close";
     if (phase === "podium") return null;
-    if (this.picks) return null;
-    if (phase === "reveal" && this.state.battle) return "map";
-    if (phase === "map") return "slide"; // what comes after it is the battle's to say
     if (this.last) return "podium";
     return phase === "reveal" && this.ranks ? "board" : "slide";
   }
@@ -1098,12 +1101,12 @@ export class Game {
     const slide = this.slide;
     if (slide?.type !== "question") return;
     // A question read aloud waits for the host; one that is shown opens by itself.
-    this.state.opensAt = slide.type === "question" && (slide.showText || !this.led) ? now + this.readyMs : 0;
+    this.state.opensAt = slide.showText || !this.led || this.flows ? now + this.readyMs : 0;
     this.go("ready", now);
   }
 
   private get readyMs() {
-    return (this.state.battle ? DUEL_READY_MS : this.alone ? ALONE_READY_MS : READY_MS) + (this.file()?.kind === "picture" ? LOOK_MS : 0);
+    return (this.state.battle ? (this.peopleAnswer ? DUEL_READY_MS : ROBOTS_READY_MS) : this.alone ? ALONE_READY_MS : READY_MS) + (this.file()?.kind === "picture" ? LOOK_MS : 0);
   }
 
   private open(now: number) {
@@ -1193,8 +1196,7 @@ export class Game {
 
   private time(now: number) {
     // A question's own video is followed by the question, also where the host leads each step.
-    // And what happens on a battle's map goes on by itself also where a host leads each step: they stop at each answer.
-    const goes = this.moves || (((this.state.phase === "watch" && this.slide?.type === "question") || this.state.phase === "map") && !this.state.held);
+    const goes = this.moves || (this.state.phase === "watch" && this.slide?.type === "question" && !this.state.held);
     this.state.movesAt = goes && this.stay ? now + this.stay : 0;
   }
 

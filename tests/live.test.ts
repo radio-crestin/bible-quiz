@@ -327,7 +327,9 @@ describe.concurrent("a live game", () => {
       await together("open", index, ...all);
       expect(all.map((s) => [s.view!.total, s.view!.questions, s.view!.battle!.fight!.why])).toEqual(all.map(() => [0, 0, "claim"]));
       await Bun.sleep(Math.max(0, p1.view!.opensAt - Date.now()) + 50);
-      for (const s of [p1, p2]) s.answer(1);
+      p1.answer(1);
+      await p2.until((x) => x.view!.battle!.fight?.done?.some(({ side }) => side === p1.view!.me!.team) === true); // the other one has answered already, and nothing says what
+      p2.answer(1);
       await together("reveal", index, ...all);
       const right = screen.view!.slide!.correct!.join() === "1", was = screen.view!.teams!.map((team) => team.score);
       host.next();
