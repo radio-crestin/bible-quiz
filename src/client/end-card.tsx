@@ -23,7 +23,7 @@ const isMissing = (error: unknown) => error instanceof Failed && error.fault ===
 const by = (view: View, who: Me) => `${view.code}-${view.since} ${who.id}`;
 
 /** Keeps a finished game played alone with the account, as soon as there is one: also after signing in on its last page. */
-export function useKept(view: View) {
+function useKept(view: View) {
   const who = useWho(), [kept, setKept] = useState<boolean | null>(null), [failed, setFailed] = useState("");
   const keep = async () => {
     if (view.way !== "alone" || !who) return;
@@ -61,40 +61,21 @@ export function Moved({ rating: { from, to } }: { rating: Moved }) {
   );
 }
 
-/** At the end of a game played alone or online: one offer to whoever has no account; else where they stand among all, and that the game is kept. It stands in a window of its own; what it does for the player by itself, it does before anybody opens that. */
-export function EndCard({ view, score, kept: { who, kept, failed, keep }, onSign }: { view: View; score: number; kept: ReturnType<typeof useKept>; onSign: (ranked: boolean) => void }) {
-  const alone = view.way === "alone", board = useBoard(view.battle ? undefined : view.quizId), // a battle is won by regions, and is on no quiz's leaderboard
-    counts = board === true && score > 0, rating = view.me!.rating;
-  if (who === undefined || board === null || (!alone && !rating)) return null;
-  if (!who) return (
-    <section class="end-card">
-      <h2>{t.scoreAsk}</h2><p>{rating ? t.keepRating : counts ? t.endOffer : t.endOfferKept}</p>
-      <button type="button" class="btn" onClick={() => onSign(counts || Boolean(rating))}>{t.signIn}</button>
-      {counts && alone && <p class="fine">{fill(t.soloHalf, { half: num(countedAlone(score)), all: num(score) })}</p>}
-    </section>
-  );
-  return (
-    <section class="end-card">
-      {!rating && <h2>{t.placeMine}</h2>}
-      <Ranked key={who.id} view={view} who={who} counts={counts} />
-      {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => void keep()}>{t.again}</button></p>
-        : kept && <p class="fine" role="status"><Icon name="check" /> {t.soloKept} <a class="link" href="/results">{t.myResults}</a></p>}
-    </section>
-  );
-}
-
-/** Puts the game on the quiz's leaderboard, where it has one, and shows where its player stands among all who play online. Whoever's name never stood beside the words that it is shown there sees it so first; whoever took themselves off sees only the way back. */
-function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean }) {
-  const onTop = useOnTop(), rating = view.me!.rating;
+/**
+ * What the end of a game played alone or online does for whoever has an account, by itself and before they open anything: it keeps the game, puts it on the quiz's leaderboard, where it has one, and finds out where its player stands.
+ * `names`: their name never stood beside the words that it is shown there, so nothing is there yet.
+ */
+export function useEnding(view: View, score: number) {
+  const kept = useKept(view), { who } = kept, rating = view.me!.rating, alone = view.way === "alone", ends = alone || Boolean(rating); // with friends and in a hall nothing is kept, and nothing is asked for
+  const board = useBoard(ends && !view.battle ? view.quizId : undefined), counts = board === true && score > 0; // a battle is won by regions, and is on no quiz's leaderboard
   const [ladder, setLadder] = useState<Ladder | null>(null), [here, setHere] = useState(0), [names, setNames] = useState(false); // `here`: their place at this quiz
-  const [typed, setTyped] = useName(who.name || view.me!.name), name = nameOf(typed); // as they were called in the game, where an account has no name yet
   const { act, busy, failed } = useAct();
   const rank = async (name?: string) => {
-    const game = by(view, who);
+    const game = by(view, who!);
     if (counts && done().ranked !== game) {
       await call("POST", `/api/games/${view.code}/top`, { ...passOf(view.code, "player"), name }).catch((e) => { if (!isMissing(e)) throw e; }); // its room is gone: what is there already stays
       mark({ ranked: game });
-    } else if (name) await call("POST", `/api/me/name?of=${who.id}`, { name, top: true });
+    } else if (name) await call("POST", `/api/me/name?of=${who!.id}`, { name, top: true });
     if (name) {
       keepName(name);
       me.set({ ...me.value!, topName: name, name: me.value!.name || name });
@@ -111,17 +92,51 @@ function Ranked({ view, who, counts }: { view: View; who: Me; counts: boolean })
     if (me.value?.topName) await rank();
     else setNames(counts || Boolean(rating));
   };
-  useEffect(() => void act(start), []);
-  if (onTop === false) return <div><p>{t.topOff}</p><button type="button" class="btn quiet" disabled={busy} onClick={() => act(async () => (await setOnTop(true), await start()))}>{t.topBack}</button>{failed && <p class="error" role="alert">{failed}</p>}</div>;
+  const known = ends && board !== null;
+  useEffect(() => {
+    setLadder(null);
+    setHere(0);
+    setNames(false);
+    if (who && known) void act(start);
+  }, [who?.id, known]);
+  return { ...kept, known, counts, ladder, here, names, rank: (name: string) => act(() => rank(name)), again: () => act(start), back: () => act(async () => (await setOnTop(true), await start())), off: () => act(() => setOnTop(false)), busy, fault: failed };
+}
+type Ending = ReturnType<typeof useEnding>;
+
+/** One offer to whoever has no account; else where they stand among all, and that the game is kept. It stands in a window of its own. */
+export function EndCard({ view, score, ending, onSign }: { view: View; score: number; ending: Ending; onSign: (ranked: boolean) => void }) {
+  const { who, kept, failed, keep, known, counts } = ending, rating = view.me!.rating;
+  if (who === undefined || !known) return null;
+  if (!who) return (
+    <section class="end-card">
+      <h2>{t.scoreAsk}</h2><p>{rating ? t.keepRating : counts ? t.endOffer : t.endOfferKept}</p>
+      <button type="button" class="btn" onClick={() => onSign(counts || Boolean(rating))}>{t.signIn}</button>
+      {counts && view.way === "alone" && <p class="fine">{fill(t.soloHalf, { half: num(countedAlone(score)), all: num(score) })}</p>}
+    </section>
+  );
+  return (
+    <section class="end-card">
+      {!rating && <h2>{t.placeMine}</h2>}
+      <Ranked key={who.id} view={view} who={who} ending={ending} />
+      {failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => void keep()}>{t.again}</button></p>
+        : kept && <p class="fine" role="status"><Icon name="check" /> {t.soloKept} <a class="link" href="/results">{t.myResults}</a></p>}
+    </section>
+  );
+}
+
+/** Where its player stands, at this quiz and among all who play online. Whoever's name never stood beside the words that it is shown there sees it so first; whoever took themselves off sees only the way back. */
+function Ranked({ view, who, ending: { ladder, here, names, rank, again, back, off, busy, fault } }: { view: View; who: Me; ending: Ending }) {
+  const onTop = useOnTop(), [typed, setTyped] = useName(who.name || view.me!.name), name = nameOf(typed); // as they were called in the game, where an account has no name yet
+  if (onTop === false) return <div><p>{t.topOff}</p><button type="button" class="btn quiet" disabled={busy} onClick={back}>{t.topBack}</button>{fault && <p class="error" role="alert">{fault}</p>}</div>;
   if (names) return (
-    <form class="join" onSubmit={(e) => (e.preventDefault(), name && act(() => rank(name)))}>
+    <form class="join" onSubmit={(e) => (e.preventDefault(), name && void rank(name))}>
       <label for="name">{t.yourName}</label>
-      <NameField name={typed} onName={setTyped} wrong={failed} />
+      <NameField name={typed} onName={setTyped} wrong={fault} />
       <NameOnTop />
       <button type="submit" class="btn" disabled={busy || !name}>{t.nicknameDone}</button>
-      <button type="button" class="link" disabled={busy} onClick={() => act(() => setOnTop(false))}>{t.topNotMe}</button>
+      <button type="button" class="link" disabled={busy} onClick={off}>{t.topNotMe}</button>
     </form>
   );
-  if (!ladder) return failed ? <p class="error" role="alert">{failed} <button type="button" class="link" onClick={() => act(start)}>{t.again}</button></p> : null;
+  if (!ladder) return fault ? <p class="error" role="alert">{fault} <button type="button" class="link" onClick={again}>{t.again}</button></p> : null;
   return <div class="end-places">{here > 0 && <a class="btn quiet own-place" href={`/top/${view.quizId}`}><Icon name="cup" />{fill(t.placeHere, { place: place(here) })}</a>}{ladder.rungs.length > 0 && <Rank ladder={ladder} />}</div>;
 }

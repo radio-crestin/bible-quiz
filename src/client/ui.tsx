@@ -169,14 +169,12 @@ export const joinAddress = (code: string) => location.origin + address(`/${code}
 export const spaced = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** `onBack`: from a second screen in it, Escape goes to the one before instead of closing it. */
-/** `shown`: false where what is in it has work to do before anybody opens it. */
-export function Dialog({ shown = true, onClose, onBack, children, label }: { shown?: boolean; onClose: () => void; onBack?: () => void; children: ComponentChildren; label: string }) {
+export function Dialog({ onClose, onBack, children, label }: { onClose: () => void; onBack?: () => void; children: ComponentChildren; label: string }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!shown) return box.current?.close();
     box.current?.showModal();
     return hold(() => (box.current?.open ? box.current.close() : false));
-  }, [shown]);
+  }, []);
   return (
     <dialog ref={box} aria-label={label} onClose={onClose} onCancel={(e) => onBack && (e.preventDefault(), onBack())} onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
       <div class="dialog-in">

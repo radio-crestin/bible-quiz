@@ -1036,6 +1036,7 @@ describe("in a game", () => {
   };
   /** One of the windows behind the button at the end. */
   const more = async (page: Page, name: string) => { await button(page, "More").click(); await page.locator(".end-more .pick", { hasText: name }).dispatchEvent("click"); };
+  const onBoard = async (board: () => Promise<any[]>) => { for (let i = 0; i < 80 && !(await board()).length; i++) await Bun.sleep(100); };
   const closes = (page: Page) => page.locator("dialog[open] .dialog-close").dispatchEvent("click");
   const over = (page: Page, as = "done") => page.evaluate((value) => localStorage.setItem("bq:opinion", value), as === "done" ? '{"at":2,"games":[]}' : as); // the two questions are behind them
   const startsAlone = async (page: Page, quizId: string) => {
@@ -1142,7 +1143,7 @@ describe("in a game", () => {
     await closes(page);
     await button(page, "Play again").click();
     await plays(page);
-    await card.locator(".own-place").waitFor({ state: "attached" }); // it is there by itself, before anybody looks
+    await onBoard(board); // by itself: nobody opened anything
     expect((await board()).map((r) => r.name)).toEqual(["Clever Fox"]);
     // A page whose sign-in ended meanwhile, as in another window, removes nothing and says so.
     await page.goto(`${SITE}/en/top/${quizId}`);
@@ -1240,7 +1241,7 @@ describe("in a game", () => {
     await page.getByText("You'll be displayed on the leaderboard as Old Oak.").waitFor();
     await answer(page, "Just me");
     await plays(page);
-    await end(page).locator(".own-place").waitFor({ state: "attached" });
+    await onBoard(board);
     const [row, ...more] = await board();
     expect([row.name, row.score <= 500, more]).toEqual(["Old Oak", true, []]);
   })), 60_000);

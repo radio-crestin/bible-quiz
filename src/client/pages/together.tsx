@@ -29,7 +29,7 @@ import { NextOnes } from "../next";
 import { useNextGame } from "../next-game";
 import { SuggestedCount, Suggestions } from "../suggested";
 import { go, useHold } from "../route";
-import { EndCard, Moved, useKept } from "../end-card";
+import { EndCard, Moved, useEnding } from "../end-card";
 import type { useOpinion } from "../opinion";
 import { ENJOY_MS } from "../pace";
 import { Pick as Choice } from "../start";
@@ -337,15 +337,15 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
   const waiting = useSuspense(view);
   useEffect(() => void (byLink && !waiting && played()), [waiting]);
   useEffect(() => void (view.quizId && keepPlayed(view.quizId)), []);
-  const [ending] = useState(() => endOf(code)), others = alone && isRandom(view.quizId ?? ""); // `others`: the next game asks others, and goes by what they knew in this one
-  const kept = useKept(view), [signs, setSigns] = useState(""); // with these words
+  const [level] = useState(() => endOf(code)), others = alone && isRandom(view.quizId ?? ""); // `others`: the next game asks others, and goes by what they knew in this one
+  const ending = useEnding(view, me.score), { who } = ending, [signs, setSigns] = useState(""); // with these words
   const [at, setAt] = useState<"more" | "place" | "others" | null>(() => (sessionStorage.getItem(SIGNS) === game ? "place" : null));
   const close = () => (sessionStorage.removeItem(SIGNS), setAt(null));
-  useEffect(() => void (kept.who && sessionStorage.removeItem(SIGNS)), [kept.who?.id]); // they are back, and it is open: once
-  useHold(signs !== "" && kept.who === null, () => setSigns(""));
+  useEffect(() => void (who && sessionStorage.removeItem(SIGNS)), [who?.id]); // they are back, and it is open: once
+  useHold(signs !== "" && who === null, () => setSigns(""));
   if (waiting) return <Suspense view={view} />;
   if (nextGame.signs) return nextGame.signs;
-  if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
+  if (signs && who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
   const map = view.battle?.land && mapWon(view, me), went = online && me.rating ? howItWent(me.score, me.rating) : null;
   const again = () => (others ? act(() => changeGame(code, view.quizId!)) : say({ t: "again" }));
   /** From the window with the rest: it closes, and the one thing that was pressed comes. */
@@ -354,7 +354,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
     <div class="end-acts">
       {online ? <Rematch view={view} me={me} /> : takes ? <button type="button" class="btn big" disabled={!live} onClick={nextGame.open}><Icon name="play" />{t.pickNext}<SuggestedCount view={view} /></button>
         : me.leads ? <>
-          {others && ending && (ending.harder !== 0 || ending.missed > 0) && <p class="next-asks">{ending.harder > 0 ? t.nextHarder : ending.harder < 0 ? t.nextEasier : ""} {ending.missed > 0 && t.missedBack}</p>}
+          {others && level && (level.harder !== 0 || level.missed > 0) && <p class="next-asks">{level.harder > 0 ? t.nextHarder : level.harder < 0 ? t.nextEasier : ""} {level.missed > 0 && t.missedBack}</p>}
           {others && failed && <p class="error" role="alert">{failed}</p>}
           <button type="button" class="btn big" disabled={!live} onClick={() => (alone ? opinion.first(() => void again()) : void again())}><Icon name="play" />{t.playAgain}</button>
         </> : <>
@@ -374,7 +374,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
         <Dialog label={t.endMore} onClose={close}>
           <div class="end-more">
             <h2>{t.endMore}</h2>
-            {kept.who !== undefined && (alone || (online && me.rating)) && <Choice icon="cup" title={kept.who ? t.placeMine : t.scoreAsk} onClick={() => setAt("place")} />}
+            {who !== undefined && (alone || (online && me.rating)) && <Choice icon="cup" title={who ? t.placeMine : t.scoreAsk} onClick={() => setAt("place")} />}
             {takes && <Choice icon="again" title={t.playAgain} onClick={does(again)} />}
             {alone && <Choice icon="list" title={t.pickAnother} onClick={does(() => opinion.first(nextGame.open))} />}
             {online && <Choice icon="list" title={t.otherGame} onClick={does(() => opinion.first(() => setAt("others")))} />}
@@ -386,7 +386,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
         </Dialog>
       )}
       {at === "others" && <Dialog label={online ? t.otherGame : t.suggestNext} onClose={close}><div class="end-others"><Others view={view} me={me} say={say} /></div></Dialog>}
-      {(alone || online) && <Dialog shown={at === "place"} label={kept.who ? t.placeMine : t.scoreAsk} onClose={close}><EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => (sessionStorage.setItem(SIGNS, game), setSigns(ranked ? t.endSign : t.endSignKept))} /></Dialog>}
+      {at === "place" && <Dialog label={who ? t.placeMine : t.scoreAsk} onClose={close}><EndCard view={view} score={me.score} ending={ending} onSign={(ranked) => (sessionStorage.setItem(SIGNS, game), setSigns(ranked ? t.endSign : t.endSignKept))} /></Dialog>}
       {byLink && !me.leads && !opinion.due && <InstallOffer after={ENJOY_MS} />}
       {nextGame.window}
     </>
