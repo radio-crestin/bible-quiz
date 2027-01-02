@@ -117,7 +117,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, theme: t.asksTheme, list: t.allQuizzes, change: t.gameSettings, country: t.whichMap }[at];
   const about = !parts || parts.length === EVERY.length ? t.wholeBible : parts.length > 2 ? pick(partsTitle(parts), lang.value) : parts.map((part) => pick(partName(part), lang.value)).join(", ");
   const toSet = () => on(!map ? "parts" : quiz ? "country" : "change");
-  // Alone comes first for a certain quiz, as its leaderboard says how that went; questions at random are played with others.
+  // Alone comes first for a certain quiz, as its leaderboard says how that went; questions at random are played with others. No answer stands out: whoever plays presses one.
   const alone = answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"));
   const body = (
     <div key={at} class="way-asks" aria-busy={busy}>

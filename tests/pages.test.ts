@@ -54,6 +54,8 @@ async function callMe(page: Page, name: string) {
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** On the way into a game: waits for the screen that asks this, and answers it, which goes on by itself. */
 const answer = (page: Page, what: string) => page.locator(".pick").filter({ hasText: what }).dispatchEvent("click"); // in a window this browser lays them under the page
+/** Whether every answer looks like the others: none of them is highlighted. */
+const alike = (page: Page) => page.evaluate(() => new Set([...document.querySelectorAll(".pick")].map((one) => `${one.className.trim()} ${one.getAttribute("aria-pressed")} ${getComputedStyle(one).backgroundColor}`)).size === 1);
 const asksFor = async (page: Page, question: string) => {
   await page.locator(".asks-now").filter({ hasText: question }).waitFor();
   await Bun.sleep(450); // no person has read it sooner, and until then a press is taken for the second one of a double tap
@@ -244,8 +246,8 @@ describe("before a game", () => {
     expect([await called(page), await onTop()]).toEqual([dan, dan]); // by the answer of whoever used this computer before, nobody is hidden
   }));
 
-  test("a quiz that was picked asks which game and who with, and nothing else; no answer stands out, whatever was chosen last", () => visit(async (page) => {
-    for (const time of [1, 2]) {
+  test("a quiz that was picked asks which game and who with, and nothing else; no answer stands out, not even what somebody chose last, and nothing starts until one is pressed", () => visit(async (page) => {
+    for (const again of [false, true]) {
       await page.goto(`${SITE}/quizzes`);
       await page.locator(".covers .cover").first().click();
       await asksFor(page, "What would you like to play?");
@@ -253,7 +255,9 @@ describe("before a game", () => {
       await answer(page, "Quiz for points");
       await asksFor(page, "Who are you playing with?");
       expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Just me", "With players online", "With my friends"]);
-      expect([time, await page.locator(".pick").evaluateAll((all) => new Set(all.map((one) => `${one.className} ${getComputedStyle(one).backgroundColor}`)).size)]).toEqual([time, 1]);
+      expect(await alike(page)).toBe(true);
+      if (again) await Bun.sleep(1500); // long enough for a game that started by itself
+      expect([new URL(page.url()).pathname, await page.locator(".asks-now").innerText()]).toEqual(["/en/quizzes", "Who are you playing with?"]);
       await answer(page, "With my friends");
       await page.locator("#name").waitFor();
       await page.fill("#name", "Ana");
@@ -278,7 +282,7 @@ describe("before a game", () => {
     for (const name of ["The Life of Jesus", "Heroes and Kings"]) await page.locator(".cat", { hasText: name }).dispatchEvent("click");
     await page.locator(".cats-on").dispatchEvent("click");
     await asksFor(page, "Who are you playing with?");
-    expect(await page.locator(".pick b").allInnerTexts()).toEqual(["With players online", "With my friends", "Just me"]);
+    expect([await page.locator(".pick b").allInnerTexts(), await alike(page)]).toEqual([["With players online", "With my friends", "Just me"], true]);
     await button(page, "Settings").dispatchEvent("click"); // a map that no other test waits on
     await asksFor(page, "Game settings");
     expect(await page.locator(".pick").last().innerText()).toMatch(/^Categories\s+Heroes and Kings, The Life of Jesus$/);
@@ -323,7 +327,7 @@ describe("before a game", () => {
     await toWho(page, "Win the map", ["The Beginnings"]);
     await answer(page, "With my friends");
     await asksFor(page, "Pick a quiz");
-    expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Surprise questions", "I have a topic in mind", "A ready-made quiz"]);
+    expect([await page.locator(".pick b").allInnerTexts(), await alike(page)]).toEqual([["Surprise questions", "I have a topic in mind", "A ready-made quiz"], true]);
     await answer(page, "Surprise questions");
     await page.locator("#name").waitFor();
     expect(await page.locator(".join").innerText()).not.toMatch(/random|Beginnings/); // nobody has to know what, or how many
@@ -3058,15 +3062,20 @@ describe("a picture or a video of a question", () => {
   })));
 });
 
-test("the end of the first page has the three smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
+test("the end of the first page has short links in two groups, what to do and then the papers, and not the site's name again", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");
   await links.first().waitFor();
-  expect(await links.allInnerTexts()).toEqual(["All quizzes", "Create a quiz with ChatGPT or Claude", "Privacy policy"]);
-  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
+  expect(await page.locator("footer .foot-links").evaluateAll((groups) => groups.map((g) => [...g.querySelectorAll("a")].filter((a) => !a.href.includes("github")).map((a) => a.textContent)))).toEqual([["Quizzes", "ChatGPT and Claude"], ["Privacy", "Terms"]]);
+  expect(await page.locator("footer .logo").count()).toBe(0);
+  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"], ["/terms", "Terms of use"]] as const) {
     expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
+  await page.evaluate(() => dispatchEvent(new Event("beforeinstallprompt"))); // the browser can install it: one link more
+  await page.locator("footer .get-app").waitFor();
+  await page.locator("footer .foot-links").first().locator(".get-app").click();
+  await page.locator("dialog .install").waitFor();
 }));
 
 test("eBiblia's site has no footer, not even before the script runs; its account page has the privacy policy and the terms, signed in or not", () => visit(async (page) => {
@@ -3171,7 +3180,7 @@ test("the link of somebody named to look after a domain says, once it is over, t
 
 test("the end of the first page leads to the code by GitHub's name and mark, in both languages, and only once everyone can open it", async () => {
   const code = "https://github.com/radio-crestin/bible-quiz";
-  for (const [url, language, words] of [[code, "en", "Open source on GitHub"], [code, "ro", "Cod open source pe GitHub"], [null, "en", ""]] as const)
+  for (const [url, language, words] of [[code, "en", "GitHub"], [code, "ro", "GitHub"], [null, "en", ""]] as const)
     await visit(async (page) => {
       let asked = 0;
       await page.route(/\/source$/, (route) => (asked++, route.fulfill({ contentType: "application/json", body: JSON.stringify({ url }) }))); // the site's answer; that it asks GitHub is in source.test.ts
