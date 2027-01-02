@@ -48,7 +48,7 @@ export function LandMap({ shapes, owners, castles, gold = [], mine, fresh = [], 
   };
   const keys = (r: number) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") (e.preventDefault(), onTake!(r)); };
   return (
-    <svg ref={svg} class={`land-map ${gold.length ? "picks" : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
+    <svg ref={svg} class={`land-map ${gold.length ? "picks" : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={onTake && tap}>
       <g class="under" transform="translate(0 14)">{regions.map(({ d }, r) => <path key={r} d={d} />)}</g>
       {regions.map(({ d }, r) => {
         const owner = owners?.[r] ?? FREE, free = gold.includes(r);

@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { expo } from "../app/app.json";
+import { screen } from "../scripts/beside";
 import { SETTINGS } from "../src/settings";
 import { APP, APP_LINKS, APP_SCHEME, FROM_APP } from "../src/shared/app";
 import site from "../src/worker/index";
@@ -84,4 +85,15 @@ test("a sentence with a robot's sign in it gives its words to the element around
     console.log(JSON.stringify(["Nobody was right", signed("Ana") + " won Cluj from " + signed("Dan") + "!"].map((text) => signs(text).filter(Boolean).map((one) => (typeof one === "string" ? one : one.props?.class)))));`;
   const { stdout, stderr } = Bun.spawnSync([process.execPath, "-e", code], { cwd: join(import.meta.dir, "..") });
   expect([String(stdout).trim(), String(stderr)]).toEqual([JSON.stringify([["Nobody was right"], ["signed", " won Cluj from ", "signed", "!"]]), ""]);
+});
+
+test("a picture of a page beside the website's can be made on any Android phone: the browser takes only whole points for its bars", () => {
+  const bars = (top: number, bottom: number, high: number) => `type=statusBars mType=1 mFrame=[0,0] frame=[0,0][1080,${top}] visible=true\n type=navigationBars frame=[0,${high - bottom}][1080,${high}] visible=true`;
+  expect(screen("Physical size: 1080x2400\n", "Physical density: 420\n", bars(128, 63, 2400))).toEqual({ wide: 1080 / 2.625, high: 2400 / 2.625, dots: 2.625, top: 49, bottom: 24 });
+  for (const density of [240, 280, 320, 360, 400, 420, 440, 480, 560, 640]) {
+    const its = screen("Physical size: 1440x3120\nOverride size: 1080x2340\n", `Physical density: 560\nOverride density: ${density}\n`, bars(101, 47, 2340)), exact = [101, 47].map((one) => (one * 160) / density);
+    expect([its.top, its.bottom].map((one, n) => Number.isInteger(one) && Math.abs(one - exact[n]!) <= 0.5)).toEqual([true, true]);
+  }
+  const top = (said: string) => screen("Physical size: 1080x2400\n", "Physical density: 420\n", said).top, camera = (frame: string) => `\n type=displayCutout frame=${frame} visible=true`;
+  expect([top(""), top(bars(136, 63, 2400) + camera("[0,0][1080,171]")), top(bars(136, 63, 2400) + camera("[0,0][53,2400]") + camera("[1027,0][1080,2400]"))]).toEqual([0, 65, 52]); // a camera lower than the bar; the sides of a bent screen
 });

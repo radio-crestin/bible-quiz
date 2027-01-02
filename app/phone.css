@@ -5,3 +5,7 @@
 .top:has(.code-key) .language { margin-left: 0; }
 /* The sign of a robot stands as low as its name: on a phone a shape among words stands on their line, whatever "vertical-align" says. */
 .signed > .icon { transform: translateY(.12em); }
+/* The one line in it keeps its own width while the box grows or shrinks to that. */
+.fits { display: flex; } .fits > * { flex: none; }
+/* With many games to go on with, the ground behind the way to start one reaches under what comes after it, and not over it. */
+.home-band:has(.my-games li:nth-child(3)) :is(.own-game, .crowd) { position: relative; z-index: 1; }
