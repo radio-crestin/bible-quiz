@@ -169,7 +169,7 @@ const camel = (name: string) => name.replace(/-(\w)/g, (_, c: string) => c.toUpp
 const PLACE: Record<string, string> = { start: "flex-start", end: "flex-end", left: "flex-start", right: "flex-end", normal: "stretch", "flex-start": "flex-start", "flex-end": "flex-end", center: "center", stretch: "stretch", baseline: "baseline", "space-between": "space-between", "space-around": "space-around", "space-evenly": "space-evenly" };
 const place = (value: string) => PLACE[value.replace(/^(un)?safe /, "")];
 /** All that is passed on from an element to what is in it, wherever it is not said again. */
-const HANDED = ["color", "fontFamily", "fontWeight", "fontSize", "lineHeight", "textAlign", "letterSpacing", "fontVariant", "fontStyle", "textShadowColor", "textShadowOffset", "textShadowRadius", "textWrap"];
+const HANDED = ["color", "fontFamily", "fontWeight", "fontSize", "lineHeight", "textAlign", "letterSpacing", "fontVariant", "fontStyle", "textShadowColor", "textShadowOffset", "textShadowRadius", "textWrap", "whiteSpace"];
 
 /** A value with what its names stand for. Null: one of them stands for nothing here. */
 function told(value: string, vars: Record<string, string>, deep = 0): string | null {
@@ -326,7 +326,7 @@ class Reading {
         for (const [way, how] of [["x", name === "overflow-y" ? undefined : x], ["y", name === "overflow-x" ? undefined : name === "overflow-y" ? x : y]] as const) {
           if (how === "auto" || how === "scroll") this.look.scroll = way;
           else if (how && this.look.scroll === way) delete this.look.scroll;
-          if (how === "hidden" || how === "clip") box.overflow = "hidden";
+          if (how === "hidden" || how === "clip") (box.overflow = "hidden"), (this.its.clips = how === "clip" && way === "x" ? "yes" : undefined);
           else if (how === "visible") delete box.overflow;
         }
         return;
@@ -386,7 +386,7 @@ class Reading {
         if (colour || value === "none") Object.assign(text, { textShadowColor: colour ?? "transparent", textShadowOffset: { width: x, height: y }, textShadowRadius: colour ? blur || 0.01 : 0 });
         return;
       }
-      case "white-space": if (value === "nowrap") this.look.lines = 1; else delete this.look.lines; return;
+      case "white-space": text.whiteSpace = value; return;
       case "-webkit-line-clamp": this.look.lines = Number(value) || undefined; return;
       // A part of a drawing.
       case "fill": case "stroke": (this.look.paint ??= {})[name] = value; return;
@@ -571,6 +571,7 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
     const row = !/^column/.test(reading.direction ?? "row");
     look.row = row;
     Object.assign(box, { flexDirection: reading.direction ?? "row", ...(reading.wrap && reading.wrap !== "nowrap" && { flexWrap: reading.wrap, alignContent: "stretch" }), ...(its["align-items"] && { alignItems: its["align-items"] }), ...(its["justify-content"] && { justifyContent: its["justify-content"] }), ...(its["align-content"] && { alignContent: its["align-content"] }) });
+    if (row && its.clips && box.overflow) box.overflow = "scroll"; // cut off at the edge, but as wide as it is: a phone else makes it as narrow as the row
   } else if (mode === "grid") {
     const tracks = reading.tracks ? tracksOf(reading.tracks, reading) : [];
     if (reading.lines && words(reading.lines).every((one) => /^(minmax\(0, ?)?1fr\)?$/.test(one))) look.shares = true;
@@ -633,7 +634,8 @@ function done(reading: Reading, node: Node, base: Env, pseudo?: string): { env: 
   for (const name of HANDED) if (text[name] !== undefined) handed[name] = text[name];
   if (its.sticks && typeof box.bottom === "number" && !inWindow(node)) { look.sticks = box.bottom; if (typeof box.top === "number") look.sticksUp = box.top; }
   if (its.sticks) delete box.bottom, delete box.top;
-  const { textWrap, ...letters } = { ...handed, ...text }, { dots } = node.world.screen;
+  const { textWrap, whiteSpace, ...letters } = { ...handed, ...text }, { dots } = node.world.screen;
+  if (whiteSpace === "nowrap") look.lines ??= 1;
   if (textWrap === "balance") look.even = true;
   if (dots) for (const name of ["fontSize", "lineHeight"]) letters[name] = Math.round(letters[name] * dots) / dots - 0.001;
   look.text = letters;
