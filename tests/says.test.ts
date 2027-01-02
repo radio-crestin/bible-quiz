@@ -7,6 +7,7 @@ const played = { localStorage: { getItem: () => null, setItem: nothing, removeIt
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const { mapSays } = await import("../src/client/battle");
+(await import("../src/client/words")).lang.set("ro"); // another test of the same run may have left it in English
 afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const shapes = { w: 1, h: 1, regions: [{ name: "Alba și Sibiu", d: "", at: [0, 0], room: 1 }] } as never;

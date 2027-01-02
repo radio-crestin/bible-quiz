@@ -126,7 +126,7 @@ export function Play({ code }: { code: string }) {
             <p>{t.youAreIn}</p>
             <h1 class="who-am-i pop">{me.name}</h1>
             {me.team !== undefined && !view.battle?.alone && <TeamTag view={view} n={me.team} />}
-            <p>{view.phase === "podium" ? t.nextGame : t.fromNext}</p>
+            <p>{view.timeUp ? t.timeUp : view.phase === "podium" ? t.nextGame : t.fromNext}</p>
             {view.teams && <TeamStanding view={view} me={me} />}
             {view.phase === "podium" && <Suggested view={view} me={me} say={game.say} />}
           </main>

@@ -241,7 +241,7 @@ export function Notice({ title, corner, children }: { title: string; /** What st
 }
 
 /** At the address of a game that is over for good. */
-export const GameOver = ({ corner }: { corner?: ComponentChildren }) => <Notice title={t.goneTitle} corner={corner}><p>{t.goneBody}</p><a class="btn big" href="/play">{t.newGame}</a></Notice>;
+export const GameOver = ({ corner }: { corner?: ComponentChildren }) => <Notice title={whole(t.goneTitle)} corner={corner}><p>{t.goneBody}</p><a class="btn big" href="/play">{t.newGame}</a></Notice>;
 /** Where whoever leaves a game comes back to it: nothing else leads there. */
 export const GameAddress = ({ path }: { path: string }) => <strong class="game-address">{location.host}{address(path)}</strong>;
 

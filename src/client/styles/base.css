@@ -274,4 +274,4 @@ input[type="range"]::-moz-range-track { height: 10px; border-radius: 99px; backg
 .report-kept { position: fixed; z-index: 9; top: calc(74px + env(safe-area-inset-top)); left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 24px); padding: 8px 18px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 700; text-align: center; pointer-events: none; animation: rise .3s var(--out); }
 
 /* Where a game that somebody leaves is found again, whole also on a small phone; and why one ended after its hour. */
-.game-address { overflow-wrap: anywhere; user-select: all; } .time-up { font-weight: 700; text-align: center; text-wrap: balance; }
+.game-address { overflow-wrap: anywhere; user-select: all; } .time-up { font-weight: 700; text-wrap: balance; }
