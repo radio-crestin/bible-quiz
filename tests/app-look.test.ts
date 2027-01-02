@@ -150,7 +150,7 @@ test("on the first page no card of the fan reaches the button, on any screen, an
 });
 
 test("the card that the mouse chooses in the fan: each in its turn, the one that shows from behind too, and never two in turns under a mouse that stays", () => {
-  const go = (...all: [places: number[], seen?: number, still?: boolean][]) => all.reduce<Chosen[]>((now, [places, seen, still = true]) => [...now, choose(now.at(-1) ?? {}, { places, seen }, still)], []).map(({ card }) => card);
+  const go = (...all: [places: number[], seen?: number, still?: boolean, far?: boolean][]) => all.reduce<Chosen[]>((now, [places, seen, still, far]) => [...now, choose(now.at(-1) ?? {}, { places, seen }, still ?? true, far)], []).map(({ card }) => card);
   expect(go([[1, 0], 1], [[2, 1, 0], 2], [[3, 2, 1], 3])).toEqual([1, 2, 3]);
   expect(go([[2, 1], 2], [[1, 0], 2], [[0], 1])).toEqual([2, 1, 0]); // outwards, where the one that moved lies over the next
   // On its name it moves away, and another shows there: it stays chosen, however much the mouse trembles.
@@ -158,6 +158,7 @@ test("the card that the mouse chooses in the fan: each in its turn, the one that
   // From the card itself down to the one behind it: that one, also when the first lies over it again.
   expect(go([[2, 1], 2, false], [[2, 1], 2], [[2, 1], 1], [[2, 1], 1, false], [[2, 1], 2], [[2, 1], 2])).toEqual([2, 2, 1, 1, 1, 1]);
   expect(go([[2, 1], 2], [[2, 1], 2], [[2, 1], 1], [[2], 2])).toEqual([2, 2, 1, 2]);
+  expect(go([[2, 1], 2], [[1], 1], [[2, 1], 2, true, false], [[1], 1, true, false], [[2, 1], 2])).toEqual([2, 1, 1, 1, 2]); // at the edge of both: one change, and no more until it has really moved
   expect(go([[2], 2], [[], 2], [[], undefined])).toEqual([2, 2, undefined]); // on what stands out of the hand, then away
 });
 

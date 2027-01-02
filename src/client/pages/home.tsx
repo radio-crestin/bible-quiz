@@ -24,7 +24,9 @@ const CARDS: [subject: string, name: Text][] = [
 ];
 const PICTURES_MS = 900;
 /** How long a chosen card takes to its place (home.css). */
-const MOVES_MS = 320;
+const MOVES_MS = 450;
+/** A mouse that has moved by less, in pixels, since it chose a card only trembles. */
+const TREMBLES = 8;
 /** They open as in a hand (home.css), once their pictures are there, or after a moment without them. */
 function Cards() {
   const [held, setHeld] = useState(typeof Image !== "undefined");
@@ -34,12 +36,13 @@ function Cards() {
     void Promise.all(CARDS.map(([subject]) => { const picture = new Image(); picture.src = pictureOf(`rc-${subject}-1`)!; return picture.decode?.().catch(() => {}); })).then(open);
     return () => clearTimeout(late);
   }, []);
-  const [up, setUp] = useState<number>(), chosen = useRef<Chosen & { at: number }>({ at: 0 });
-  const take = (next: Chosen) => { const { card, at } = chosen.current; chosen.current = { ...next, at: next.card === card ? at : Date.now() }; setUp(next.card); };
+  const [up, setUp] = useState<number>(), chosen = useRef<Chosen & { at: number; x: number; y: number }>({ at: 0, x: 0, y: 0 });
+  const take = (next: Chosen, x = 0, y = 0) => { const last = chosen.current; chosen.current = next.card === last.card ? { ...next, at: last.at, x: last.x, y: last.y } : { ...next, at: Date.now(), x, y }; setUp(next.card); };
   const look = (e: PointerEvent & { currentTarget: HTMLElement }) => {
     if (e.pointerType !== "mouse") return;
     const cards = [...e.currentTarget.children], under = document.elementsFromPoint(e.clientX, e.clientY), seen = under.find((one) => one.matches(".fan a"))?.parentElement;
-    take(choose(chosen.current, { places: under.map((one) => cards.indexOf(one)).filter((i) => i >= 0), seen: seen ? cards.indexOf(seen) : undefined }, Date.now() - chosen.current.at > MOVES_MS));
+    const { at, x, y } = chosen.current;
+    take(choose(chosen.current, { places: under.map((one) => cards.indexOf(one)).filter((i) => i >= 0), seen: seen ? cards.indexOf(seen) : undefined }, Date.now() - at > MOVES_MS, Math.hypot(e.clientX - x, e.clientY - y) > TREMBLES), e.clientX, e.clientY);
   };
   /** A click is for the chosen card, also where another one shows. */
   const press = (e: MouseEvent & { currentTarget: HTMLElement }) => {

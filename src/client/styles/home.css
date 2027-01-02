@@ -12,13 +12,13 @@
 .fan.held { opacity: 0; } .fan.held, .fan.held li { animation: none; }
 .fan a { display: flex; flex-direction: column; height: 100%; padding: calc(var(--h) * .019); border-radius: calc(var(--h) * .076); background: #fff; color: var(--ink); box-shadow: 0 calc(var(--h) * .03) 0 #0a1a78, 0 calc(var(--h) * .07) calc(var(--h) * .11) #0006; font: 800 max(13px, calc(var(--h) * .066))/1.1 var(--loud); text-decoration: none; transition: transform .32s cubic-bezier(.3, 1.5, .5, 1); }
 .fan .picture { flex: 1; min-height: 0; width: 100%; height: auto; border-radius: calc(var(--h) * .057); object-fit: cover; } .fan b { display: grid; place-items: center; min-height: calc(var(--h) * .22); font-weight: inherit; text-wrap: balance; }
-/* The card that the mouse has chosen (.up, hand.ts), and no other, moves level to its own side (--side; the middle one only up), just far enough for its name to be read (--slide, and never past the edge of the screen: --half is how far the hand reaches to each side), and up, so that the name of the one behind it shows (--rise), all in card heights. It stays under the card that lies over it. The hand lies lower by what the title needs then. */
+/* The card that the mouse has chosen (.up, hand.ts), and no other, moves level to its own side (--side; the middle one only up), just far enough for its name to be read (--slide, and never past the edge of the screen: --half is how far the hand reaches to each side), and a little up, so that more of the one behind it shows (--rise), all in card heights. It stays under the card that lies over it. The hand lies lower by what the title needs then. */
 @media (hover: hover) {
-  .home-band { --slide: .57; --half: .95; --rise: .12; --wide: min(25vw, 36dvh); } .home-band > .fan { margin-top: calc(12px + max(0px, var(--rise) * var(--h) - 16px)); } .fan li { cursor: pointer; }
-  .fan a { --by: clamp(0px, calc(50vw - var(--half) * var(--h)), calc(var(--slide) * var(--h))); --up: calc(var(--rise) * var(--h)); --side: clamp(-1, var(--k), 1); --lean: calc(var(--k) * var(--step)); }
+  .home-band { --slide: .57; --half: .95; --rise: .06; --wide: min(25vw, 36dvh); } .home-band > .fan { margin-top: calc(12px + max(0px, var(--rise) * var(--h) - 16px)); } .fan li { cursor: pointer; }
+  .fan a { --by: clamp(0px, calc(50vw - var(--half) * var(--h)), calc(var(--slide) * var(--h))); --up: calc(var(--rise) * var(--h)); --side: clamp(-1, var(--k), 1); --lean: calc(var(--k) * var(--step)); transition: transform .45s cubic-bezier(.3, 0, .2, 1); will-change: transform; }
   .fan li.up a { transform: translate(calc(var(--by) * var(--side) * cos(var(--lean)) - var(--up) * sin(var(--lean))), calc(var(--by) * var(--side) * -1 * sin(var(--lean)) - var(--up) * cos(var(--lean)))); }
 }
-@media (hover: hover) and (min-width: 760px) { .home-band { --slide: .335; --half: 1.64; --rise: .18; } }
+@media (hover: hover) and (min-width: 760px) { .home-band { --slide: .335; --half: 1.64; --rise: .09; } }
 @media (hover: hover) and (max-height: 520px) { .home-band { --rise: .03; } }
 .fan li:has(a:focus-visible) { z-index: 9; } .fan a:active { transform: translateY(-2%) scale(1.02); } .fan a:focus-visible { outline: 4px solid var(--gold); outline-offset: 2px; }
 .home-band > .play-now { position: relative; z-index: 1; width: min(326px, 100%); margin-block: 4px 8px; } .play-now .btn { width: 100%; } .play-now .huge { min-height: 88px; padding-inline: 0; border-radius: 22px; font-size: 2.15rem; line-height: 1.1; white-space: nowrap; }
