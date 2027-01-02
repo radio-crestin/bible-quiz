@@ -351,10 +351,11 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
   return (
     <>
       <Finish view={view} me={went ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : went?.won ? went.says : teamEnd(view, me)} says={me.watches && !map ? whole(t.watchedEnd) : map && (map.won || !went) ? map.title : went?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />} next={acts}>
+        {view.timeUp && <p class="time-up">{t.timeUp}</p>}
         {online && me.rating && <section class="card end-score pop"><Moved rating={me.rating} /></section>}
         {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
         {(alone || online || suggests) && <div class="end-also">
-          {who !== undefined && (alone || (online && me.rating)) && <button type="button" class="btn small quiet" aria-haspopup="dialog" onClick={() => setAt("place")}><Icon name="cup" />{who ? t.placeMine : t.saveScore}</button>}
+          {who !== undefined && ((alone && !view.timeUp) || (online && me.rating)) && <button type="button" class="btn small quiet" aria-haspopup="dialog" onClick={() => setAt("place")}><Icon name="cup" />{who ? t.placeMine : t.saveScore}</button>}
           {view.quizId && invite(t.inviteSome, "btn small quiet")}
         </div>}
       </Finish>

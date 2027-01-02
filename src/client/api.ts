@@ -25,7 +25,7 @@ export class Failed extends Error {
   }
   get words(): string {
     const said: Record<string, string> = {
-      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, taken: t.nameTaken, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
+      signin: t.errSignin, owner: t.errOwner, missing: t.errMissing, ended: `${t.goneTitle}. ${t.goneBody}`, taken: t.nameTaken, playing: t.errPlaying, host: t.notHost, problems: t.errProblems, full: t.errFull, slow: t.errSlow, offline: t.errOffline, changed: t.changedTitle, account: t.otherAccount, "mail-often": t.mailOften, "mail-full": t.mailFull, ai: t.errAI, "ai-often": t.aiOften, "ai-nobody": t.aiNobody, "ai-full": t.aiFull,
       big: fill(t.bigFileNoSize, { email: WRITE_TO }), room: fill(t.noRoomFile, { email: WRITE_TO }), kind: t.wrongFile, busy: t.busyFiles, away: t.awayFiles, preparing: t.errPreparing, hidden: fill(t.errHidden, { email: WRITE_TO }),
     };
     return this.fault === "invalid" ? `${t.errInvalid} ${notRight(this.at)}` : (said[this.fault] ?? t.errServer);
@@ -166,10 +166,6 @@ export async function changeGame(code: string, quizId: string) {
   keepPass(code, "host", { ...pass, quizId });
 }
 
-/** A running game of the account that is signed in: src/worker/hosting.ts. */
-export interface Hosted { code: string; title: Text; way: "hall" | "friends"; over: boolean }
-/** The games this account runs, on whichever device they were opened. */
-export const hosted = () => (me.value ? call<Hosted[]>("GET", "/api/games") : Promise.resolve([]));
 /** This browser may run the game from now on, too, if it is signed in to the account that opened it. */
 export async function runToo(code: string): Promise<boolean> {
   try {

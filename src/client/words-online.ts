@@ -153,9 +153,9 @@ export const ONLINE = {
   soloHalf: ["În jocul individual primești jumătate din puncte ({half} din {all}).", "Playing alone earns half the points ({half} of {all})."],
   playNext: ["Joacă din nou", "Play again"],
   leaveOnline: ["Jocul continuă fără tine. Poți reveni până se termină, altfel poți pierde puncte din scorul tău online.", "The game continues without you. Come back before it ends, or you may lose points from your online score."],
-  leaveApart: ["Jocul continuă fără tine. Până se termină, poți reveni de pe pagina principală. Îți păstrezi numele și punctele.", "The game continues without you. You can return from the home page before it ends. You keep your name and points."],
+  leaveApart: ["Jocul continuă fără tine. Îți păstrezi numele și punctele dacă revii până se termină.", "The game continues without you. You keep your name and points if you come back before it ends."],
 
-  leaveAlone: ["Ai o zi să reiei jocul de pe pagina principală.", "Your game waits for a day. Return from the home page."],
+  leaveAlone: ["Jocul te așteaptă până la o oră de la început.", "Your game waits until an hour after its start."],
 
   // The leaderboard
   topTitle: ["Clasament online", "Online leaderboard"],

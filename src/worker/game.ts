@@ -97,6 +97,7 @@ export interface State extends Played {
   started?: number; // when its first slide came
   note?: { id: string; began: number }; // the game in the site's history, from when it counts as played until it is over
   left?: boolean; // it ended because everyone went away
+  timeUp?: boolean; // or because it had lasted as long as a game may
   hurry?: true; // online: a rematch, whose players are all at their phones
   again?: string[]; // online, at the end: who wants a rematch, by their ids
   battle?: BattleState; // the game is for the regions of a map
@@ -659,9 +660,9 @@ export class Game {
     return phase === "watch" && !held && !frozen && (this.moves || this.slide?.type === "question") && this.step(now);
   }
 
-  /** Stops early: whoever leads now wins. `left`: as nobody is there any more. */
-  finish(now: number, left = false) {
-    this.state.left = left;
+  /** Stops early: whoever leads now wins. `left`: as nobody is there any more. `timeUp`: as it has lasted as long as a game may. */
+  finish(now: number, left = false, timeUp = false) {
+    Object.assign(this.state, { left, timeUp });
     this.answers.clear();
     if (this.state.battle) this.state.battle.pick = undefined;
     this.go("podium", now);
@@ -680,7 +681,7 @@ export class Game {
     for (const p of this.players.values()) Object.assign(p, { score: 0, from: 0, streak: 0, result: null, hits: 0, misses: 0, asked: 0, plays: false, ready: false, moved: undefined, wants: undefined, claimed: undefined, watches: undefined });
     this.watching.clear();
     for (const p of this.rank()) p.before = p.rank;
-    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false, suggested: undefined });
+    Object.assign(this.state, { index: -1, opensAt: 0, closesAt: 0, held: false, shown: -1, counted: undefined, answered: 0, started: undefined, note: undefined, left: false, timeUp: false, suggested: undefined });
     this.teams?.again();
     if (this.state.teams?.dealt) for (const p of this.players.values()) if (p.team === undefined) this.teams!.place(p); // who watched the last one
     this.go("lobby", now);
@@ -787,6 +788,7 @@ export class Game {
       slide: this.slideFor(this.beside(role) ? "screen" : role), icons: s.icons, next: role === "player" ? null : this.nextStep,
     };
     if (this.sounds(role, leads)) view.sounds = true;
+    if (s.timeUp) view.timeUp = true;
     if (this.hosted && (role === "host" || (me && leads))) Object.assign(view, { apart: Boolean(s.apart), muted: this.muted, hereToo: Boolean(s.hereToo), namesWritten: s.phase === "lobby" && s.teams ? s.teamNames : undefined });
     if (!me && role !== "player" && this.solo(now)) view.solo = true;
     if (s.phase === "lobby" && s.warmUp?.length) view.warmUp = Boolean(s.warmAll);

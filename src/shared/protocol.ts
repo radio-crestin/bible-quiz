@@ -82,6 +82,7 @@ export interface View {
   players: number;
   answered: number;
   solo?: boolean; // to a host or a big screen: there is only one to be seen. A player has their own, in `me`
+  timeUp?: boolean; // at the end: it stopped here because it had lasted as long as a game may
   slide: SlideView | null;
   soon?: Shown; // while the answer or a text is read: the picture or video that comes next, so that a slow line can begin to load it
   spread?: boolean; // with a video, or before one: people are in different places, so each page plays it, and each may pass over it alone

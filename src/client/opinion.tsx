@@ -6,7 +6,7 @@ import { passOf } from "./live";
 import { useAct } from "./online";
 import { ENJOY_MS } from "./pace";
 import { useSuspense } from "./reveal";
-import { back, useHold } from "./route";
+import { goHome, useHold } from "./route";
 import { Dialog, Icon } from "./ui";
 import { t } from "./words";
 
@@ -30,7 +30,7 @@ export function useOpinion(view: View | null) {
   const waits = useSuspense(view), asks = due && over !== game && !waits, isOpen = asks && open !== null;
   const first = (then: () => void) => (asks && !isOpen ? setOpen({ then }) : then());
   useEffect(() => setOpen(null), [game]); // the next game came meanwhile
-  useHold(asks && !isOpen, () => setOpen({ then: back }));
+  useHold(asks && !isOpen, () => setOpen({ then: goHome }));
   useEffect(() => {
     if (!asks || isOpen) return;
     let stayed = 0;

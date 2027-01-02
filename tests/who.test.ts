@@ -143,7 +143,6 @@ const TRY: Record<string, () => Ask> = {
   "POST /api/games": () => ["/api/games", { quizId: her.quiz }, 404],
   "GET /api/games/:code": () => [`/api/games/${her.code}`, undefined, 200],
   "GET /api/games/:code/ws": () => [`/api/games/${her.code}/ws`, undefined, 426],
-  "GET /api/games": () => ["/api/games"],
   "POST /api/games/:code/host": () => [`/api/games/${her.code}/host`, {}],
   "PUT /api/games/:code/quiz": () => [`/api/games/${her.code}/quiz`, { quizId: READY, token: "nu-e-al-lui" }],
   "POST /api/games/:code/shown": () => [`/api/games/${her.code}/shown`, wrongSeat()],
@@ -453,7 +452,7 @@ const TOLD: Record<keyof View, Kind[]> = {
   quizId: [...PHONES, "host"], held: [...PHONES, "host"], boardNext: PHONES, movesAt: [...PHONES, "host"],
   sounds: [...PHONES, "host"], leaderboardEvery: ["player", "opener", "host"], auto: ["opener", "host"], music: ["opener", "host", "screen"], lang: ["player", "phone", "screen"], verse: NAMED, solo: ["host", "screen"],
   suggested: NAMED, moreSuggested: NAMED,
-  stopped: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
+  stopped: ALL, timeUp: ALL, spread: ALL, soon: [...PHONES, "screen"], frozen: PHONES, paused: NAMED,
   battle: NAMED /* and online to a phone, but its country alone: tests/random.test.ts */, apart: ["opener", "host"], muted: ["opener", "host"], hereToo: ["opener", "host"], namesWritten: ["opener", "host"],
 };
 /** Each message to a game, as somebody who may not send it would. A new one does not compile until it is here. */

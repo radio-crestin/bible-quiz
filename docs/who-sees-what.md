@@ -88,9 +88,8 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/reports/dismiss` | signed in | | Those reports |
 | `POST /api/reports/correct` | signed in | How many quizzes were corrected | That question in one's own quizzes; the owner, in all |
 | `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz, one's own, or one whose maker shared its link, for points or for a country's map |
-| `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
+| `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over; for a week after it is gone, only that there was one | |
 | `GET /api/games/:code/ws` | anyone | The game, as below | As below |
-| `GET /api/games` | signed in | The games that their own account opened and that are still there: code, title, and whether each is over | |
 | `POST /api/games/:code/host` | signed in | A key to run the game, for another device of the account that opened it. Any other account is told that there is no such game | |
 | `PUT /api/games/:code/quiz` | host | | The game's next quiz |
 | `POST /api/games/:code/shown` | player | The questions whose right answer they have seen | |

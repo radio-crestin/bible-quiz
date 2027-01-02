@@ -49,7 +49,7 @@ import { DECISIONS, DoubtsDesk } from "./doubts";
 import { Reports } from "./reports";
 import { Admin, type AdminSite, PEOPLE_SORTS, QUIZ_SORTS, SHOW } from "./admin";
 import { crowdOf, playingNow } from "./playing";
-import { hostedBy, keepHosting, lendKey } from "./hosting";
+import { keepHosting, lendKey } from "./hosting";
 import { keepHome } from "./waiting";
 import type { OnShelf } from "./plays";
 import { Results, type Whose } from "./results";
@@ -525,8 +525,6 @@ app.post("/api/games", async (c) => {
   if (by) await keepHosting(c.env, code, by).catch(console.error); // the game goes on, on this device at least
   return c.json({ code, token, hosts }, 201);
 });
-/** The games this account runs, for its other devices. */
-app.get("/api/games", async (c) => c.json(await hostedBy(c.env, need(await viewerOf(c.env, c.req.raw, originOf(c))))));
 app.post(`${CODE}/host`, async (c) => {
   if (!(await inPace(c, c.env.PLAYERS))) throw new Refused("slow");
   const lent = await lendKey(c.env, c.req.param("code"), need(await signedIn(c.env, c.req.raw, originOf(c))));
@@ -535,6 +533,7 @@ app.post(`${CODE}/host`, async (c) => {
 app.get(CODE, async (c) => {
   const game = await roomOf(c.env, c.req.param("code")).peek();
   if (!game) return c.json({ error: "missing" }, 404);
+  if (game === "ended") return c.json({ error: "ended" }, 410);
   const { way, ...rest } = game;
   // An online game is played at the new address alone, where its player finds their result again: a page still open at the old one goes there.
   return c.json({ ...rest, ...(way === "online" && isOldAddress(c) && { at: c.env.MOVED_TO }), ...(way === "alone" && { alone: true }) });

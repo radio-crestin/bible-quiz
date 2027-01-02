@@ -88,6 +88,9 @@ export function go(page: string, { replace = false } = {}) {
   });
 }
 
+/** Out of a game, to the first page. It takes the game's place, so that a step back does not lead into the game again. */
+export const goHome = () => go("/", { replace: true });
+
 /** To the page the person came from, or to the one above it: never out of the site. */
 export function back() {
   inTurn(async () => {
