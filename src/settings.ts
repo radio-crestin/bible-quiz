@@ -57,6 +57,16 @@ export const SETTINGS = {
    */
   OPENAI_CHALLENGE: "fDllk7ymr4quixQuI3Z3QTP9tv-aCYvtE_mgm3iLJBw",
   MCP_REGISTRY_PROOF: "v=MCPv1; k=ed25519; p=TP8WSvGp8dT9ysl6I0y2duFxED3tiqbhqyiN6rcvTWQ=",
+  /**
+   * Once the app is in a store, these let a phone that has it open a game's link in it: docs/app.md. Empty: links open in the browser.
+   * The team's ID at Apple, ten letters and digits; and the SHA-256 of the key that Google Play signs with, as Play shows it, with commas if there are more.
+   * The team is also a part of signing in with Apple, on the site and in the app: docs/deploy.md.
+   */
+  APPLE_TEAM: "",
+  ANDROID_KEYS: "",
+  /** Where words to the phones of the app's players are handed in: src/worker/push.ts. An app that Xcode itself put on a phone hears only from https://api.sandbox.push.apple.com. */
+  APNS_URL: "https://api.push.apple.com",
+  FCM_URL: "https://fcm.googleapis.com",
 };
 
 export const settings = Object.fromEntries(Object.entries(SETTINGS).map(([name, usual]) => [name, process.env[name] ?? usual])) as typeof SETTINGS;
