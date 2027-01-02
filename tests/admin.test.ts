@@ -10,6 +10,7 @@ import { Alone } from "../src/worker/alone";
 import type { Doubts } from "../src/worker/doubts";
 import { viewerById } from "../src/worker/auth";
 import { HISTORY_DAYS, forget } from "../src/worker/people";
+import { keepOpinion, opinions } from "../src/worker/opinions";
 import { noteGame } from "../src/worker/plays";
 import { Reports } from "../src/worker/reports";
 import { tellOwner } from "../src/worker/waiting";
@@ -27,7 +28,7 @@ const quiz = (title: string, slides: unknown[] = [ask("Una?"), ask("Alta?")]) =>
 /** A word that no other test's quiz or person has: letters only, as a search takes it. */
 const own = () => `z${crypto.randomUUID().replace(/[^a-z]/g, "")}${crypto.randomUUID().replace(/[^a-z]/g, "")}`;
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "doubts", "warm-up", "notes", "notes/list", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "opinions", "people", "quizzes", "doubts", "warm-up", "notes", "notes/list", `quizzes/${READY}`];
 let owner: Person, ana: Person, thief: Person;
 beforeAll(async () => {
   await sql("DELETE FROM mail");
@@ -341,8 +342,10 @@ describe("what the owner sees", () => {
     expect(new Set(days.map((d) => d.day)).size).toBe(84);
     expect(days.slice(-3)).toEqual([{ day: "2026-07-08", games: 0, players: 0 }, { day: "2026-07-09", games: 1, players: 5 }, { day: "2026-07-10", games: 1, players: 3 }]);
     expect(first).toBe(now - (HISTORY_DAYS + 1) * DAY);
+    for (const [id, at] of [["new", now - DAY], ["old", now - (HISTORY_DAYS + 1) * DAY]] as const) await keepOpinion(d1, { id, quizId: "none", way: "alone" }, { liked: "Da" }, at);
     await forget(d1, now);
     expect((await new Admin(d1).games()).total).toBe(2);
+    expect((await opinions(d1)).some.map(({ id }) => id)).toEqual(["new"]);
   });
 
   test("a game's end is kept also when it comes to the database before its beginning", async () => {
@@ -351,6 +354,43 @@ describe("what the owner sees", () => {
     await noteGame(d1, { ...note, end: { at: 2000, how: "finished" } });
     await noteGame(d1, { ...note, players: 1, seen: 0, score: null });
     expect((await new Admin(d1).games()).some).toMatchObject([{ began: 1000, ended: 2000, how: "finished", players: 4, seen: 3, score: 700 }]);
+  });
+});
+
+describe("what players say of the game at its end", () => {
+  test("both answers of a player are one, without who they are; only who played the game may write, and only the owner reads it", async () => {
+    const word = `Părere ${crypto.randomUUID()}`, made = (await ana.send("POST", "/api/quizzes", quiz(word, [ask("Una?")]))).body;
+    const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
+    const [host, one, two] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.player(code, { name: "Numele Meu" }), Seat.player(code)]);
+    const says = (seat: Seat, what: object, by: Partial<NonNullable<Seat["joined"]>> = {}) => new Person().send("POST", `/api/games/${code}/opinion`, { ...seat.joined!, ...by, ...what });
+    const said = async () => ((await owner.send("GET", "/api/admin/opinions")).body.some as any[]).filter((o) => o.title?.ro === word);
+    await host.until((s) => s.view!.players === 2);
+    expect((await says(one, { liked: "Prea devreme" })).status).toBe(404); // no answer was seen yet
+    host.next();
+    await Promise.all([one.phase("open"), two.phase("open")]);
+    await Bun.sleep(Math.max(0, one.view!.opensAt - Date.now()) + 50);
+    one.answer(0);
+    two.answer(1);
+    await host.phase("reveal", 0);
+    const late = await Seat.player(code); // came by the code once it was on, as anybody can, again and again
+    expect(late.view!.me!.watches).toBe(true);
+    host.say({ t: "end" });
+    await host.phase("podium");
+
+    expect((await says(late, { liked: "Doar am privit" })).status).toBe(404);
+    expect((await says(one, { liked: "  Mi-a plăcut\n mult " })).status).toBe(204);
+    host.say({ t: "again" }); // the next game waits for nobody, and what they write meanwhile is still of the last one
+    await host.phase("lobby");
+    expect((await says(one, { better: "x".repeat(400) })).status).toBe(204);
+    expect((await says(two, { better: "Mai multe imagini" })).status).toBe(204);
+    expect((await says(late, { better: "Nici după ce începe următorul" })).status).toBe(404);
+    expect(await said()).toEqual([two, one].map((seat) => ({ id: expect.any(String), at: expect.any(Number), way: "hall", quizId: made.id, title: t(word), ...(seat === one ? { liked: "Mi-a plăcut mult", better: "x".repeat(300) } : { liked: null, better: "Mai multe imagini" }) })));
+    expect([(await says(two, { liked: " \n " })).status, (await says(two, {})).status, (await says(two, { liked: "Nu" }, { token: "altul" })).status, (await says(two, { liked: "Nu" }, { id: one.joined!.id })).status]).toEqual([422, 422, 404, 404]);
+    expect(await said()).toHaveLength(2);
+    const all = JSON.stringify(await sql("SELECT * FROM opinion"));
+    for (const secret of ["Numele Meu", code, one.joined!.id, one.joined!.token]) expect(all).not.toContain(secret);
+    host.say({ t: "end" });
+    await ana.send("DELETE", `/api/quizzes/${made.id}`);
   });
 });
 

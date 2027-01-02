@@ -6,6 +6,8 @@ export const HOLD_MS = 1330; // the breath between the last answer and the right
 export const PLACES_MS = [6000, 2750, 950, 300] as const;
 /** How long before the first place its drums begin, and in a game with teams, how long after it the big screen shows all of them, with who is in each. */
 export const DRUMS_MS = 2600, TEAMS_AFTER_MS = 8000;
+/** How long the end of a game is a player's alone, from the moment the winner is told, before the page asks or offers anything by itself: the fireworks are over by then. */
+export const ENJOY_MS = 8000;
 /** The end is on, and somebody won something against somebody else, but on a map, whose points everybody has seen all along: until when nobody is told who. A big screen's winner rises for a moment, and the phones wait for it. */
 export const suspenseUntil = (view: View) =>
   view.phase === "podium" && !view.battle?.land && !isSolo(view) && (view.teams ?? view.top)?.some((one) => one.score) ? view.since + PLACES_MS[0] + (view.screens ? 400 : 0) : 0;

@@ -424,3 +424,9 @@ test("a message that was empty is there once it has words, and what draws nothin
   expect([nothingIn("", false), nothingIn("", true), nothingIn("No game has this code.", true)]).toEqual([true, true, false]);
   expect([nothingIn(draws, false), nothingIn(draws, true)]).toEqual([false, true]);
 });
+
+test("the code to scan is large in the window that invites, also on a small phone", async () => {
+  const sheet = await sheetOf(), wide = (screen: Screen) => last(worldOf(sheet, screen), ["body", "stage"], ["dialog", "", { open: "" }], ["div", "dialog-in"], ["div", "share"], ["svg", "qr"]).box.width;
+  expect(wide(PHONE)).toBe(300);
+  expect(wide({ ...PHONE, width: 360, height: 640 })).toBeWithin(260, 301);
+});

@@ -76,7 +76,16 @@ export const ONLINE = {
   leaderStarts: ["Începem când gazda apasă „Pornește jocul”.", "We start when the host taps “Start the game”."],
 
   // In the game
-  fromNext: ["Începi cu următoarea întrebare.", "You start with the next question."],
+  // Who comes once the game has begun
+  hasBegun: ["Jocul a început. Acum te uiți, iar în următorul joci și tu.", "The game has begun. Watch this one, and play in the next."],
+  justEnded: ["Jocul tocmai s-a terminat. În următorul joci și tu.", "This game has just ended. You play in the next one."],
+  youWatch: ["Acum te uiți", "You are watching"],
+  playsNext: ["Joci în jocul următor", "You play in the next game"],
+  watchedEnd: ["Jocul s-a terminat", "The game is over"],
+  whoWatches: ["Se uită acum", "Watching now"],
+  watchesNow: ["se uită", "watching"],
+  theyWrite: ["Jucătorii scriu răspunsul", "The players are typing their answers"],
+  answerIs: ["Răspunsul corect", "The right answer"],
   nextIn: ["Următoarea întrebare în", "Next question in"],
   boardIn: ["Clasamentul în", "Leaderboard in"],
   whoWon: ["Cine a câștigat?", "Who won?"],
@@ -92,6 +101,18 @@ export const ONLINE = {
   youGoOn: ["Apasă când ești gata", "Press when ready"],
   hostGoesOn: ["Așteptăm gazda", "Waiting for the host"],
   seeResult: ["Vezi rezultatul", "See your result"],
+  // At the end
+  suggestNext: ["Propune un concurs", "Suggest a quiz"],
+  saveScore: ["Salvează scorul", "Save your score"],
+  inviteSome: ["Invită prieteni", "Invite friends"],
+  placeMine: ["Locul tău", "Your place"],
+  // After somebody's first game
+  opinionLiked: ["Cum ți s-a părut jocul?", "How did you like the game?"],
+  opinionBetter: ["Cum am putea să facem jocul și mai interesant?", "How could we make the game even more interesting?"],
+  opinionOwn: ["Scrie aici", "Write here"],
+  opinionNo: ["Nu, mulțumesc", "No, thanks"],
+  opinionNoName: ["Feedback-ul este anonim.", "Your feedback is anonymous."],
+  opinionThanks: ["Mulțumim! Ne ajută să facem jocul mai bun.", "Thank you! It helps us make the game better."],
   // At the end of a game played alone or online
   scoreAsk: ["Îți păstrezi scorul?", "Keep your score?"],
   endOffer: ["Intră în cont ca să păstrezi scorul și să apari în clasament.", "Sign in to save your score and join the leaderboard."],
@@ -122,7 +143,6 @@ export const ONLINE = {
   wantsRematch: ["{who} vrea revanșa!", "{who} wants a rematch!"],
   wantRematch: ["{who} și încă {n} vor revanșa!", "{who} and {n} more want a rematch!"],
   someRematch: ["Cineva vrea revanșa!", "Somebody wants a rematch!"],
-  otherGame: ["Alt joc", "Another game"],
   placeHere: ["{place} la acest concurs", "{place} in this quiz"],
   keepRating: ["Fă-ți cont și îți păstrezi punctele și locul în clasament.", "Make an account to keep your points and your place in the ranking."],
   rankingLead: ["Câștigă jocuri online ca să urci.", "Win online games to move up."],

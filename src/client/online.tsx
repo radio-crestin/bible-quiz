@@ -78,16 +78,16 @@ export function WaitingNow({ title, except }: { title: string; except?: Pick<Ope
   );
 }
 
-/** How to call others in, by a game's link or a team's. `onSend`: somebody was called. */
-export function Invite({ url, look = "btn small quiet", onSend }: { url: string; look?: string; onSend?: () => void }) {
-  const sent = () => (tell({ step: "quiz shared" }), onSend?.());
-  return <div class="invites"><WhatsApp url={url} onSend={sent} /><CopyLink text={url} look={look} onSend={sent} /></div>;
+/** How to call others in, by a game's link or a team's. Both are as large. */
+export function Invite({ url }: { url: string }) {
+  const sent = () => tell({ step: "quiz shared" });
+  return <div class="invites"><WhatsApp url={url} onSend={sent} /><CopyLink text={url} look="btn quiet" onSend={sent} /></div>;
 }
 
 /** Opens WhatsApp, the app or its page on a computer, with a message ready to send. WhatsApp is not told where that came from. */
-export const WhatsApp = ({ url, onSend }: { url: string; onSend?: () => void }) => (
-  <a class="btn small quiet" href={`https://wa.me/?text=${encodeURIComponent(`${t.shareWords} ${url}`)}`} target="_blank" rel="noopener noreferrer" aria-label={t.whatsApp} title={t.whatsApp} onClick={() => onSend?.()}>
-    <svg class="icon whatsapp" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={WHATSAPP} /></svg>WhatsApp
+const WhatsApp = ({ url, onSend }: { url: string; onSend?: () => void }) => (
+  <a class="btn by-whatsapp" href={`https://wa.me/?text=${encodeURIComponent(`${t.shareWords} ${url}`)}`} target="_blank" rel="noopener noreferrer" aria-label={t.whatsApp} title={t.whatsApp} onClick={() => onSend?.()}>
+    <svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={WHATSAPP} /></svg>WhatsApp
   </a>
 );
 /** Its own logo. */

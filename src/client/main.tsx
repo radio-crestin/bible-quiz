@@ -10,6 +10,7 @@ import "./styles/why.css";
 import "./styles/graph.css";
 import "./styles/make.css";
 import "./styles/suggested.css";
+import "./styles/opinion.css";
 import "./styles/listed.css";
 import "./styles/warm-up.css";
 import "./styles/battle.css";
@@ -33,7 +34,7 @@ const DESK: Pages = [
   [/^\/new-password$/, () => <NewPassword />, "page"],
   [/^\/(privacy|terms|assistants)$/, (part) => <PaperPage key={part} path={`/${part}` as "/privacy"} />, "page"],
   [/^\/consent$/, () => <Consent />, "stage"],
-  [/^\/admin(?:\/(quizzes|questions|people|games|warm-up|domains|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
+  [/^\/admin(?:\/(quizzes|questions|people|games|opinions|warm-up|domains|quizzes\/[\w-]+))?$/, (part) => <AdminPages part={part} />, "page"],
   [/^\/panel\/([\w-]+)$/, (id) => <Editor key={id} id={id} />, "desk"],
 ];
 

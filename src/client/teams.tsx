@@ -143,7 +143,7 @@ export function TeamDoor({ view, me, say, refused }: { view: View; me: Me; say: 
         {own.size < limit && (
           <div class="card team-invite">
             <QR text={url} label={t.inviteTeam} />
-            <div><p>{t.inviteTeamHint}</p><Invite url={url} look="btn small" /></div>
+            <div><p>{t.inviteTeamHint}</p><Invite url={url} /></div>
           </div>
         )}
         <button type="button" class="link" onClick={() => say({ t: "quit" })}>{t.quitTeam}</button>
@@ -184,19 +184,20 @@ export function TeamPeople({ view, say, kicks }: { view: View; say: (m: ToServer
     <ul>
       {view.names!.filter((p) => p.team === team).map((p) => (
         <li key={p.id} class={p.here ? "" : "away"}>
-          <span>{p.name}{!p.here && <small>{p.gone ? t.away : t.paused}</small>}</span>
-          {view.phase !== "lobby" && <b>{num(p.score)}</b>}
-          {view.phase !== "podium" && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
+          <span>{p.name}{!p.here && !p.watches && <small>{p.gone ? t.away : t.paused}</small>}</span>
+          {view.phase !== "lobby" && !p.watches && <b>{num(p.score)}</b>}
+          {view.phase !== "podium" && !p.watches && <button type="button" class="move" aria-label={`${t.moveTo}: ${p.name}`} onClick={() => setMoving(p)}>{t.moveTo}</button>}
           {kicks && <button type="button" class="round tiny" aria-label={`${t.remove}: ${p.name}`} title={t.remove} onClick={() => say({ t: "kick", id: p.id })}><Icon name="close" /></button>}
         </li>
       ))}
     </ul>
   );
   const alone = view.names!.filter((p) => p.team === undefined).length;
+  const without = view.phase === "lobby" ? t.noTeamYet : t.whoWatches; // once the game is on, everybody who plays has one
   const move = (team: number | null) => (team !== moving!.team && say({ t: "move", id: moving!.id, team }), setMoving(null));
   return (
     <div class="team-people">
-      {alone > 0 && <section aria-label={t.noTeamYet}><h3>{t.noTeamYet}<span>{counted(alone, "player")}</span></h3>{people()}</section>}
+      {alone > 0 && <section aria-label={without}><h3>{without}<span>{counted(alone, "player")}</span></h3>{people()}</section>}
       {teams.map((team) => (
         <section key={team.n} aria-label={teamName(view, team.n)}>
           <h3><TeamTag view={view} n={team.n} /><span>{own ? `${team.size}/${view.teamLimit}` : counted(team.size, "player")}</span>{view.phase !== "lobby" && <b><small>{t.average}</small> {num(team.score)}</b>}</h3>

@@ -8,6 +8,7 @@ import { OwnGame } from "../create";
 import { InstallButton, InstallOffer } from "../install";
 import { share } from "../memory";
 import { pictureOf } from "../pictures";
+import { newGame } from "../start";
 import { useStore } from "../store";
 import { TrialNote } from "../trial";
 import { Icon, TopBar, useTitle } from "../ui";
@@ -53,7 +54,7 @@ export function Home() {
             <h1>{t.heroLead}</h1>
           </section>
           <Cards />
-          <div class="play-now"><a class="btn huge" href="/play">{t.startGame}</a></div>
+          <div class="play-now"><button type="button" class="btn huge" aria-haspopup="dialog" onClick={newGame}>{t.startGame}</button></div>
           <OwnGame />
           <Crowd />
         </div>
