@@ -422,6 +422,22 @@ describe("before a game", () => {
     expect(new URL(page.url()).pathname).toBe("/en/quizzes");
   }));
 
+  test("on a quiz's own page too, and there the way back covers nothing of what is beside it", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/quiz/rc-people-adam-1`);
+    await asksFor(page, "What would you like to play?");
+    await answer(page, "Win the map");
+    await asksFor(page, "Who are you playing with?");
+    for (const width of [360, 402, 700, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => {
+        const its = document.querySelector(".start-here > .back")!.getBoundingClientRect();
+        return [...document.querySelectorAll(".with-what > *, .asks-now")].filter((one) => { const r = one.getBoundingClientRect(); return getComputedStyle(one).visibility === "visible" && r.x < its.right && r.right > its.x && r.y < its.bottom && r.bottom > its.y; }).map((one) => one.className || one.tagName);
+      })).toEqual([]);
+    }
+    await page.locator(".start-here > .back").click();
+    await asksFor(page, "What would you like to play?");
+  }));
+
 
 
   test("a quiz that doesn't move on by itself has its switch off in the settings of a game with friends; its questions keep their clock, and Next is only for whoever started it", () => visit(async (page) => {
@@ -2058,7 +2074,7 @@ describe("a quiz of one's own from our questions", () => {
     await page.locator(".picked li").first().waitFor();
     const left = await texts(page), toGoogle = async () => { await wantsToWrite(page); await page.locator(".add-sign .btn").click(); await page.locator(".google").click(); await page.waitForURL("**/login?make**"); };
     await toGoogle();
-    expect([asked[0].callbackURL, asked[0].errorCallbackURL]).toEqual(["/en/make", "/en/login?make"]);
+    expect([asked[0].callbackURL, asked[0].errorCallbackURL]).toEqual(["/en/make", "/en/login?make&by=google"]);
     await page.getByRole("link", { name: "Back to the quiz" }).click();
     await page.locator(".picked li").first().waitFor();
     expect([await texts(page), await page.locator(".add-one").count()]).toEqual([left, 0]);
@@ -3185,4 +3201,21 @@ test("a quiz without a picture has its name on its cover, away from the edges", 
   expect(await cover.innerText()).toBe("Jonah");
   const space = await cover.evaluate((face) => { const { paddingLeft, paddingRight, paddingBottom } = getComputedStyle(face); return [paddingLeft, paddingRight, paddingBottom].map(parseFloat); });
   expect(Math.min(...space)).toBeGreaterThanOrEqual(12);
+}));
+
+test("with Apple as with Google: each button leads there, whoever has a password for that email is told which of the two they came from, and joins that one with it", () => visit(async (page) => {
+  const asked: any[] = [];
+  await page.route("**/site", (route) => route.fulfill({ json: { google: true, apple: true, mail: true, ai: true, ebiblia: false, files: false, controller: "", contact: "" } }));
+  for (const path of ["sign-in/social", "link-social"]) await page.route(`**/${path}`, (route) => (asked.push([path, route.request().postDataJSON().provider]), route.fulfill({ json: { url: `${SITE}/en/login?by=apple&error=account_not_linked` } })));
+  await page.goto(`${SITE}/en/login`);
+  await page.getByRole("button", { name: "Continue with Apple" }).click();
+  await page.waitForURL("**/login?by=apple**");
+  await page.getByText("next time Apple works too").waitFor();
+  const email = `apple-${crypto.randomUUID()}@example.com`;
+  await Person.signedUp("ana", email);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("o-parola-buna");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  while (asked.length < 2) await Bun.sleep(20);
+  expect(asked).toEqual([["sign-in/social", "apple"], ["link-social", "apple"]]);
 }));

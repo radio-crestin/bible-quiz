@@ -10,6 +10,7 @@ import { fill } from "./words-look";
 type Me = NonNullable<View["me"]>;
 
 const ROW_MS = 2100; // how many right ones there are in a row, before the points
+const DRAWN_MS = 50; // until what took its place is there: the points, to which the new ones fly
 const GAINED_MS = 800; // the new points are counted under the verdict first
 const FLY_MS = 650, COINS = 8, COIN_MS = 40; // each coin starts so much after the one before
 const COUNT_MS = 550; // all of it is over before the leaderboard comes, BOARD_AFTER_MS before the next question
@@ -27,11 +28,11 @@ export function Score({ view, me, game }: { view: View; me: Me; game?: Pick<Live
     if (!told) return void setStage("before");
     if (at.current === view.index) return setStage("in"); // told once already
     at.current = view.index;
-    const rows = row > 1, starts = Math.max(rows ? ROW_MS : 0, points ? (view.way === "alone" ? PAID_MS : 250) + GAINED_MS : 0);
+    const rows = row > 1, starts = Math.max(rows ? ROW_MS + DRAWN_MS : 0, points ? (view.way === "alone" ? PAID_MS : 250) + GAINED_MS : 0);
     setStage(rows ? "row" : "before");
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timers = [setTimeout(() => setStage("before"), rows ? ROW_MS : 0)];
-    if (points) timers.push(setTimeout(() => !calm && fly(sky.current!, pill.current!, `+${num(points)}`), starts));
+    if (points) timers.push(setTimeout(() => !calm && sky.current && pill.current && fly(sky.current, pill.current, `+${num(points)}`), starts));
     timers.push(setTimeout(() => setStage("in"), starts + (points && !calm ? FLY_MS : 0)));
     return () => (timers.forEach(clearTimeout), sky.current?.replaceChildren());
   }, [told, view.index]);

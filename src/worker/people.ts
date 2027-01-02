@@ -85,12 +85,12 @@ export async function* fileAbout(db: Database, who: Viewer): AsyncGenerator<stri
 
 /**
  * After a new password through an emailed link: whatever was opened with the old one closes. The sessions went already (auth.ts), but for one that began at that very moment;
- * here the assistants, and the links of older emails. Whoever is left has read this mailbox, so the email is proven: all of it or nothing, as the site's owner is known by it.
+ * here the assistants, the links of older emails, and a sign-in on its way into the app for phones (in-app.ts): what is kept for either begins with the account's id. Whoever is left has read this mailbox, so the email is proven: all of it or nothing, as the site's owner is known by it.
  */
 export async function lockOut(db: Database, id: string) {
   await db.write(async (db) => {
     for (const table of [session, oauthAccessToken, oauthRefreshToken, oauthConsent]) await db.delete(table).where(eq(table.userId, id));
-    await db.delete(verification).where(eq(verification.value, id));
+    await db.delete(verification).where(eq(sql`split_part(${verification.value}, ' ', 1)`, id));
     await db.update(user).set({ emailVerified: true }).where(eq(user.id, id));
   });
 }

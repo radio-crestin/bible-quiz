@@ -1,0 +1,5 @@
+/* What the phone's own views need said in other words than a browser, after the website's style sheets: app/css.ts leaves out what they have no word for. */
+/* The way back takes the sign's place beside the name. */
+:is(.top, .play-top):has(> .back) :is(.top-logo, .logo) img { display: none; } :is(.top, .play-top):has(> .back) { gap: 10px; } @media (max-width: 480px) { .top:has(> .back):has(.code-key) { gap: 7px; } }
+/* The language stands right beside the key for a code, which has taken the room before it. */
+.top:has(.code-key) .language { margin-left: 0; }

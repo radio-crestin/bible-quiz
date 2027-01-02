@@ -47,7 +47,7 @@ function One({ question, last, onNext }: { question: Question; last: boolean; on
   return (
     <>
       <div class="card paper pop"><h1><Words of={question.text} /></h1></div>
-      {typed ? <div class="tiles writes">{told ? <Told typed={typed} right={question.options.map((o) => o.text)} said={wrote ?? undefined} result={{ right: good, close }} /> : <Write typed={typed} free onSend={(said) => (setWrote(said), setTold(true))} />}</div> : <div class={`tiles ${inRows(question.options.map((o) => o.text)) ? "stacked" : ""}`}>
+      {typed ? <div class="tiles writes">{told ? Told({ typed, right: question.options.map((o) => o.text), said: wrote ?? undefined, result: { right: good, close } }) : <Write typed={typed} free onSend={(said) => (setWrote(said), setTold(true))} />}</div> : <div class={`tiles ${inRows(question.options.map((o) => o.text)) ? "stacked" : ""}`}>
         {question.options.map((o, n) => <Tile key={n} n={n} text={o.text} onPick={() => pick(n)} idle={told} pressed={chosen.includes(n)} own={told && !o.correct && chosen.includes(n)} state={!told ? (chosen.includes(n) ? "mine" : undefined) : o.correct ? "right" : "dim"} />)}
       </div>}
       <div class="warm-told" role="status">

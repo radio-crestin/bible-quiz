@@ -1,11 +1,14 @@
 import { options } from "preact";
 import { useEffect } from "preact/hooks";
 import { addressIn, pageOf } from "../shared/address";
+import { FROM_APP } from "../shared/app";
 import { store } from "./store";
 import { lang } from "./words";
 
+/** In the app from a store: app/. */
+export const inStoreApp = FROM_APP.test(navigator.userAgent);
 /** Opened as an app, from its own icon: there, no browser button goes back. */
-export const inApp = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+export const inApp = inStoreApp || matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 
 /** The page that is open. The site knows its pages by this, without a language: "/panel" is also what is open at /en/panel. */
 const here = () => pageOf(location.pathname).replace(/\/+$/, "") || "/";

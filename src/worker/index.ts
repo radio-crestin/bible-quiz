@@ -30,6 +30,7 @@ import { accountKey, isGuestKey, newSecret, ratingFor, secretHash } from "./hash
 import { headIn } from "./head";
 import { byLink, factsOf, groups, llmsTxt, markdownFor, pageFor, pageOnce, robotsTxt, sitemap, subjects as subjectsOf } from "./listed";
 import { pictureFile } from "./pictures";
+import { appSignIn } from "./in-app";
 import { invite, isInvite, takeInvite } from "./invites";
 import { hasMail, takeOne } from "./mail";
 import { FRONT, front } from "./front";
@@ -39,6 +40,7 @@ import { inOneLine, keepOpinion, opinions } from "./opinions";
 import { withoutAnswer } from "./questions";
 import { type Chosen, type Step, WISH, WISHES, grant, hasAI, tellNearlyAll } from "./choose";
 import { AS_EVENTS, events } from "./events";
+import { APP, APP_LINKS } from "../shared/app";
 import { isVisitor, mayCount, told } from "./posthog";
 import { fileAbout, rename, setOnTop, showAs, stillAllowed } from "./people";
 import { Quizzes, Refused, need } from "./quizzes";
@@ -62,6 +64,7 @@ import { meeting, roomOf } from "./stubs";
 import { GONE, hasEbiblia } from "./shelf";
 import { GUIDE, TOOLS, whyNot } from "./tools";
 import { onTrial } from "./trial";
+import { updateFor } from "./updates";
 import { chapterIn } from "./verses";
 import { version } from "../../server.json";
 
@@ -144,6 +147,17 @@ app.use("*", onTrial);
 for (const [path, proof] of [["openai-apps-challenge", "OPENAI_CHALLENGE"], ["mcp-registry-auth", "MCP_REGISTRY_PROOF"]] as const)
   app.get(`/.well-known/${path}`, (c) => (c.env[proof] ? c.text(c.env[proof]) : c.notFound()));
 
+// Which links a phone may open in the app, and that the app may fill in the passwords kept for the site: app/, docs/app.md.
+app.get("/.well-known/apple-app-site-association", (c) => {
+  const its = `${c.env.APPLE_TEAM}.${APP}`;
+  return c.env.APPLE_TEAM ? c.json({ applinks: { details: [{ appIDs: [its], components: APP_LINKS.map((link) => ({ "/": link })) }] }, webcredentials: { apps: [its] } }) : c.notFound();
+});
+app.get("/.well-known/assetlinks.json", (c) => {
+  const keys = c.env.ANDROID_KEYS.split(",").map((key) => key.trim()).filter(Boolean);
+  const relation = ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"];
+  return keys.length ? c.json([{ relation, target: { namespace: "android_app", package_name: APP, sha256_cert_fingerprints: keys } }]) : c.notFound();
+});
+
 /** A step somebody took, for PostHog. Before the limit below, so that it takes no place of theirs in it; and with no word of whether it was counted. */
 app.post("/api/steps", async (c) => {
   const site = originOf(c);
@@ -172,7 +186,7 @@ const clock = (c: Context<App>) => void (!ticking.has(c.env) && c.executionCtx.w
 /**
  * A new password through an emailed link closes all that was opened before it, and proves whose the account is: the site's owner is known by that. But a sign-in, or a change of
  * the password, that had already looked at the old one would write its session or its own password after it. So a reset is alone: what began before it ends first and is closed
- * with the rest, and what comes after finds the new password. What asks Google stays out of this: it may take long, and there Google itself says who they are.
+ * with the rest, and what comes after finds the new password. What asks Google or Apple stays out of this: it may take long, and there they themselves say who somebody is.
  * Only a reset that can do something is alone. One with a made-up link changes nothing, and anybody can send any number of them.
  */
 /** Whether an email's link still works. Its key is far too long to guess. */
@@ -194,15 +208,21 @@ async function resetOf(c: Context<App>, asked: Request): Promise<{ request: () =
   return { request, works };
 }
 /**
- * All of the sign-in library that is open here: what our pages ask it, Google's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
+ * All of the sign-in library that is open here: what our pages ask it, Google's and Apple's way back, and what an assistant needs to sign a person in. It has some twenty other addresses, which nobody needs
  * and some of which hand a page the keys of the person's sessions; and a new version of it may bring more. Each one is in docs/who-sees-what.md, with who may use it.
  */
 const SIGN_IN = new Set([
-  "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
+  "POST sign-up/email", "POST sign-in/email", "POST sign-in/social", "POST link-social", "GET callback/google", "GET callback/apple", "POST callback/apple", "GET error", "POST sign-out", "POST reset-password", "POST delete-user",
+  "POST app/begin", "GET app/hand", "POST app/take",
   "GET .well-known/oauth-authorization-server", "GET jwks", "POST oauth2/register", "GET oauth2/authorize", "POST oauth2/authorize", "GET oauth2/public-client", "POST oauth2/consent",
   "POST oauth2/token", "POST oauth2/revoke", "POST oauth2/introspect",
 ]);
 app.use("/api/auth/*", async (c, next) => (SIGN_IN.has(`${c.req.method} ${new URL(c.req.url).pathname.slice("/api/auth/".length)}`) ? next() : c.json({ error: "missing" }, 404)));
+// Apple sends people back with a form from its own page, and a browser leaves this site's cookies out of that. So it is told to ask again, with them, as when it comes from Google. The name that Apple adds is left out.
+app.post("/api/auth/callback/apple", async (c) => {
+  const said = new URLSearchParams(await c.req.text());
+  return c.redirect(`/api/auth/callback/apple?${new URLSearchParams(["state", "code", "error"].flatMap((name) => { const its = said.get(name); return its === null ? [] : [[name, its]]; }))}`, 303);
+});
 app.on(["GET", "POST"], ["/api/auth/*", "/.well-known/*"], async (c) => {
   clock(c);
   const { pathname } = new URL(c.req.url), asked = c.req.raw;
@@ -226,8 +246,13 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-/** What the pages say about the site itself: whether Google sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
-app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
+/** Google or Apple, for the app for phones: src/worker/in-app.ts. The app is this site's alone, not that of the other domains. */
+app.get("/api/app/sign-in/:way", async (c) => (c.env.SITE ? c.json({ error: "missing" }, 404) : appSignIn(authFor(c.env, originOf(c)), c.req.param("way"), c.req.query("check"), c.req.raw.headers)));
+/** Whether the site has a newer version of the app's screens than the app that asks: src/worker/updates.ts. */
+app.get("/api/app/updates", (c) => updateFor(c.req.raw, (path) => c.env.ASSETS.fetch(new Request(new URL(path, originOf(c)))), originOf(c)));
+
+/** What the pages say about the site itself: whether Google and Apple sign-in, emails and quizzes described in words work here, and who answers for people's data. In doubt ebiblia.pro is named, so that they come without the database too. */
+app.get("/api/site", async (c) => c.json({ google: hasGoogle(c.env), apple: Boolean(c.env.APPLE), calls: c.env.PUSH.phones, mail: hasMail(c.env), ai: hasAI(c.env), files: c.env.MEDIA.on, controller: c.env.CONTROLLER, contact: c.env.CONTACT, ebiblia: await hasEbiblia(c.env.DB).catch(() => true) }));
 // Apart from the facts above, so that no page waits for GitHub.
 const source = remembered();
 app.get("/api/source", async (c) => c.json({ url: await sourceOf(c.env.SOURCE, source) }));
@@ -857,6 +882,11 @@ app.get("/site.webmanifest", async (c) => {
 app.get("/pictures/:name", (c) => {
   const file = pictureFile(c.req.param("name"));
   return file ? c.body(file.stream(), 200, { "content-type": "image/webp", "cache-control": "public, max-age=86400" }) : c.notFound();
+});
+/** The hymns and the game's music, in the same way: the app has none in itself, and asks for the one that it plays. */
+for (const kind of ["hymns", "tunes"]) app.get(`/${kind}/:name`, async (c) => {
+  const name = c.req.param("name")!, file = /^[a-z\d-]+\.mp3$/.test(name) ? Bun.file(`${import.meta.dir}/../client/${kind}/${name}`) : null;
+  return file && (await file.exists()) ? new Response(file, { headers: { "content-type": "audio/mpeg", "cache-control": "public, max-age=86400" } }) : c.notFound();
 });
 /** A page as Markdown, at its own address with ".md" after it: /quiz/rc-people-david-1.md, /en/privacy.md, and /index.md for the first one. */
 const asMarkdown = async (c: Context<App>, address: string) => {

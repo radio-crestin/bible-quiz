@@ -7,6 +7,7 @@ import { type View, isRobot, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, me as account, call, changeGame, quizzes, startGame, useWho } from "../api";
+import { canCall, openSettings, phoneHere } from "../calls";
 import { countryName } from "../country";
 import { InstallOffer, played } from "../install";
 import type { Live } from "../live";
@@ -206,7 +207,7 @@ function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
           <h1>{t.invite}</h1>
           <div class="card invite">{!view.apart && <QR text={url} label={url} />}<strong>{spaced(view.code)}</strong></div>
         </>
-      ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p></>}
+      ) : <><p>{t.youAreIn}</p><h1 class="who-am-i">{me.name}</h1><p>{t.leaderStarts}</p><CallMe on={me.called} say={say} /></>}
       {!me.leads && <ToWarmUp onOpen={onWarmUp} />}
       {!inviting && <Invite url={url} look={me.leads ? "btn small" : undefined} />}
       {!view.teams && <People view={view} me={me} />}
@@ -229,6 +230,17 @@ function LinkLobby({ view, me, say, refused, onHost, onWarmUp }: Props) {
       {nextGame.window}
     </main>
   );
+}
+
+/** In the app: whoever waits may look at something else meanwhile, and their phone tells them when the game starts. It asks for the permission only as they press. */
+function CallMe({ on, say }: { on?: boolean; say: Props["say"] }) {
+  const [can, setCan] = useState(false), [refused, setRefused] = useState(false);
+  const { act, busy } = useAct();
+  useEffect(() => void canCall().then(setCan, () => {}), []);
+  if (!can) return null;
+  if (on) return <p class="soon"><Icon name="check" />{t.willCall} <button type="button" class="link" onClick={() => say({ t: "call", phone: null })}>{t.noCall}</button></p>;
+  const ask = async () => { const phone = await phoneHere(); setRefused(!phone); if (phone) say({ t: "call", phone }); };
+  return <>{refused ? <p class="fine">{t.callsOff} <button type="button" class="link" onClick={openSettings}>{t.openSettings}</button></p> : <button type="button" class="btn small quiet" disabled={busy} onClick={() => void act(ask)}><Icon name="bell" />{t.callMe}</button>}</>;
 }
 
 function People({ view, me }: { view: View; me: Me }) {

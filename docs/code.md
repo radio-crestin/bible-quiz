@@ -16,6 +16,7 @@
 | `scripts` | The local site, and the tools: [what each one does](../scripts/README.md) |
 | `migrations`, `src/db/schema.ts` | The database: what makes its tables, and what Drizzle knows of them. For a change, write a new file in `migrations` that only adds, as the version before goes on meanwhile and may come back, and say it in `schema.ts`: the tests compare the two. A file that has run online keeps its name and its text |
 | `plugin` | The plugin for ChatGPT and Claude |
+| `app` | The [app for iPhone and Android](app.md): the screens of `src/client`, drawn with the phone's own views. What a screen does otherwise there is in a file `x.native.ts` beside it |
 | `server.json` | How the site is listed in the open MCP registry |
 
 ## How a described quiz finds its questions

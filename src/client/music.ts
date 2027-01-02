@@ -2,6 +2,7 @@ import type { Tune as Chosen } from "../shared/protocol";
 import type { Text } from "../shared/text";
 import { cues } from "./cues";
 import { sound } from "./sound";
+import { hymnAt } from "./sound-files";
 import { inHand, store } from "./store";
 
 /** Where each comes from, and that it is free to use: docs/hymns.md. */
@@ -15,7 +16,6 @@ export const HYMNS = {
   "silent-night": { ro: "Noapte de vis", en: "Silent Night" },
 } satisfies Record<string, Text>;
 type Hymn = keyof typeof HYMNS;
-const FILES = import.meta.glob<string>("./hymns/*.mp3", { eager: true, query: "?url", import: "default" });
 
 /** `own`: when the person's own song was chosen, and its name. The song itself is in this browser's own store, and nowhere else. */
 export interface Music { choice: Hymn | "game" | "own" | "none"; loud: number; effects: number; own?: { at: number; name: string }; /** The host stopped it: the effects go on. */ stopped?: boolean; /** A song of the host's own plays, which is on another device of theirs. */ elsewhere?: boolean }
@@ -174,7 +174,7 @@ function put(choice: Music["choice"] | null, moment: Moment) {
   loudness();
   const mine = (on = { what, at: "" });
   if (choice !== "own") {
-    player!.src = FILES[`./hymns/${choice}.mp3`]!;
+    player!.src = hymnAt(choice!);
     return start();
   }
   void songs<Blob | undefined>("readonly", (all) => all.get("own")).catch(() => undefined).then((file) => {
