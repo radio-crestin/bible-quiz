@@ -1,6 +1,6 @@
 import { Look } from "../film";
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import { type View, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
@@ -15,7 +15,7 @@ import { shareGame } from "../link";
 import { CopyLink, Invite, WhatsApp } from "../online";
 import { openProjector } from "../projector";
 import { Find } from "../find";
-import { address, back, go, useHold, inStoreApp } from "../route";
+import { address, goHome, inStoreApp, useHold } from "../route";
 import { tell } from "../steps";
 import { inHand } from "../store";
 import { useTune } from "../tune";
@@ -61,7 +61,9 @@ export function Host({ code }: { code: string }) {
   const [leaving, setLeaving] = useState(false);
   const leave = () => setLeaving(true);
   const asksToLeave = isOn && !beside; // the game goes on with the page they play on
-  useHold(asksToLeave && !leaving, leave);
+  const out = useRef(goHome);
+  out.current = asksToLeave ? leave : goHome;
+  useHold(Boolean(view) && link !== "gone" && !game.refused && !leaving, () => out.current());
 
   // The same keys as a presentation, whatever was pressed last.
   useEffect(() => {
@@ -86,7 +88,7 @@ export function Host({ code }: { code: string }) {
   const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
   return (
     <div class="host">
-      <TopBar onBack={asksToLeave ? leave : undefined} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.share} title={t.share} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar onBack={out.current} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.share} title={t.share} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>
@@ -120,14 +122,14 @@ export function Host({ code }: { code: string }) {
       {setting && (
         <Settings view={view} code={code} say={game.say} live={link === "live"} hears={hears} onClose={() => setSetting(false)}>
           {view.phase === "podium" && quizId && <button type="button" class="btn quiet" onClick={() => startGame(quizId, { hosts: true, apart: view.apart }).then(() => setSetting(false), (e) => setFailed(wordsOf(e)))}>{t.newRoom}</button>}
-          {view.phase === "podium" || view.phase === "lobby"
-            ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), go("/"))}>{t.leave}</button>
+          {view.phase === "podium" ? <button type="button" class="btn quiet" onClick={goHome}>{t.leaveYes}</button> // the others may still look at how it ended
+            : view.phase === "lobby" ? <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => (game.say({ t: "end" }), dropPass(code, "host"), goHome())}>{t.leave}</button>
             : <button type="button" class="btn quiet" disabled={link !== "live"} onClick={() => setEnding(true)}>{t.end}</button>}
           {failed && <p class="error" role="alert">{failed}</p>}
         </Settings>
       )}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={back} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {inStoreApp ? t.leaveBackApp : passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere} <WayBack code={code} path={`/host/${code}`} /></p></Ask>}
-      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setSetting(false), game.say({ t: "end" }))} onClose={() => setEnding(false)} />}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={goHome} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {inStoreApp ? t.leaveBackApp : passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere} <WayBack code={code} path={`/host/${code}`} /></p></Ask>}
+      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (game.say({ t: "end" }), goHome())} onClose={() => setEnding(false)} />}
       <Reading view={view} say={game.say} live={link === "live"} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
@@ -324,7 +326,7 @@ export function HostButton({ view, say, live }: { view: View; say: Live["say"]; 
           )}
         </Settings>
       )}
-      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (setOpen(false), say({ t: "end" }))} onClose={() => setEnding(false)} />}
+      {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (say({ t: "end" }), goHome())} onClose={() => setEnding(false)} />}
     </>
   );
 }

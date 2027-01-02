@@ -27,7 +27,7 @@ import { counted, lang, num, t } from "../words";
 import { fill } from "../words-look";
 import { NextOnes } from "../next";
 import { Suggestions, useMoved } from "../suggested";
-import { go, useHold } from "../route";
+import { go, goHome, useHold } from "../route";
 import { EndCard, useKept } from "../end-card";
 import { Login } from "./account";
 import { PickQuiz, RoomCard, TvCard } from "./host";
@@ -353,7 +353,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
       {view.way !== "online" && <ShareEnd view={view} />}
       {view.way === "alone" && !view.timeUp && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       <Suggested view={view} me={me} say={say} />
-      <a class="link" href="/">{t.home}</a>
+      <button type="button" class="link" onClick={goHome}>{t.home}</button>
       {byLink && !me.leads && <InstallOffer after={4000} />}
       {picking && <PickQuiz code={view.code} alone={view.way === "alone"} onClose={() => setPicking(false)} />}
     </Finish>
