@@ -29,10 +29,13 @@ const all = (land: Land) => land.owners.map((_, r) => r);
 const freeIn = (land: Land) => all(land).filter((r) => land.owners[r] === FREE);
 const touches = (near: Near, { owners }: Land, region: number, side: number) => near[region]!.some((x) => owners[x] === side);
 
-/** Where a base may stand: on free land, never beside another one. Only where a small map has no such place left, anywhere that is free. */
-export function forBase(near: Near, land: Land): number[] {
+/** Whether so many more bases find a place, none beside another. */
+const fits = (near: Near, places: readonly number[], more: number): boolean => more < 1 || places.some((r) => fits(near, places.filter((x) => x > r && !near[r]!.includes(x)), more - 1));
+/** Where a base may stand: on free land, never beside another one, and so that those who choose after it (`more`) find such a place too. Only where a map is too small for that, anywhere that is free. */
+export function forBase(near: Near, land: Land, more = 0): number[] {
   const free = freeIn(land), apart = free.filter((r) => near[r]!.every((x) => land.bases[x] === FREE));
-  return apart.length ? apart : free;
+  const kind = apart.filter((r) => fits(near, apart.filter((x) => x !== r && !near[r]!.includes(x)), more));
+  return kind.length ? kind : apart.length ? apart : free;
 }
 
 /** What a side may win of the free land: beside its own, or where none of that is left any of it. `taken`: what others have marked already. */

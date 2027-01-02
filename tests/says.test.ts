@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { FREE } from "../src/shared/battle";
+import { FREE, type News } from "../src/shared/battle";
 
 /** What a battle's map says to each of them. The browser is played here, and taken away again for the other tests. */
 const nothing = () => {};
@@ -10,16 +10,32 @@ const { mapSays } = await import("../src/client/battle");
 afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const shapes = { w: 1, h: 1, regions: [{ name: "Alba și Sibiu", d: "", at: [0, 0], room: 1 }] } as never;
-/** Dan's side, 1, has just won the region of `from`. */
-const view = (from: number, alone: boolean) => ({ index: 3, teamNames: alone ? { 0: "Ana", 1: "Dan", 2: "Eva" } : {}, battle: { alone: alone || undefined, took: [{ region: 0, side: 1, from }] } }) as never;
-const says = (from: number, alone: boolean, me?: { name: string; team: number }) => mapSays(view(from, alone), shapes, me as never).title;
+/** What has just happened, for three who play each for themselves, or in teams. The first region is a plain one; in the second stands Ana's base, with two towers. */
+const view = (news: News, alone: boolean, more: object = {}) => ({ index: 3, teamNames: alone ? { 0: "Ana", 1: "Dan", 2: "Eva" } : {}, teams: [0, 1, 2].map((n) => ({ n, score: 1000, gained: news.what === "held" && n === news.side ? 100 : 0 })), battle: { alone: alone || undefined, stage: "war", land: { owners: [1, 0], bases: [FREE, 0], worth: [200, 1000], towers: [2, 3, 3] }, news: [news], ...more } }) as never;
+const says = (news: News, me?: { name?: string; team: number }, alone = true) => { const { title, hint } = mapSays(view(news, alone), shapes, me && ({ name: "x", ...me } as never)); return [title, hint]; };
+const [ana, dan, eva] = [{ team: 0 }, { team: 1 }, { team: 2 }];
 
-test("whoever loses a region is spoken to, and the others hear whose it was", () => {
-  expect(says(0, true, { name: "", team: 0 })).toBe("Dan a cucerit Alba și Sibiu de la tine!"); // alone, where they have no name
-  expect(says(0, true, { name: "Ana", team: 0 })).toBe("Dan a cucerit Alba și Sibiu de la tine!");
-  expect(says(0, false, { name: "Ana", team: 0 })).toBe("Verde a cucerit Alba și Sibiu de la voi!");
-  for (const other of [{ name: "Eva", team: 2 }, undefined]) expect(says(0, true, other)).toBe("Dan a cucerit Alba și Sibiu de la Ana!");
-  expect(says(0, true, { name: "Dan", team: 1 })).toBe("Ai cucerit Alba și Sibiu de la Ana!");
-  expect(says(0, false, { name: "Dan", team: 1 })).toBe("Ați cucerit Alba și Sibiu de la Albastru!");
-  expect(says(FREE, true, { name: "Ana", team: 0 })).toBe("Dan a cucerit Alba și Sibiu!");
+test("whoever is attacked, loses a region or keeps it is spoken to, in a team all of them; the others hear who did what", () => {
+  const attack = { what: "attack", side: 1, of: 0, region: 0 } as const, took = { ...attack, what: "took" } as const, held = { what: "held", side: 0, of: 1, region: 0 } as const;
+  expect([ana, dan, eva, undefined].map((me) => says(attack, me)[0])).toEqual(["Dan te atacă!", "Ataci Alba și Sibiu!", "Dan atacă Alba și Sibiu", "Dan atacă Alba și Sibiu"]);
+  expect(says(attack, { name: "", team: 0 })[0]).toBe("Dan te atacă!"); // alone, where they have no name
+  expect([says(attack, ana, false)[0], says(attack, ana)[1], says(attack, eva)[1]]).toEqual(["Verde vă atacă!", "Apără Alba și Sibiu!", "Ana se apără."]);
+  expect([ana, dan, eva].map((me) => says(took, me)[0])).toEqual(["Dan ți-a luat Alba și Sibiu!", "Ai cucerit Alba și Sibiu!", "Dan a cucerit Alba și Sibiu!"]);
+  expect([says(took, ana, false)[0], says(took, dan, false)[0]]).toEqual(["Verde v-a luat Alba și Sibiu!", "Ați cucerit Alba și Sibiu!"]);
+  expect([ana, dan].map((me) => says(held, me)[0])).toEqual(["Ți-ai apărat regiunea!", "Ana s-a apărat!"]);
+});
+
+test("of a base it says how many towers stand, and when it falls, who is out", () => {
+  const at = { side: 1, of: 0, region: 1 };
+  expect([ana, dan, eva].map((me) => says({ what: "attack", ...at }, me))).toEqual([["Dan îți atacă baza!", "Turnuri în picioare: 2"], ["Ataci o bază!", "Ana se apără. Turnuri în picioare: 2"], ["Dan atacă o bază!", "Ana se apără. Turnuri în picioare: 2"]]);
+  expect([ana, dan].map((me) => says({ what: "tower", ...at }, me)[0])).toEqual(["Ți-a căzut un turn!", "Ai dărâmat un turn!"]);
+  expect([ana, dan, eva].map((me) => says({ what: "fell", ...at }, me)[1])).toEqual(["Dan ia toate regiunile tale. Rămâi să vezi cine câștigă?", "Toate regiunile ei sunt acum ale tale.", "Ana nu mai e în luptă."]);
+});
+
+test("whose turn it is hears what to do, and who took something of theirs; the others, that it may be them", () => {
+  const pick = { news: undefined, pick: { side: 0, from: [0], since: 0, until: 1 } }, turn = (me?: object, more: object = {}) => mapSays(view({ what: "war" }, true, { ...pick, ...more }), shapes, me as never);
+  expect(turn(ana)).toEqual({ title: "E rândul tău: pe cine ataci?", hint: "O regiune cucerită aduce 400 de puncte." });
+  expect(turn(ana, { revenge: { side: 1, region: 0 } }).hint).toBe("Dan ți-a luat Alba și Sibiu. Ia-ți regiunea înapoi!");
+  expect(turn(ana, { pick: { ...pick.pick, from: [0, 1] } }).hint).toBe("Sau atinge baza ta, ca să ridici un turn la loc.");
+  expect([turn(dan), turn()]).toEqual([{ title: "Ana alege pe cine atacă…", hint: "Poate chiar pe tine." }, { title: "Ana alege pe cine atacă…", hint: undefined }]);
 });

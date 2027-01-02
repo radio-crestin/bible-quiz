@@ -1,16 +1,10 @@
 import { expect, test } from "bun:test";
-import { COUNTRIES, FREE, countryFor, sizeOf } from "../src/shared/battle";
+import { COUNTRIES, FREE, type Land, countryFor, sizeOf, worthOf } from "../src/shared/battle";
 import { NEAR } from "../src/shared/near";
-import { dealLand, pickFor, stepsFrom, take, within } from "../src/worker/land";
+import { baseFor, conquer, emptyLand, fill, forAttack, forBase, forFree, settleAt, stepsFrom, turnsFor } from "../src/worker/land";
 
 /** The maps that sides fight for, and who may take what. */
 const MAPS = Object.entries(NEAR) as [string, number[][]][];
-const GAMES = [[2, 5], [2, 12], [3, 12], [4, 12], [2, 20], [3, 20], [4, 20], [4, 60]] as const; // sides, questions
-const inOnePiece = (near: number[][], some: number[]) => {
-  const seen = new Set([some[0]!]);
-  for (const r of seen) for (const x of near[r]!) if (some.includes(x)) seen.add(x);
-  return seen.size === some.length;
-};
 
 test("every country that can be chosen has its map, drawn and named, and all of it can be reached", async () => {
   expect(Object.keys(NEAR)).toEqual([...COUNTRIES]);
@@ -23,49 +17,66 @@ test("every country that can be chosen has its map, drawn and named, and all of 
   }
 });
 
-test("each side starts with as many regions, in one piece, around a castle of its own, and some are free", () => {
-  let whole = 0, all = 0;
-  for (const [code, near] of MAPS) for (const [sides, questions] of GAMES) {
-    const land = dealLand(near, sides, questions), sizes = Array.from({ length: sides }, (_, side) => sizeOf(land.owners, side));
-    expect([code, new Set(sizes).size]).toEqual([code, 1]);
-    expect(land.owners).toContain(FREE);
+test("a base never stands beside another one, whoever chose first and wherever, but where a map is too small for that", () => {
+  for (const [code, near] of MAPS) for (const sides of [2, 3, 4]) for (let n = 0; n < 20; n++) {
+    const land = emptyLand(near, sides);
+    expect(land.owners.every((owner) => owner === FREE)).toBe(true);
     for (let side = 0; side < sides; side++) {
-      expect(sizeOf(land.castles, side)).toBe(1);
-      expect(land.owners[land.castles.indexOf(side)]).toBe(side);
-      all++;
-      whole += Number(inOnePiece(near, land.owners.flatMap((owner, r) => (owner === side ? [r] : []))));
-    }
-  }
-  expect(whole / all).toBeGreaterThan(0.98); // on a map in a line, two may stand in a third one's way
-});
-
-test("the free regions go first, then those of the others, one at a time and never a castle: nobody is ever out", () => {
-  for (const [, near] of MAPS) for (const [sides, questions] of GAMES) {
-    const land = dealLand(near, sides, questions);
-    for (let n = 0; n < 60; n++) {
-      const side = Math.floor(Math.random() * (n % 2 ? sides : 1)), from = within(near, land, side), free = sizeOf(land.owners, FREE), before = [...land.owners];
-      if (!from.length) {
-        expect(sizeOf(land.owners, side)).toBe(near.length - sides + 1); // all but the others' castles
-        continue;
-      }
-      if (free) expect(from.every((r) => land.owners[r] === FREE)).toBe(true);
-      const region = pickFor(near, land, side, from);
+      const from = forBase(near, land, sides - side - 1);
+      expect([code, from.length > 0 && from.every((r) => land.owners[r] === FREE)]).toEqual([code, true]);
+      const region = n % 2 ? baseFor(near, land, from) : from[Math.floor(Math.random() * from.length)]!; // the site chooses, or a player as they like
       expect(from).toContain(region);
-      expect(land.castles[region]).toBe(FREE);
-      expect(take(land, side, region)).toEqual({ region, side, from: before[region]! });
-      expect(land.owners.flatMap((owner, r) => (owner !== before[r] ? [r] : []))).toEqual([region]);
-      for (let other = 0; other < sides; other++) expect(sizeOf(land.owners, other)).toBeGreaterThan(0);
+      settleAt(land, side, region);
+      expect([land.owners[region], land.bases[region], land.worth[region], land.towers[side]]).toEqual([side, side, 1000, 3]);
     }
+    if (near.length > 9) for (let a = 0; a < sides; a++) for (let b = 0; b < a; b++) expect([code, near[land.bases.indexOf(a)]!.includes(land.bases.indexOf(b))]).toEqual([code, false]);
   }
 });
 
-test("a side takes what lies beside its own, where there is any", () => {
-  const near = [[1], [0, 2], [1, 3], [2, 4], [3]]; // five in a line
-  const castles = [0, FREE, FREE, FREE, 1];
-  expect(within(near, { owners: [0, FREE, FREE, FREE, 1], castles }, 0)).toEqual([1]);
-  expect(within(near, { owners: [0, 1, FREE, FREE, 1], castles }, 0)).toEqual([2, 3]); // none of the free ones touches it: any of them
-  expect(within(near, { owners: [0, 0, 1, 1, 1], castles }, 0)).toEqual([2]);
-  expect(within(near, { owners: [0, 0, 0, 0, 1], castles }, 0)).toEqual([]);
+const LINE = [[1], [0, 2], [1, 3], [2, 4], [3]]; // five in a line
+const land = (owners: number[], bases = owners.map(() => FREE), towers = [3, 3]): Land => ({ owners, bases, worth: owners.map((owner, r) => (owner === FREE ? 0 : bases[r] === owner ? 1000 : 200)), towers });
+
+test("free land is won beside one's own, where there is any left, and never what another one has marked", () => {
+  const near = LINE;
+  expect(forFree(near, land([0, FREE, FREE, FREE, 1]), 0)).toEqual([1]);
+  expect(forFree(near, land([0, FREE, FREE, FREE, 1]), 0, [1])).toEqual([2, 3]); // somebody has marked it: any other one
+  expect(forFree(near, land([0, 1, FREE, FREE, 1]), 0)).toEqual([2, 3]);
+  expect(forFree(near, land([0, 0, 1, 1, 1]), 0)).toEqual([]);
+});
+
+test("what lies beside one's own may be attacked, in the last round anything; and one's own base only while a tower is down", () => {
+  const bases = [0, FREE, FREE, FREE, 1];
+  expect(forAttack(LINE, land([0, 0, 1, 1, 1], bases), 0)).toEqual([2]);
+  expect(forAttack(LINE, land([0, 0, 1, 1, 1], bases), 0, true)).toEqual([2, 3, 4]);
+  expect(forAttack(LINE, land([0, 0, 1, 1, 1], bases, [2, 3]), 0)).toEqual([2, 0]);
+  expect(forAttack(LINE, land([0, 0, 0, 0, 0], bases, [2, 0]), 0)).toEqual([]); // there is nobody left
+});
+
+test("with its last tower a base brings all the land of its side, each region worth what it was, and is a base no more", () => {
+  const all = land([0, 0, 1, 1, 1], [0, FREE, FREE, FREE, 1], [3, 1]), before = worthOf(all, 0) + worthOf(all, 1);
+  conquer(all, 0, 1);
+  expect([all.owners, all.bases, all.towers]).toEqual([[0, 0, 0, 0, 0], [0, FREE, FREE, FREE, FREE], [3, 0]]);
+  expect(worthOf(all, 0)).toBe(before);
+});
+
+test("in the war each side comes first, in the middle and last as often as the others; three of them in every order there is", () => {
+  const orders = turnsFor([2, 0, 1], 6);
+  expect(new Set(orders.map(String)).size).toBe(6);
+  for (const sides of [2, 3, 4]) {
+    const all = turnsFor(Array.from({ length: sides }, (_, i) => i), sides * 2);
+    for (const order of all) expect(order.toSorted()).toEqual(Array.from({ length: sides }, (_, i) => i));
+    for (let at = 0; at < sides; at++) for (let side = 0; side < sides; side++) expect(all.filter((order) => order[at] === side).length).toBe(2);
+  }
+});
+
+test("land that nobody answers for is dealt out to whoever has least, until none is free", () => {
+  for (const [code, near] of MAPS) for (const sides of [2, 3, 4]) {
+    const all = emptyLand(near, sides), those = Array.from({ length: sides }, (_, side) => side);
+    for (const side of those) settleAt(all, side, baseFor(near, all, forBase(near, all)));
+    fill(near, all, those);
+    const sizes = those.map((side) => sizeOf(all.owners, side));
+    expect([code, all.owners.includes(FREE), Math.max(...sizes) - Math.min(...sizes) <= 1]).toEqual([code, false, true]);
+  }
 });
 
 test("a battle begins on Romania's map in Romanian, else where somebody is, else on the world's, and always on the one they chose last", () => {

@@ -97,7 +97,7 @@ export class Battle {
     if (s.fight && !s.asked) return "ask"; // it was announced, or there was none to ask yet
     s.fight = undefined;
     if (s.stage === "base") {
-      if (s.turn! < s.order!.length) return this.offer(s.order![s.turn!]!, forBase(this.near, this.land), now);
+      if (s.turn! < s.order!.length) return this.offer(s.order![s.turn!]!, forBase(this.near, this.land, s.order!.length - s.turn! - 1), now);
       this.opens("claim", turnsFor(s.order!, CLAIMS));
     }
     if (s.stage === "claim") {

@@ -1,65 +1,87 @@
 import { describe, expect, test } from "bun:test";
-import { FREE, type BattleView, sizeOf } from "../src/shared/battle";
+import { COUNTRIES, type Country, FREE, type BattleView, worthOf } from "../src/shared/battle";
 import { NEAR } from "../src/shared/near";
 import { type View, type Way, isRobot } from "../src/shared/protocol";
-import type { Slide } from "../src/shared/quiz";
-import { INTRO_MS, PICK_MS, sidesFor } from "../src/worker/battle";
+import type { Question } from "../src/shared/quiz";
+import { PICK_MS, sidesFor } from "../src/worker/battle";
 import { GRACE_MS, Game } from "../src/worker/game";
 
-/** A battle for a map: sides, what the winners of a question take, and what is told to whom. */
+/** A battle for a map, as in ConQUIZtador: bases, free land, the war, towers, what is asked when, and what is told to whom. */
 const t = (s: string) => ({ ro: s, en: s });
-const ask = (n: number): Slide => ({ type: "question", text: t(`Question ${n}`), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] });
-const make = (way: Way = "friends", questions = 12, auto = true) => Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: Array.from({ length: questions }, (_, i) => ask(i)), auto }, 0, way, false, "RO");
-const people = (game: Game, ...names: string[]) => new Set(names.map((n) => (game.join(n, n, "secret", new Set(), 0), n)));
+const ask = (id: string): Question => ({ type: "question", id, text: t(`Question ${id}`), showText: true, seconds: 20, points: 1000, reference: t("Genesis 6"), options: [{ text: t("Noah"), correct: true }, { text: t("Lot"), correct: false }] });
+const count = (id: string): Question => ({ ...ask(id), typed: "number", options: [{ text: t("40"), correct: true }] });
+const some = (n: number, make: (id: string) => Question, name: string) => Array.from({ length: n }, (_, i) => make(`${name}-${i}`));
+/** `quiz`: how many questions of its own it has. More are brought as it asks for them, as the room does. */
+const make = (way: Way = "friends", { quiz = 2, auto = true, country = "RO" }: { quiz?: number; auto?: boolean; country?: Country } = {}) => brought(Game.create("123456", { quizId: "easy-start", title: t("Quiz"), slides: some(quiz, ask, "own"), auto }, 0, way, false, country));
+let made = 0;
+const brought = (game: Game) => {
+  const { needs } = game;
+  if (needs) game.stock({ choice: some(needs.choice, ask, `more-${++made}`), number: some(needs.number, count, `number-${++made}`) });
+  return game;
+};
+const people = (game: Game, ...names: string[]) => names.forEach((n) => void expect(game.join(n, n, "secret", new Set(), 0)).toHaveProperty("id", n));
 const ALL = ["ana", "dan", "eva", "ion"];
-/** Its own clock alone, up to this phase. */
-const until = (game: Game, phase: string) => {
-  for (let steps = 0; steps < 200 && game.state.phase !== phase; steps++) {
-    expect(game.due).toBeGreaterThan(0);
-    game.tick(game.due!);
-  }
-  expect(game.state.phase).toBe(phase as never);
-};
-/** The next question: who is right, the first one the fastest. Up to the map after it. */
-const play = (game: Game, ...right: string[]) => {
-  until(game, "open");
-  right.forEach((who, i) => expect(game.answer(who, game.state.index, [0], game.state.opensAt + 1000 + 2000 * i)).toBe(true));
-  for (const p of game.players.values()) if (p.robot === undefined && !right.includes(p.id)) game.answer(p.id, game.state.index, [1], game.state.opensAt + 1000);
-  until(game, "map");
-};
 const told = (game: Game, id?: string, role: "player" | "screen" | "host" = "player"): View => game.view(role, game.state.since, new Set(game.players.keys()), id);
 const battle = (view: View): BattleView => view.battle!;
+const its = (game: Game) => game.state.battle!;
+const here = (game: Game) => new Set(game.players.keys());
+const sideOf = (game: Game, id: string) => game.players.get(id)!.team!;
+const points = (game: Game) => Object.fromEntries(told(game, undefined, "screen").teams!.map((team) => [team.n, team.score]));
+/** One step, when it is due. Nobody presses, chooses or answers. */
+const step = (game: Game) => {
+  brought(game);
+  expect(game.due).toBeGreaterThan(0);
+  expect(game.tick(game.due!)).toBe(true);
+};
+const until = (game: Game, so: (game: Game) => unknown) => {
+  for (let n = 0; n < 3000 && !so(game); n++) step(game);
+  expect(Boolean(so(game))).toBe(true);
+};
+/** Whoever may choose now takes this region, or the first of them. */
+const take = (game: Game, region = its(game).pick!.from[0]!) => {
+  const { side, since } = its(game).pick!, now = since + 1000;
+  for (const p of game.players.values()) if (p.team === side && p.robot === undefined) expect(game.take(p.id, region, now)).toBe(true);
+  expect(game.allTook(here(game), now)).toBe(true);
+  return region;
+};
+/** The question that is on: who knows it, or what number each says, one after another. The others are wrong, or far off. */
+const answer = (game: Game, said: Record<string, boolean | number> = {}) => {
+  until(game, ({ state }) => state.phase === "open");
+  const { index, opensAt, battle } = game.state, { typed } = game.slide as Question, names = Object.keys(said);
+  for (const p of game.players.values()) {
+    if (p.robot !== undefined || !battle!.fight!.sides.includes(p.team!)) continue;
+    const its = said[p.id] ?? false, at = opensAt + 1000 + 500 * (names.indexOf(p.id) + 1 || 9);
+    expect(game.answer(p.id, index, typed ? String(typeof its === "number" ? its : its ? 40 : 1) : [its ? 0 : 1], at)).toBe(true);
+  }
+  game.close(opensAt + 8000);
+  expect(game.state.phase).toBe("reveal");
+};
+const begins = (game: Game, ...names: string[]) => (people(game, ...names), game.next("lobby", -1, 0), game);
+/** Everybody has a base, and the land is shared out without a question: the war begins. */
+const war = (game: Game, ...names: string[]) => {
+  begins(game, ...names);
+  until(game, () => its(game).stage === "war" && its(game).pick);
+  return game;
+};
+/** So that whoever's turn it is attacks this side's land, or its base: all of it lies beside them. */
+const beside = (game: Game, whose: number, base = false) => {
+  const { land, pick } = its(game), region = land!.owners.findIndex((owner, r) => owner === whose && (land!.bases[r] === whose) === base);
+  if (!pick!.from.includes(region)) pick!.from.push(region);
+  return region;
+};
 
 describe("the sides", () => {
-  test("somebody alone plays against two robots, and the whole game goes by itself to its end", () => {
-    for (let n = 0; n < 20; n++) {
-      const game = make("alone");
-      people(game, "me");
-      game.next("lobby", -1, 0);
-      expect(game.state.phase).toBe("map");
-      expect(game.due).toBe(INTRO_MS);
-      expect([...game.players.values()].map(isRobot)).toEqual([false, true, true]);
-      expect([...game.players.values()].map((p) => p.team)).toEqual([0, 1, 2]);
-      expect(battle(told(game, "me")).robots).toEqual([1, 2]); // the map shows the sign of one beside their names
-      until(game, "podium");
-      const { land } = battle(told(game, "me")), teams = told(game, "me").teams!;
-      expect(teams.map((team) => team.score)).toEqual([0, 1, 2].map((side) => sizeOf(land!.owners, side)).sort((a, b) => b - a));
-      expect(teams[0]!.rank).toBe(1);
-    }
-  });
-
-  test("up to four people play each for themselves, and more in teams, as even as they go", () => {
+  test("up to four people play each for themselves, somebody alone against two robots, and more in teams, as even as they go", () => {
     expect([1, 2, 3, 4, 5, 6, 12, 39, 40, 300].map(sidesFor)).toEqual([1, 2, 3, 4, 2, 3, 3, 3, 4, 4]);
+    const alone = begins(make("alone"), "me");
+    expect([...alone.players.values()].map((p) => [isRobot(p), p.team])).toEqual([[false, 0], [true, 1], [true, 2]]);
+    expect(battle(told(alone, "me")).robots).toEqual([1, 2]); // the map shows the sign of one beside their names
     for (const names of [ALL.slice(0, 2), ALL]) {
-      const game = make();
-      people(game, ...names);
-      game.next("lobby", -1, 0);
+      const game = begins(make(), ...names);
       expect(told(game, "ana").teamNames).toEqual(Object.fromEntries(names.map((name, side) => [side, name])));
       expect([battle(told(game, "ana")).alone, battle(told(game, "ana")).robots]).toEqual([true, undefined]);
     }
-    const game = make();
-    people(game, ...Array.from({ length: 8 }, (_, i) => `p${i}`));
-    game.next("lobby", -1, 0);
+    const game = begins(make(), ...Array.from({ length: 8 }, (_, i) => `p${i}`));
     expect(told(game, "p0").teams!.map((team) => team.size).sort()).toEqual([2, 3, 3]);
     expect(battle(told(game, "p0")).alone).toBeUndefined();
   });
@@ -78,15 +100,13 @@ describe("the sides", () => {
     expect(told(few, "ana").teamNames).toEqual({ 0: "ana", 1: "dan" });
   });
 
-  test("who comes later takes a robot's place, then a place beside the others", () => {
-    const game = make();
-    people(game, "ana");
-    game.next("lobby", -1, 0);
-    play(game, "ana");
-    const before = game.state.battle!.land!.owners.filter((owner) => owner > 0);
+  test("who comes later takes a robot's place with all it has, then a place beside the others", () => {
+    const game = begins(make(), "ana");
+    until(game, () => its(game).stage === "claim");
+    const before = [...its(game).land!.owners];
     people(game, "dan", "eva");
     expect([...game.players.values()].some(isRobot)).toBe(false);
-    expect(game.state.battle!.land!.owners.filter((owner) => owner > 0)).toEqual(before);
+    expect(its(game).land!.owners).toEqual(before);
     expect(Object.values(told(game, "ana").teamNames!).sort()).toEqual(["ana", "dan", "eva"]);
     game.remove("dan");
     people(game, "ion"); // where nobody is left
@@ -99,198 +119,363 @@ describe("the sides", () => {
   });
 });
 
-describe("after a question", () => {
-  test("the best one chooses a region beside theirs, and it is theirs at once", () => {
-    const game = make();
-    people(game, ...ALL.slice(0, 3));
-    game.next("lobby", -1, 0);
-    play(game, "dan", "ana");
-    const mine = battle(told(game, "dan")), { owners } = mine.land!, { pick } = mine;
-    expect(pick).toMatchObject({ side: 1, left: 1, until: game.state.since + PICK_MS });
-    expect(pick!.from!.every((r) => owners[r] === FREE && NEAR.RO[r]!.some((x) => owners[x] === 1))).toBe(true);
-    expect(battle(told(game, "ana")).pick).toEqual({ side: 1, left: 1, since: pick!.since, until: pick!.until });
-
-    const [region] = pick!.from!, now = game.state.since + 1500, here = new Set(ALL);
-    expect(game.take("ana", region!, now)).toBe(false); // not hers to choose
-    expect(game.take("dan", owners.indexOf(0), now)).toBe(false); // nor any that he likes
-    expect(game.next("map", 0, now)).toBe(false); // and nobody presses past him
-    expect(game.allTook(here, now)).toBe(false);
-    expect(game.take("dan", region!, now)).toBe(true);
-    expect(game.allTook(here, now)).toBe(true);
-    for (const who of ["ana", "dan"]) {
-      expect(battle(told(game, who)).land!.owners[region!]).toBe(1);
-      expect(battle(told(game, who)).took).toEqual([{ region: region!, side: 1, from: FREE }]);
+describe("the bases", () => {
+  test("the map is empty at first; each in turn chooses where theirs stands, never beside another, and it has three towers", () => {
+    const game = begins(make(), ...ALL.slice(0, 3)), { order } = its(game);
+    expect(game.state.phase).toBe("map");
+    expect(battle(told(game, "ana")).land!.owners.every((owner) => owner === FREE)).toBe(true);
+    expect(points(game)).toEqual({ 0: 0, 1: 0, 2: 0 });
+    const bases: number[] = [];
+    for (const side of order!) {
+      until(game, () => its(game).pick);
+      expect(its(game).pick).toMatchObject({ side, until: game.state.since + PICK_MS });
+      expect(its(game).pick!.from.some((r) => bases.includes(r) || NEAR.RO[r]!.some((x) => bases.includes(x)))).toBe(false);
+      bases.push(take(game));
+      const { land } = battle(told(game, "ana"));
+      expect([land!.bases[bases.at(-1)!], land!.towers[side], points(game)[side]]).toEqual([side, 3, 1000]);
     }
-    until(game, "ready");
-    expect(game.state.index).toBe(1);
   });
 
-  test("who doesn't choose holds up nobody: after a few seconds the game does it for them", () => {
-    const game = make();
-    people(game, "ana", "dan");
-    game.next("lobby", -1, 0);
-    play(game, "ana");
-    const at = game.state.since, { from } = battle(told(game, "ana")).pick!;
-    expect(game.due).toBe(at + PICK_MS + GRACE_MS);
-    game.tick(game.due!);
-    const [taken] = battle(told(game, "dan")).took!;
-    expect(taken!.side).toBe(0);
-    expect(from).toContain(taken!.region);
+  test("only whose turn it is may choose, only what they may, and is told what that is; nobody presses past them", () => {
+    const game = begins(make(), "ana", "dan");
+    until(game, () => its(game).pick);
+    const { side, from, since } = its(game).pick!, [mine, other] = sideOf(game, "ana") === side ? ["ana", "dan"] as const : ["dan", "ana"] as const, now = since + 500;
+    expect(battle(told(game, mine)).pick!.from).toEqual(from);
+    for (const view of [told(game, other), told(game, undefined, "screen"), told(game, undefined, "host")]) expect(battle(view).pick).toEqual({ side, since, until: since + PICK_MS });
+    expect([game.take(other, from[0]!, now), game.take(mine, -1, now), game.take(mine, 99, now), game.next("map", -1, now)]).toEqual([false, false, false, false]);
+    expect(game.take(mine, from[0]!, now)).toBe(true);
+    expect(game.allTook(here(game), now)).toBe(true);
+    expect(battle(told(game, other)).news).toEqual([{ what: "base", side, region: from[0]! }]);
   });
 
-  test("in a team most of them decide, and it waits only for those who are there", () => {
+  test("who doesn't choose holds up nobody: after ten seconds the game does it for them", () => {
+    const game = begins(make(), "ana", "dan");
+    until(game, () => its(game).pick);
+    const { side, from } = its(game).pick!;
+    expect(game.due).toBe(game.state.since + PICK_MS + GRACE_MS);
+    step(game);
+    expect(from).toContain(its(game).land!.bases.indexOf(side));
+  });
+});
+
+describe("free land", () => {
+  const claims = (...names: string[]) => {
+    const game = begins(make(), ...names);
+    until(game, () => its(game).stage === "claim" && its(game).pick);
+    return game;
+  };
+
+  test("each marks a region beside their own, no two the same; all get one question, and whoever is right has it, for 200", () => {
+    const game = claims("ana", "dan", "eva"), marks: Record<number, number> = {};
+    for (let n = 0; n < 3; n++) {
+      until(game, () => its(game).pick);
+      const { side, from } = its(game).pick!;
+      expect(from.some((r) => Object.values(marks).includes(r) || its(game).land!.owners[r] !== FREE)).toBe(false);
+      marks[side] = take(game);
+    }
+    expect(battle(told(game, "eva")).marks).toEqual(marks);
+    answer(game, { ana: true, eva: true });
+    expect(battle(told(game, "dan")).fight!.why).toBe("claim");
+    expect(game.slide).toMatchObject({ options: [{}, {}] }); // one of those to choose from
+    const was = points(game);
+    step(game);
+    const [ana, dan, eva] = ["ana", "dan", "eva"].map((id) => sideOf(game, id)) as [number, number, number], now = its(game).land!;
+    expect([now.owners[marks[ana]!], now.owners[marks[dan]!], now.owners[marks[eva]!]]).toEqual([ana, FREE, eva]);
+    expect(points(game)).toEqual({ [ana]: was[ana]! + 200, [dan]: was[dan]!, [eva]: was[eva]! + 200 });
+    expect(battle(told(game, "dan")).marks).toBeUndefined();
+  });
+
+  test("what is left goes by a number: the closest takes two while much is left, and the second one; who was as close but faster comes first", () => {
+    const game = claims("ana", "dan", "eva");
+    until(game, () => its(game).stage === "share" && its(game).fight);
+    const was = points(game), free = () => its(game).land!.owners.filter((owner) => owner === FREE).length, before = free();
+    expect(before).toBeGreaterThanOrEqual(4);
+    answer(game, { dan: 42, ana: 38, eva: 90 }); // both two away, and dan sooner
+    expect((game.slide as Question).typed).toBe("number");
+    const [ana, dan] = [sideOf(game, "ana"), sideOf(game, "dan")];
+    expect(its(game).fight!.result!.map(({ side, off }) => [side, off])).toEqual([[dan, 2], [ana, 2], [sideOf(game, "eva"), 50]]);
+    for (const side of [dan, dan, ana]) {
+      until(game, () => its(game).pick);
+      expect(its(game).pick!.side).toBe(side);
+      take(game);
+    }
+    expect([free(), points(game)[dan], points(game)[ana]]).toEqual([before - 3, was[dan]! + 600, was[ana]! + 300]);
+  });
+
+  test("where nobody answers any more, the rest of the land is dealt out, and the war begins on a full map", () => {
+    const game = claims("ana", "dan");
+    until(game, () => its(game).stage === "war");
+    expect(its(game).land!.owners).not.toContain(FREE);
+  });
+});
+
+describe("the war", () => {
+  const duel = (names = ["ana", "dan", "eva"]) => {
+    const game = war(make(), ...names), attacker = its(game).pick!.side, [whose] = [0, 1, 2].filter((side) => side !== attacker && side < names.length) as [number], id = (side: number) => [...game.players.values()].find((p) => p.team === side)!.id;
+    return { game, attacker, whose, a: id(attacker), d: id(whose), other: names.find((name) => name !== id(attacker) && name !== id(whose))!, was: points(game) };
+  };
+
+  test("only the two of them answer, and the third one looks on; whoever alone is right wins: a region for 400, or 100 for keeping it", () => {
+    for (const won of [true, false]) {
+      const { game, attacker, whose, a, d, other, was } = duel(), region = take(game, beside(game, whose)), worth = its(game).land!.worth[region]!;
+      expect(battle(told(game, other)).news).toEqual([{ what: "attack", side: attacker, of: whose, region }]);
+      until(game, ({ state }) => state.phase === "open");
+      expect(game.answer(other, game.state.index, [0], game.state.opensAt + 100)).toBe(false);
+      answer(game, { [won ? a : d]: true });
+      expect([told(game, other).me!.result, told(game, other).me!.hits]).toMatchObject([{ watched: true, answered: false }, 0]);
+      step(game);
+      const now = points(game);
+      expect([now[attacker]! - was[attacker]!, now[whose]! - was[whose]!]).toEqual(won ? [400, -worth] : [0, 100]);
+      expect([its(game).land!.owners[region], its(game).land!.worth[region]]).toEqual(won ? [attacker, 400] : [whose, worth]);
+    }
+  });
+
+  test("nobody right: all stays as it is. Both right: a number decides, and who is closer wins", () => {
+    const none = duel();
+    take(none.game, beside(none.game, none.whose));
+    answer(none.game);
+    step(none.game);
+    expect(points(none.game)).toEqual(none.was);
+    for (const [attack, defence] of [[41, 50], [50, 41], [39, 41], [41, 39]] as const) {
+      const { game, attacker, whose, a, d, was } = duel();
+      take(game, beside(game, whose));
+      answer(game, { [a]: true, [d]: true });
+      until(game, ({ state }) => state.phase === "open");
+      expect([(game.slide as Question).typed, its(game).fight!.why, points(game)]).toEqual(["number", "tie", was]);
+      answer(game, { [a]: attack, [d]: defence }); // as far off, and the attacker sooner: theirs
+      step(game);
+      const won = Math.abs(attack - 40) <= Math.abs(defence - 40);
+      expect(points(game)[attacker]! - was[attacker]!).toBe(won ? 400 : 0);
+      expect(won ? points(game)[whose]! < was[whose]! : points(game)[whose]! === was[whose]! + 100).toBe(true);
+    }
+  });
+
+  test("a base falls tower by tower, in one attack or in more; with the last one all its land goes over, and its side is out", () => {
+    const { game, attacker, whose, a, d, was } = duel(), base = take(game, beside(game, whose, true));
+    for (const towers of [2, 1]) {
+      answer(game, { [a]: true });
+      step(game);
+      expect([its(game).land!.towers[whose], its(game).news![0]!.what, points(game)]).toEqual([towers, "tower", was]);
+    }
+    answer(game, { [a]: true });
+    step(game);
+    expect(its(game).news).toEqual([{ what: "fell", side: attacker, of: whose, region: base }]);
+    expect([its(game).land!.owners.includes(whose), its(game).land!.bases.includes(whose), its(game).out]).toEqual([false, false, [whose]]);
+    expect(points(game)).toMatchObject({ [attacker]: was[attacker]! + worthOf({ ...its(game).land!, owners: its(game).land!.owners }, attacker) - was[attacker]!, [whose]: 0 });
+    until(game, ({ state }) => state.phase === "podium" || its(game).pick);
+    for (let n = 0; n < 40 && game.state.phase !== "podium"; n++) (expect(its(game).pick?.side).not.toBe(whose), step(game));
+    expect(told(game, d).teams!.at(-1)).toMatchObject({ n: whose, score: 0 });
+  });
+
+  test("an attack on a base that is held ends, but the tower stays down, until its side takes a turn to put it up", () => {
+    const { game, whose, a, d } = duel();
+    const base = take(game, beside(game, whose, true));
+    answer(game, { [a]: true });
+    step(game);
+    answer(game, { [d]: true });
+    step(game);
+    expect([its(game).land!.towers[whose], its(game).news![0]!.what]).toEqual([2, "held"]);
+    until(game, () => its(game).pick?.side === whose);
+    expect(its(game).pick!.from).toContain(base);
+    expect(take(game, base)).toBe(base);
+    until(game, ({ state }) => state.phase === "open");
+    expect(its(game).fight).toMatchObject({ why: "rebuild", sides: [whose] });
+    answer(game, { [d]: true });
+    step(game);
+    expect(its(game).land!.towers[whose]).toBe(3);
+  });
+
+  test("whoever lost a region is told who has it, as their own turn comes, and nobody else is", () => {
+    const { game, attacker, whose, a, d, other } = duel(), region = take(game, beside(game, whose));
+    answer(game, { [a]: true });
+    until(game, () => its(game).pick?.side === whose);
+    its(game).pick!.from.push(region);
+    expect(battle(told(game, d)).revenge).toEqual({ side: attacker, region });
+    for (const view of [told(game, a), told(game, other), told(game, undefined, "screen")]) expect(battle(view).revenge).toBeUndefined();
+  });
+
+  test("in the last round whoever has the most points begins, and everything on the map may be attacked", () => {
+    const { game } = duel();
+    until(game, () => its(game).news!.some(({ what }) => what === "last"));
+    const order = its(game).turns!.at(-1)!, now = points(game);
+    expect(order.map((side) => now[side])).toEqual(order.map((side) => now[side]!).sort((a, b) => b! - a!));
+    until(game, () => its(game).pick);
+    expect(its(game).pick!.from.length).toBeGreaterThanOrEqual(its(game).land!.owners.filter((owner) => owner !== order[0]).length);
+  });
+
+  test("the best with as many points get one more question: a number, for 100 and 50", () => {
+    const { game } = duel(["ana", "dan"]);
+    until(game, () => its(game).round === its(game).turns!.length - 1 && its(game).pick);
+    const [ana, dan] = [sideOf(game, "ana"), sideOf(game, "dan")], level = Math.max(...Object.values(points(game)));
+    until(game, () => its(game).turn === its(game).turns!.at(-1)!.length && !its(game).pick);
+    answer(game); // the last attack: nobody knew it
+    step(game);
+    for (const side of [ana, dan]) its(game).bonus![side]! += level - points(game)[side]!;
+    answer(game, { dan: 44, ana: 90 });
+    expect([its(game).fight!.why, its(game).fight!.sides.toSorted()]).toEqual(["decide", [ana, dan].sort()]);
+    until(game, ({ state }) => state.phase === "podium");
+    expect(told(game, "ana").teams).toMatchObject([{ n: dan, rank: 1, score: level + 100 }, { n: ana, rank: 2, score: level + 50 }]);
+  });
+});
+
+describe("a team", () => {
+  const teams = (...sizes: number[]) => {
     const game = make("hall");
-    people(game, ...Array.from({ length: 9 }, (_, i) => `p${i}`));
-    game.setTeams(3, 0);
+    people(game, ...Array.from({ length: sizes.reduce((a, b) => a + b) }, (_, i) => `p${i}`));
+    game.setTeams(sizes.length, 0);
+    let next = 0;
+    sizes.forEach((size, side) => { for (let i = 0; i < size; i++) game.move(`p${next++}`, side, 0); });
     game.next("lobby", -1, 0);
-    const [a, b, c] = [...game.players.values()].filter((p) => p.team === 0).map((p) => p.id) as [string, string, string];
-    play(game, a, b, c);
-    const [one, two] = battle(told(game, a)).pick!.from! as [number, number], here = new Set(game.players.keys());
-    game.take(a, two, game.state.since + 10);
-    game.take(b, one, game.state.since + 20);
-    game.take(b, two, game.state.since + 30); // changed their mind
-    expect(battle(told(game, b)).pick!.mine).toBe(two);
-    game.take(c, one, game.state.since + 40);
-    here.delete(c);
-    expect(game.allTook(here, game.state.since + 50)).toBe(true);
-    expect(battle(told(game, a)).took![0]!.region).toBe(two);
+    return game;
+  };
+
+  test("most of them decide where they go, and it waits only for those who are there", () => {
+    const game = teams(3, 3);
+    until(game, () => its(game).pick?.side === 0);
+    const [one, two] = its(game).pick!.from as [number, number], { since } = its(game).pick!, there = here(game);
+    game.take("p0", two, since + 10);
+    game.take("p1", one, since + 20);
+    game.take("p1", two, since + 30); // changed their mind
+    expect(battle(told(game, "p1")).pick!.mine).toBe(two);
+    there.delete("p2");
+    expect(game.allTook(there, since + 50)).toBe(true);
+    expect(its(game).land!.bases.indexOf(0)).toBe(two);
   });
 
-  test("a big team wins nothing by its size: what counts is how well they did on average", () => {
-    const game = make("hall");
-    people(game, ...Array.from({ length: 6 }, (_, i) => `p${i}`));
-    game.setTeams(2, 0);
-    [...game.players.keys()].forEach((id, i) => game.move(id, i < 5 ? 0 : 1, 0));
-    game.next("lobby", -1, 0);
-    play(game, "p0", "p1", "p2", "p5");
-    expect(battle(told(game, "p5")).pick!.side).toBe(1);
+  test("its size wins nothing: half of them must be right for free land, and the larger part of them wins an attack", () => {
+    const game = teams(5, 1);
+    until(game, () => its(game).stage === "claim" && its(game).fight);
+    answer(game, { p0: true, p1: true, p5: true }); // two of five, and the only one
+    expect(its(game).fight!.result!.map(({ side, right, won }) => [side, right, won]).sort()).toEqual([[0, 0.4, undefined], [1, 1, true]]);
   });
 
-  test("where a number is typed, the closest one wins the region, also when nobody knew it", () => {
-    const game = make();
-    game.state.slides.forEach((s) => Object.assign(s, { typed: "number", options: [{ text: t("40"), correct: true }] }));
+  test("its number is the one in the middle, so nobody spoils it by a joke", () => {
+    const game = teams(3, 2);
+    until(game, () => its(game).stage === "share" && its(game).fight);
+    answer(game, { p0: 39, p1: 41, p2: 999_999, p3: 45, p4: 30 });
+    expect(its(game).fight!.result).toMatchObject([{ side: 0, said: "41", off: 1, won: true }, { side: 1, said: "30", off: 10 }]);
+  });
+});
+
+describe("its questions", () => {
+  test("whole battles on every map, of any size, end by themselves in good time: none comes twice, and more are brought before they run out", () => {
+    let most = 0, least = Infinity;
+    COUNTRIES.forEach((country, i) => {
+      const game = make(i % 5 ? "friends" : "alone", { country, quiz: i % 3 }), names = i % 5 ? ALL.slice(0, 2 + (i % 3)) : ["me"];
+      begins(game, ...names);
+      for (let n = 0; n < 3000 && game.state.phase !== "podium"; n++) {
+        if (game.state.phase === "open") answer(game, Object.fromEntries(names.map((name) => [name, (game.slide as Question).typed ? 30 + Math.floor(Math.random() * 20) : Math.random() < 0.6])));
+        else if (its(game).pick && [...game.players.values()].some((p) => p.team === its(game).pick!.side && p.robot === undefined)) (brought(game), take(game, its(game).pick!.from[Math.floor(Math.random() * its(game).pick!.from.length)]));
+        else step(game);
+      }
+      const asked = game.state.slides.map((s) => (s as Question).id);
+      expect([country, its(game).over, new Set(asked).size, its(game).land!.owners.includes(FREE)]).toEqual([country, true, asked.length, false]);
+      expect(game.state.since).toBeLessThan(30 * 60_000);
+      [most, least] = [Math.max(most, asked.length), Math.min(least, asked.length)];
+    });
+    expect([least < 30, most > 20]).toEqual([true, true]); // short ones and long ones
+  });
+
+  test("those of the quiz come first, then others; no page is told how many there are, nor what comes next", () => {
+    const game = begins(make("hall", { quiz: 3 }), "ana", "dan");
+    for (let n = 0; n < 5; n++) { until(game, ({ state }) => state.phase === "open"); answer(game, { ana: true }); step(game); }
+    expect(game.state.slides.slice(0, 3).map((s) => (s as Question).id)).toEqual(["own-0", "own-1", "own-2"]);
+    for (const view of [told(game, "ana"), told(game, undefined, "screen"), told(game, undefined, "host")]) {
+      expect([view.total, view.questions]).toEqual([0, 0]);
+      expect(JSON.stringify(view)).not.toMatch(/more-\d|"supply"|"plans"/);
+    }
+    const lobby = make("hall", { quiz: 12 });
+    expect([told(lobby, undefined, "host").questions, lobby.setBattle(null), told(lobby, undefined, "host").questions]).toEqual([0, true, 12]); // for points, they are counted
+  });
+
+  test("where none has come yet the map waits a little; where none comes at all, whoever is ahead has won", () => {
+    const game = Game.create("123456", { title: t("Quiz"), slides: [ask("only")], auto: true }, 0, "friends", false, "RO");
     people(game, "ana", "dan");
     game.next("lobby", -1, 0);
-    until(game, "open");
-    expect(game.answer("ana", 0, "12", game.state.opensAt + 500)).toBe(true);
-    expect(game.answer("dan", 0, "38", game.state.opensAt + 9000)).toBe(true);
-    until(game, "map");
-    expect(battle(told(game, "dan")).pick!.side).toBe(game.players.get("dan")!.team!);
+    for (let n = 0; n < 400 && game.state.phase !== "podium"; n++) game.tick(game.due!);
+    expect([game.state.phase, game.state.slides.length, its(game).over]).toEqual(["podium", 1, true]);
   });
 
-  test("nobody was right: the map stays as it is", () => {
-    const game = make();
-    people(game, "ana", "dan");
-    game.next("lobby", -1, 0);
-    const { owners } = battle(told(game, "ana")).land!;
-    play(game);
-    expect(battle(told(game, "ana"))).toMatchObject({ took: [], land: { owners } });
-    expect(battle(told(game, "ana")).pick).toBeUndefined();
-    until(game, "ready");
+  test("everybody sees at once that a rival has answered, never what; a robot's time is told like a person's", () => {
+    const game = begins(make("alone"), "me");
+    until(game, ({ state }) => state.phase === "open");
+    const { done } = battle(told(game, "me")).fight!;
+    expect(done!.map(({ side }) => side).sort()).toEqual([1, 2]);
+    expect(done!.every(({ at }) => at > game.state.opensAt && at < game.state.closesAt)).toBe(true);
+    expect(battle(told(game, "me")).fight!.result).toBeUndefined();
+    game.answer("me", game.state.index, [0], game.state.opensAt + 900);
+    expect(battle(told(game, "me")).fight!.done).toContainEqual({ side: 0, at: game.state.opensAt + 900 });
   });
+});
 
-  test("where the host takes each step the map waits for them, but not the choosing", () => {
-    const game = make("hall", 12, false);
-    people(game, "ana", "dan");
-    game.next("lobby", -1, 0);
-    expect([game.due, told(game, undefined, "host").next]).toEqual([null, "slide"]);
-    game.next("map", -1, 10);
-    game.tick(game.due!);
-    game.answer("ana", 0, [0], game.state.opensAt + 10);
-    game.tick(game.due!);
-    expect(told(game, undefined, "host").next).toBe("map");
-    game.next("reveal", 0, game.state.since + 10);
-    expect(told(game, undefined, "host").next).toBeNull();
-    game.tick(game.due!);
-    expect([game.due, told(game, undefined, "host").next]).toEqual([null, "slide"]);
+describe("its clock", () => {
+  test("where the host takes each step the answers wait for them, and what happens on the map goes on by itself", () => {
+    const game = begins(make("hall", { auto: false }), "ana", "dan");
+    until(game, ({ state }) => state.phase === "open");
+    answer(game, { ana: true });
+    expect([game.due, told(game, undefined, "host").next]).toEqual([null, "map"]);
+    expect(game.next("reveal", game.state.index, game.state.since + 10)).toBe(true);
+    expect([game.state.phase, game.due! > 0]).toEqual(["map", true]);
   });
 
   test("alone, the time to choose stands still with the game", () => {
-    const game = make("alone");
-    people(game, "me");
-    game.next("lobby", -1, 0);
-    do play(game, "me"); while (game.state.battle!.pick?.side !== 0 && game.state.index < 9);
-    const { until: end } = game.state.battle!.pick!;
+    const game = begins(make("alone"), "me");
+    until(game, () => its(game).pick?.side === 0);
+    const { until: end, from } = its(game).pick!;
     game.pause(end - 1000);
     expect(game.due).toBeNull();
-    expect(game.take("me", game.state.battle!.pick!.from[0]!, end)).toBe(false);
+    expect(game.take("me", from[0]!, end)).toBe(false);
     game.resume(end + 60_000);
     expect(game.due).toBe(end + 61_000 + GRACE_MS);
+  });
+
+  test("robots among themselves take little time, and a side that everybody left holds up nobody", () => {
+    const game = war(make("alone"), "me");
+    for (let n = 0; n < 200 && game.state.phase !== "podium"; n++) {
+      if (game.state.phase === "open" && !its(game).fight!.sides.includes(0)) expect(game.state.closesAt - game.state.opensAt).toBeLessThan(7000);
+      step(game);
+    }
+    const two = begins(make(), "ana", "dan");
+    two.players.get("dan")!.left = 5;
+    until(two, () => its(two).pick?.side === sideOf(two, "dan"));
+    expect(its(two).pick!.until - its(two).pick!.since).toBeLessThan(PICK_MS / 3);
   });
 });
 
 describe("the end", () => {
-  /** Up to the last question, which ana wins. */
-  const last = () => {
-    const game = make("friends", 10);
-    people(game, "ana", "dan");
-    game.next("lobby", -1, 0);
-    for (let n = 0; n < 9; n++) play(game, n % 2 ? "ana" : "dan"), until(game, "ready");
-    const before = battle(told(game, "dan")).land!.owners;
-    play(game, "ana");
-    return { game, before };
-  };
-
-  test("the last question brings two regions, and the others are told only at the end by whom", () => {
-    const { game, before } = last();
-    for (const left of [2, 1]) {
-      expect(battle(told(game, "ana")).pick).toMatchObject({ side: 0, left });
-      for (const view of [told(game, "dan"), told(game, undefined, "screen"), told(game, undefined, "host")]) {
-        expect(battle(view)).toMatchObject({ secret: true, took: [], land: { owners: before } });
-        expect(battle(view).pick).not.toHaveProperty("side");
-        expect(view.teams!.map((team) => [team.n, team.score]).sort()).toEqual([0, 1].map((side) => [side, sizeOf(before, side)]));
-      }
-      game.tick(game.due!);
-    }
-    expect(battle(told(game, "ana")).took!.length).toBe(2);
-    expect(battle(told(game, "dan"))).toMatchObject({ secret: true, took: [], land: { owners: before } });
-    until(game, "podium");
-    const { land, took } = battle(told(game, "dan"));
-    expect(took!.length).toBe(2);
-    expect(took!.every(({ region, side }) => side === 0 && land!.owners[region] === 0)).toBe(true);
-    expect(told(game, "dan").top).toBeUndefined();
+  test("the most points win; whoever's base fell comes after all the others, and each side is told what it did", () => {
+    const game = begins(make(), "ana", "dan", "eva");
+    until(game, ({ state }) => state.phase === "podium");
+    const view = told(game, "ana"), { deeds, pick, news, fight } = battle(view);
+    expect(view.teams!.map((team) => team.score)).toEqual(view.teams!.map((team) => team.score).sort((a, b) => b - a));
+    expect([deeds!.length, pick, news, fight, view.top]).toEqual([3, undefined, undefined, undefined, undefined]);
+    expect(view.me!.score).toBe(points(game)[sideOf(game, "ana")]!);
+    its(game).out = [view.teams![0]!.n];
+    expect(told(game, "ana").teams!.at(-1)!.n).toBe(view.teams![0]!.n);
   });
 
-  test("the most regions win, whoever has more points; with as many, the points decide", () => {
-    const { game } = last();
-    until(game, "podium");
-    const [ana, dan] = ["ana", "dan"].map((id) => game.players.get(id)!), { land } = game.state.battle!;
-    dan!.score = 99_999;
-    ana!.score = 10;
-    land!.owners.fill(0);
-    land!.owners.fill(1, 0, 9);
-    expect(told(game, "dan").teams!.map((team) => [team.n, team.score, team.rank])).toEqual([[0, 11, 1], [1, 9, 2]]);
-    land!.owners.fill(1, 0, 10);
-    expect(told(game, "dan").teams!.map((team) => [team.n, team.rank])).toEqual([[1, 1], [0, 2]]);
-  });
-
-  test("the same people play again on a new map, without the robots; a short quiz is played for points", () => {
-    const game = make();
-    people(game, "ana");
-    game.next("lobby", -1, 0);
-    until(game, "podium");
+  test("the same people play again on an empty map, without the robots, and with questions that were not asked yet", () => {
+    const game = begins(make(), "ana");
+    until(game, ({ state }) => state.phase === "podium");
+    const asked = new Set(game.state.slides.map((s) => (s as Question).id)), own = ["own-0", "own-1"];
     game.again(game.state.since);
-    expect([game.players.size, game.state.teams, game.state.battle]).toEqual([1, undefined, { country: "RO" }]);
+    expect([game.players.size, game.state.teams, its(game), game.state.slides.map((s) => (s as Question).id)]).toEqual([1, undefined, { country: "RO" }, own]);
     people(game, "dan");
     game.next("lobby", -1, game.state.since);
     expect(Object.values(told(game, "ana").teamNames!)).toEqual(["ana", "dan"]);
-    game.finish(game.state.since);
-    game.again(game.state.since, { slides: [ask(1), ask(2)] });
-    expect(game.state.battle).toBeUndefined();
+    until(game, ({ state }) => state.phase === "podium");
+    expect(game.state.slides.map((s) => (s as Question).id!).filter((id) => asked.has(id) && !own.includes(id))).toEqual([]);
   });
 });
 
-test("before the start the host may change the country, or play for points; never for a map with too few questions", () => {
-  const game = make("hall");
+test("before the start the host may change the country, or play for points; any quiz will do for a map", () => {
+  const game = make("hall", { quiz: 1 });
   expect(game.setBattle("HU")).toBe(true);
   expect(battle(told(game, undefined, "host"))).toEqual({ country: "HU" });
   expect(game.setLimit(3)).toBe(false); // teams that the players make are too many for a map
   expect(game.setBattle(null)).toBe(true);
-  expect(told(game, undefined, "host").battle).toBeUndefined();
-  const short = make("hall", 9);
-  short.setBattle(null);
-  expect(short.setBattle("RO")).toBe(false);
-  people(game, "ana");
-  game.next("lobby", -1, 0);
-  expect(game.setBattle("RO")).toBe(false);
+  expect([told(game, undefined, "host").battle, game.needs]).toEqual([undefined, null]);
+  expect(game.setBattle("RO")).toBe(true);
+  begins(game, "ana");
+  expect(game.setBattle(null)).toBe(false);
 });

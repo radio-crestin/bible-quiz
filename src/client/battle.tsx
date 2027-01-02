@@ -76,7 +76,7 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
         const owner = land?.owners[r] ?? FREE, marked = marker.get(r), base = land?.bases[r] ?? FREE;
         if (base !== FREE) return <Base key={r} x={x} y={y} towers={land!.towers[base]!} shakes={hit?.region === r} name={names?.(base)} />;
         if (owner !== FREE) return <text key={r} class="worth" x={x} y={y} font-size={Math.max(30, Math.min(44, room * 0.95))}>{land!.worth[r]}</text>;
-        return marked !== undefined && <g key={r} class={teamLook(marked)}><Sign name="flag" look="mark" x={x} y={y} size={Math.max(44, Math.min(70, room * 1.5))} /></g>;
+        return marked !== undefined && <g key={r} class={`marks ${teamLook(marked)}`}><Sign name="flag" look="mark" x={x} y={y} size={Math.max(44, Math.min(70, room * 1.5))} /></g>;
       })}
       {target !== undefined && <Attack shapes={shapes} land={land!} from={aim!.side!} to={target} />}
       {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
@@ -85,13 +85,13 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
   );
 }
 
-const TOWER = 50; // how large each tower of a base is on the map, which is 1000 units long
+const TOWER = 58; // how large each tower of a base is on the map, which is 1000 units long
 /** A base: its three towers, those that fell only as a trace of where they stood. */
 function Base({ x, y, towers, shakes, name }: { x: number; y: number; towers: number; shakes: boolean; name?: string }) {
   const order = [1, 0, 2]; // the one in the middle is the last to fall
   return (
     <g class={`base ${shakes ? "hit" : ""}`}>
-      {[0, 1, 2].map((n) => <Sign key={n} name="turret" look={order.indexOf(n) < towers ? "stands" : "fallen"} x={x + (n - 1) * TOWER * 0.74} y={y + (n === 1 ? -6 : 2)} size={n === 1 ? TOWER * 1.16 : TOWER} />)}
+      {[0, 1, 2].map((n) => <Sign key={n} name="turret" look={order.indexOf(n) < towers ? "stands" : "fallen"} x={x + (n - 1) * TOWER * 0.78} y={y + (n === 1 ? -7 : 2)} size={n === 1 ? TOWER * 1.16 : TOWER} />)}
       {name && <text class="base-name" x={x} y={y + TOWER * 1.05}>{name}</text>}
     </g>
   );
@@ -132,9 +132,8 @@ function SideCard({ view, team: { n, score, size, gained }, me, out, leads, turn
   return (
     <li class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${turn ? "turn-now" : ""} ${out ? "is-out" : ""}`} aria-current={me?.team === n || undefined}>
       {leads && <span class="leads"><Icon name="crown" /><span class="spoken">{t.leads}</span></span>}
-      {isBot(view, n) && <Icon name="robot" />}
       <b>{num(shown)}</b>
-      <span><strong>{sideName(view, n, me)}</strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
+      <span><strong>{isBot(view, n) && <Icon name="robot" />}{sideName(view, n, me)}</strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
       {out ? <small class="fell">{t.hasFallen}</small> : towers !== undefined && <span class="towers" role="img" aria-label={`${t.theTowers}: ${towers}`}>{[1, 2, 3].map((one) => <Icon key={one} name="turret" look={one <= towers ? "" : "gone"} />)}</span>}
       {gained !== 0 && view.phase === "map" && <em key={view.since} class={`gain ${gained < 0 ? "loss" : ""}`}>{gained > 0 ? "+" : "−"}{num(Math.abs(gained))}</em>}
     </li>
@@ -192,12 +191,12 @@ export function mapSays(view: View, shapes: Shapes | null, me?: Me | null): { ti
       if (side === of) return { title: own(side) ? to("youBuild") : fill(t.builds, names), hint: t.buildHint };
       if (own(of)) return { title: fill(to(isBase ? "attacksBase" : "attacksYou"), names), hint: isBase ? left(of!) : fill(to("attacksYouHint"), names) };
       return { title: fill(own(side) ? to(isBase ? "youAttackBase" : "youAttack") : isBase ? t.attacksTheirs : t.attacks, names), hint: [fill(t.defends, { who: who(of) }), isBase && left(of!)].filter(Boolean).join(" ") };
-    case "took": return { title: fill(own(side) ? to("youTook") : own(of) ? to("lost") : t.tookIt, names), hint: own(of) ? to("lostHint") : undefined };
+    case "took": return { title: fill(own(side) ? to("youTook") : own(of) ? to("lostYours") : t.tookIt, names), hint: own(of) ? to("lostHint") : undefined };
     case "held": {
       const gained = view.teams!.find((team) => team.n === side)!.gained;
       return gained ? { title: own(side) ? to(isBaseOf(land!, first.region, side) ? "youHeldBase" : "youHeld") : fill(t.held, names) } : { title: t.noneTook, hint: t.heldHint };
     }
-    case "tower": return { title: fill(own(side) ? to("youFelled") : own(of) ? to("felledYours") : t.felled, names), hint: `${left(of!)}. ${t.goesOn}` };
+    case "tower": return { title: fill(own(side) ? to("youFelled") : own(of) ? to("felledYours") : t.felled, names), hint: `${left(of!)}. ${t.attackGoesOn}` };
     case "fell": return own(side) ? { title: to("youConquered"), hint: to("youConqueredHint") } : own(of) ? { title: to("yourBaseFell"), hint: fill(to("yourBaseFellHint"), names) } : { title: fill(t.conquered, names), hint: fill(t.conqueredHint, { who: who(of) }) };
     case "rebuilt": return { title: t.rebuilt };
     case "decided": return { title: fill(t.decided, names) };
@@ -236,7 +235,7 @@ export function fightSays(view: View, me?: Me | null): string {
   const { why, from, to, base, result = [] } = view.battle!.fight!, won = result.filter((one) => one.won).map((one) => one.side), mine = me?.team, own = mine !== undefined && won.includes(mine);
   const in_ = mine !== undefined && view.battle!.fight!.sides.includes(mine);
   if (why === "claim") return own ? toMe(view, "regionYours") : in_ ? t.regionFree : won.length ? "" : t.noneTook;
-  if (why === "share" || why === "decide") return own ? toMe(view, "youClosest") : won.length ? fill(t.closest, { who: sideName(view, won[0]!, me) }) : t.noneTook;
+  if (why === "share" || why === "decide") return own ? toMe(view, "youClosest") : won.length ? fill(t.wasClosest, { who: sideName(view, won[0]!, me) }) : t.noneTook;
   if (why === "rebuild") return won.length ? t.towerUp : t.towerDown;
   if (from !== undefined && won.includes(from)) return base ? t.towerFalls : t.attackWon;
   return to !== undefined && won.includes(to) ? t.attackHeld : why === "duel" && result.every((one) => one.right > 0) ? t.goesToNumber : t.noneTook;
@@ -248,12 +247,12 @@ export function FightBar({ view, me, told }: { view: View; me?: Me | null; told:
   useLeft(fight?.done?.length ? Math.max(...fight.done.map(({ at }) => at)) : 0);
   if (!fight) return null;
   const { why, sides, from, to, base, done = [], result = [] } = fight, land = view.battle!.land!, duel = from !== undefined && to !== undefined && from !== to, number = Boolean(view.slide?.typed === "number");
-  const about = why === "claim" ? t.claimAsk : why === "share" ? t.shareAsk : why === "tie" ? t.tieAsk : why === "rebuild" ? t.rebuildAsk : why === "decide" ? t.decideAsk : "";
+  const about = why === "claim" ? t.claimAsk : why === "share" ? t.closestAsk : why === "tie" ? t.tieAsk : why === "rebuild" ? t.rebuildAsk : why === "decide" ? t.decideAsk : "";
   const one = (n: number) => {
     const how = told ? result.find((some) => some.side === n) : undefined, quick = !told && view.phase === "open" && done.some(({ side, at }) => side === n && at <= serverNow());
     const size = view.teams!.find((team) => team.n === n)?.size ?? 1;
     return (
-      <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how ? "lost" : ""} ${quick ? "quick" : ""}`}>
+      <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how ? "beaten" : ""} ${quick ? "quick" : ""}`}>
         {isBot(view, n) && <Icon name="robot" />}<strong>{sideName(view, n, me)}</strong>
         {base && n === to && <span class="towers" role="img" aria-label={`${t.theTowers}: ${land.towers[n]}`}>{[1, 2, 3].map((tower) => <Icon key={tower} name="turret" look={tower <= land.towers[n]! ? "" : "gone"} />)}</span>}
         {quick && <i class="pop ready"><Icon name="check" /><span class="spoken">{t.hasAnswered}</span></i>}

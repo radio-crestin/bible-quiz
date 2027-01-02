@@ -284,14 +284,14 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
   });
 
   test("is kept after a battle for a map too, but that is on no leaderboard, as it is won by regions and not by points", async () => {
-    const ana = await account("harta"), { id } = (await ana.send("POST", "/api/quizzes", { ...quiz, slides: Array.from({ length: 10 }, () => quiz.slides[0]) })).body;
+    const ana = await account("harta"), { id } = (await ana.send("POST", "/api/quizzes", { ...quiz, slides: [quiz.slides[0]] })).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, alone: true, battle: "RO" })).body, seat = await Seat.open(code, { role: "player", host: token });
-    // Alone a question ends once it is answered, and the map waits only for who chooses; all else goes on at a press. A socket may say 30 things in 5 seconds.
-    for (const end = Date.now() + 55_000; seat.view?.phase !== "podium" && Date.now() < end; await Bun.sleep(170)) {
-      const from = seat.view?.battle?.pick?.from;
+    // Alone a question ends once it is answered, and the map waits only for who chooses; all else goes on at a press. A socket may say 30 things in 5 seconds. Who is always wrong loses their base soon.
+    for (const end = Date.now() + 200_000; seat.view?.phase !== "podium" && Date.now() < end; await Bun.sleep(170)) {
+      const { battle, phase } = seat.view ?? {}, from = battle?.pick?.from;
       if (from) seat.say({ t: "take", region: from[0]! });
-      else if (seat.view?.phase === "open") seat.answer(0);
-      else if (seat.view) seat.next();
+      else if (phase === "open" && battle?.fight?.sides.includes(0)) seat.view!.slide!.typed ? seat.say({ t: "answer", index: seat.view!.index, choice: "1" }) : seat.answer(0);
+      else if (seat.view && phase !== "open") seat.next();
     }
     expect((await ana.send("POST", `/api/games/${code}/keep`, seat.joined!)).status).toBe(204);
     expect((await ana.send("POST", `/api/games/${code}/top`, { ...seat.joined!, name: "Ana" })).status).toBe(404);

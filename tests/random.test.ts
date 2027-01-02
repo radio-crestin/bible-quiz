@@ -100,6 +100,7 @@ describe("the questions drawn", () => {
     expect(await title("random-15")).toEqual({ ro: "15 întrebări la întâmplare", en: "15 random questions" });
     expect(await title("random-20-people-david")).toEqual({ ro: "David: 20 de întrebări la întâmplare", en: "David: 20 random questions" });
     expect(await title("random-10-books")).toEqual({ ro: "Cărți ale Bibliei: 10 întrebări la întâmplare", en: "Books of the Bible: 10 random questions" });
+    expect((await drawn(t.d1, "random-20-people-david"))!.bare).toEqual({ ro: "David", en: "David" }); // in a battle, which has no number of them
     expect(await drawn(t.d1, "rc-people-david-1")).toBeNull();
   });
 });
@@ -189,10 +190,10 @@ describe("a random game", () => {
     seat.leave();
     const [one, two] = await Promise.all([post("/api/online", { quizId: "random-15-events" }), post("/api/online", { quizId: "random-15-events" })]);
     expect([one.status, two.body.code]).toEqual([200, one.body.code]);
-    // For a map there is a lobby apart, with as many questions as it asks for: those of whoever waits there already, also once others come.
+    // For a map there is a lobby apart, whose page is told of no number of questions: those of whoever waits there already, also once others come.
     const map = () => post("/api/online", { quizId: "random-15-events", battle: "RO", taste: { level: 0.2, seen: [], missed: [] } }), waits = (await map()).body.code;
     const ana = await Seat.player(waits);
-    expect([waits === one.body.code, ana.view!.questions, ana.view!.battle!.country, (await map()).body.code]).toEqual([false, 20, "RO", waits]);
+    expect([waits === one.body.code, ana.view!.questions, ana.view!.title, ana.view!.battle!.country, (await map()).body.code]).toEqual([false, 0, { ro: "Întâmplări", en: "Events" }, "RO", waits]);
     const late = await Seat.open(waits, { role: "player" });
     await late.until((s) => s.view !== null);
     expect([late.view!.battle, late.view!.names]).toEqual([{ country: "RO" }, undefined]); // and nobody's name before they are in it
