@@ -9,6 +9,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LANDS, WORLD, type Land } from "./lands";
+import { placeBases } from "./stands";
 
 type P = [number, number];
 type Feature = { type: "Feature"; geometry: any; properties: { r: string; c?: string } };
@@ -140,6 +141,7 @@ try {
   }));
   const rows = [...Object.keys(LANDS), "world"].filter((code) => near[code]).map((code) => `  ${code}: ${JSON.stringify(near[code])},`);
   await Bun.write(file, `/** Which regions of each map touch, by land or over the sea: made by scripts/make/maps.ts, in the order of src/client/lands. */\nexport const NEAR = {\n${rows.join("\n")}\n} satisfies Record<string, number[][]>;\n`);
+  await placeBases(Object.keys(near));
 } finally {
   await rm(work, { recursive: true, force: true });
 }

@@ -235,7 +235,7 @@ function Plain({ look }: { look: Look }) { const ring = ringOf(look.box); return
 function Shape({ look }: { look: Look }) {
   const { backgroundColor, ...box } = boxOf(look), [xs, ys] = [0, 1].map((n) => look.shape!.map((one) => one[n]!)) as [number[], number[]], [left, top] = [Math.min(...xs), Math.min(...ys)], [wide, high] = [Math.max(...xs) - left, Math.max(...ys) - top];
   return (
-    <Animated.View pointerEvents="none" style={box}>
+    <Animated.View pointerEvents="none" style={box.position === "static" ? { ...box, position: "relative" } : box}>{/* else the shape is as large as what its box stands in */}
       <Svg style={{ position: "absolute", left: `${left}%`, top: `${top}%` }} width={`${wide}%`} height={`${high}%`} viewBox={`${left} ${top} ${wide} ${high}`} preserveAspectRatio="none"><Polygon points={look.shape!.map((one) => one.join(",")).join(" ")} fill={backgroundColor} /></Svg>
     </Animated.View>
   );

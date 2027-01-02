@@ -29,7 +29,7 @@ function Names({ view, onSave }: { view: View; onSave: (names: string[]) => void
   const all = Array.from({ length: Math.max(boxes, names.length) }, (_, i) => names[i] ?? "");
   const save = () => {
     if (all.slice(0, boxes).some((name) => name.trim() && !nameOf(name))) return setWrong(t.nameWithoutLetters);
-    const called = all.slice(0, boxes).map((name, i) => nameOf(name) ?? (own ? "" : readyName(i))).filter(Boolean);
+    const called = all.slice(0, boxes).map((name, i) => nameOf(name) ?? (own ? "" : readyName(i, Boolean(view.battle)))).filter(Boolean);
     if (called.some((name, i) => called.slice(0, i).some((other) => sameName(name, other)))) return setWrong(t.sameTeamName);
     onSave(all.map((name) => nameOf(name) ?? ""));
   };
@@ -40,7 +40,7 @@ function Names({ view, onSave }: { view: View; onSave: (names: string[]) => void
       <ol>
         {all.slice(0, boxes).map((name, i) => (
           <li key={i} class={own ? undefined : teamLook(i)}>
-            <input value={name} maxLength={NAME_MOST} placeholder={own ? `${t.nameOfTeam} ${i + 1}` : readyName(i)} aria-label={`${t.nameOfTeam} ${i + 1}`} autoComplete="off" enterKeyHint="done"
+            <input value={name} maxLength={NAME_MOST} placeholder={own ? `${t.nameOfTeam} ${i + 1}` : readyName(i, Boolean(view.battle))} aria-label={`${t.nameOfTeam} ${i + 1}`} autoComplete="off" enterKeyHint="done"
               onInput={(e) => (setNames(all.with(i, e.currentTarget.value)), setWrong(""))} />
           </li>
         ))}

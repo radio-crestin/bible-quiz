@@ -1,5 +1,5 @@
 import type { View } from "../shared/protocol";
-import { MAP_END_MS, PLACES_MS } from "./pace";
+import { PLACES_MS } from "./pace";
 import { useHeld, useLeft } from "./live";
 
 /** How far in they are, and how dark it is, with so many seconds left. */
@@ -12,7 +12,7 @@ const wallsAt = (left: number) => [6 - left, (6 - left) * 0.075] as const;
  */
 export function Walls({ view, once }: { view: View; once?: boolean }) {
   const { phase } = view;
-  const left = Math.ceil(useLeft(phase === "open" ? view.closesAt : phase === "podium" && view.screens ? view.since + (view.battle ? MAP_END_MS : PLACES_MS[0]) : 0) / 1000);
+  const left = Math.ceil(useLeft(phase === "open" ? view.closesAt : phase === "podium" && view.screens && !view.battle ? view.since + PLACES_MS[0] : 0) / 1000);
   const held = useHeld(view);
   const [k, dark] = held ? [5.4, 0.42] : phase === "open" && left > 0 && left <= 5 ? wallsAt(once ? 2 : left) : phase === "ready" ? [1.4, 0.12] : phase === "podium" && left > 0 && (view.teams ?? view.top)?.some((one) => one.score) ? [2, 0.3] : [0, 0];
   return <div class={`walls ${k ? "" : "open"}`} style={{ "--k": k, "--dark": dark }} aria-hidden="true"><i class="rays" /><i class="disc" /><i class="wedge" /><i class="dark" /></div>;

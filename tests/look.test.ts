@@ -83,12 +83,12 @@ test("one deep, strong colour for the stage, four answers as strong as each othe
   expect(turn(of("gold"), stage!)).toBeGreaterThan(155);
 });
 
+/** How a colour looks to them (Machado, Oliveira and Fernandes, 2009), then how far apart two of them are in OKLab. Red, blue, yellow and green, as in other quiz games, come as close as 5. */
+const eyes = {
+  all: ALL, "no red": [.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998],
+  "no green": [.367322, .860646, -.227968, .280085, .672501, .047413, -.01182, .04294, .968881], "no blue": [1.255528, -.076749, -.178779, -.078411, .930809, .147602, .004733, .691367, .3039],
+};
 test("the four answers are far apart, also for people who don't tell every colour from the others", () => {
-  // How a colour looks to them (Machado, Oliveira and Fernandes, 2009), then how far apart two of them are in OKLab. Red, blue, yellow and green, as in other quiz games, come as close as 5.
-  const eyes = {
-    all: ALL, "no red": [.152286, 1.052583, -.204868, .114503, .786281, .099216, -.003882, -.048116, 1.051998],
-    "no green": [.367322, .860646, -.227968, .280085, .672501, .047413, -.01182, .04294, .968881], "no blue": [1.255528, -.076749, -.178779, -.078411, .930809, .147602, .004733, .691367, .3039],
-  };
   const answers = ["pink", "orange", "mint", "purple"];
   for (const [who, m] of Object.entries(eyes)) for (const a of answers) for (const b of answers) {
     if (a >= b) continue;
@@ -106,6 +106,30 @@ test("no team wears the colour of an answer, nor a lighter shade of it, and no t
     }
     for (const [other, its] of teams) if (other > name) expect({ name, other, enough: far(color, its) > 10 }).toEqual({ name, other, enough: true });
     expect({ name, read: contrast(of("ink"), color) >= 4.5 }).toEqual({ name, read: true });
+  }
+});
+
+test("on the map of a battle each side is told from the others and from empty land at a glance, by everybody, and is no answer", async () => {
+  const sheet = await css("battle"), sides = [...sheet.matchAll(/\.land-map\.(team-\d) \{ --c: (#[0-9a-f]{6});(?: --on: (#fff);)? \}/g)].map(([, name, color, on]) => ({ name: name!, color: color!, on: on ? "#ffffff" : of("ink") }));
+  const [, empty] = /\.land-map \.region \{ fill: (#[0-9a-f]{6});/.exec(sheet)!;
+  expect(sides.map(({ name }) => name)).toEqual(["team-0", "team-1", "team-2", "team-3"]);
+  for (const [who, m] of Object.entries(eyes)) for (const { name, color } of sides) {
+    for (const other of sides) if (other.name > name) expect({ who, name, other: other.name, enough: far(color, other.color, m) > 22 }).toEqual({ who, name, other: other.name, enough: true }); // the pale teams of other games come as close as 10
+    expect({ who, name, onEmpty: far(color, empty!, m) > 11 }).toEqual({ who, name, onEmpty: true });
+  }
+  for (const { name, color, on } of sides) {
+    for (const answer of ["pink", "orange", "mint", "purple"]) expect({ name, answer, enough: far(color, of(answer)) > 11 }).toEqual({ name, answer, enough: true });
+    expect({ name, read: contrast(on, color) >= 4.4 }).toEqual({ name, read: true }); // all of it in large, bold letters
+  }
+  for (const { name, color } of sides.slice(0, 3)) expect({ name, strong: strength(color) > 15 }).toEqual({ name, strong: true });
+});
+
+test("on the big screen the longest questions of a battle stay in their box, though the line of who answers takes room from them", async () => {
+  const sheet = await css("battle"), number = (rule: RegExp) => Number(rule.exec(sheet)?.[1]), ROOM = 32; // for the question and its answers, in hundredths of the screen's width: measured in Chrome at 1280x720, with the words under that line
+  const box = ROOM - number(/\.wall \.fight ~ \.tiles \{ height: calc\(var\(--u\) \* ([\d.]+)\)/);
+  for (const [size, letters] of [30, 60, 110, 170, 240].entries()) { // the sizes of the question on pages/screen.tsx, and the longest of each
+    const big = number(new RegExp(`\\.fight ~ \\.ask-top:not\\(\\.told\\) \\.sheet${size ? `\\.size-${size}` : ""}:not\\(\\.pictured\\) \\{ --big: ([\\d.]+);`)), lines = Math.ceil((letters * 0.54 * big) / (92 - 8));
+    expect({ size, fits: lines * 1.14 * big < box }).toEqual({ size, fits: true });
   }
 });
 
