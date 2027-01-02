@@ -75,6 +75,7 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
         const size = Math.max(44, Math.min(70, room * 1.5));
         return marked === undefined ? [] : [sign(`m${r}`, "flag", "flagged-edge", at, size), sign(`n${r}`, "flag", `flagged ${teamLook(marked)}`, at, size)];
       })}
+      {target !== undefined && <path key="target" class="target" d={regions[target]!.d} />}
       {target !== undefined && attackOn(shapes, land!, aim!.side!, target)}
       {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
       {mine !== undefined && choices.includes(mine) && <path class="chosen" transform={`translate(${regions[mine]!.at[0] - 32} ${regions[mine]!.at[1] - 32}) scale(.25)`} d={ICONS.check} />}
@@ -231,7 +232,7 @@ export function fightSays(view: View, me?: Me | null): string {
   const { why, from, to, base, result = [] } = view.battle!.fight!, won = result.filter((one) => one.won).map((one) => one.side), mine = me?.team, own = mine !== undefined && won.includes(mine);
   const in_ = mine !== undefined && view.battle!.fight!.sides.includes(mine);
   if (why === "claim") return own ? toMe(view, "regionYours") : in_ ? t.regionFree : won.length ? "" : t.noneTook;
-  if (why === "share" || why === "decide") return own ? toMe(view, "youClosest") : won.length ? fill(t.wasClosest, { who: sideName(view, won[0]!, me) }) : t.noneTook;
+  if (why === "share" || why === "decide") return own ? "" : won.length ? fill(t.wasClosest, { who: sideName(view, won[0]!, me) }) : t.noneTook;
   if (why === "rebuild") return won.length ? t.towerUp : t.towerDown;
   if (from !== undefined && won.includes(from)) return base ? t.towerFalls : t.attackWon;
   return to !== undefined && won.includes(to) ? t.attackHeld : why === "duel" && result.every((one) => one.right > 0) ? t.goesToNumber : t.noneTook;
@@ -248,7 +249,7 @@ export function FightBar({ view, me, told }: { view: View; me?: Me | null; told:
     const how = told ? result.find((some) => some.side === n) : undefined, quick = !told && view.phase === "open" && done.some(({ side, at }) => side === n && at <= serverNow());
     const size = view.teams!.find((team) => team.n === n)?.size ?? 1;
     return (
-      <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how ? "beaten" : ""} ${quick ? "quick" : ""}`}>
+      <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how && (!how.right || result.some((some) => some.won)) ? "beaten" : ""} ${quick ? "quick" : ""}`}>
         {isBot(view, n) && <Icon name="robot" />}<strong>{sideName(view, n, me)}</strong>
         {base && n === to && <span class="towers" role="img" aria-label={`${t.theTowers}: ${land.towers[n]}`}>{[1, 2, 3].map((tower) => <Icon key={tower} name="turret" look={tower <= land.towers[n]! ? "" : "gone"} />)}</span>}
         {quick && <i class="pop ready"><Icon name="check" /><span class="spoken">{t.hasAnswered}</span></i>}

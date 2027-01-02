@@ -378,7 +378,7 @@ export function Now({ view }: { view: View }) {
       {slide.media && (slide.media.kind === "picture" ? <Look of={slide.media} /> : <img class="look-film" src={slide.media.poster} alt="" />)}
       <h1><Words of={slide.text!} /></h1>
       {slide.body && <p class="body"><Words of={slide.body} /></p>}
-      {slide.typed && (slide.options?.length ? <><div class="tiles small-tiles"><RightOne typed={slide.typed} right={slide.options} /></div>{slide.counts && <HowMany typed={slide.typed} counts={slide.counts} />}</> : <p class="tag">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</p>)}
+      {slide.typed && (slide.options?.length ? <><div class="tiles small-tiles"><RightOne typed={slide.typed} right={slide.options} /></div>{slide.counts && !view.battle && <HowMany typed={slide.typed} counts={slide.counts} />}</> : <p class="tag">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</p>)}
       {slide.options && !slide.typed && (
         <div class="tiles small-tiles">
           {slide.options.map((o, n) => (

@@ -5,6 +5,7 @@ import { USUAL_POINTS, WORDY } from "../shared/limits";
 import { type Some, type View, isRobot, isSolo } from "../shared/protocol";
 import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
+import { numberIn } from "../shared/typed";
 import { Verse, Why } from "./bible";
 import { type Shell, sky } from "./fireworks";
 import { Graph } from "./graph";
@@ -180,7 +181,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
   const look = () => Date.now() - since.current > HURRY_MS && setAsks(true); // not by the press that was still meant for an answer
   const pays = told && result!.points > 0;
   const gained = useCount(told && (paid || !goOn) ? result!.points : 0, 0, 750, goOn ? 0 : 250);
-  const verdict = told && (result!.watched ? watches || t.rightAnswer : result!.right ? t.right : result!.close ? t.isClose : result!.answered ? t.wrong : t.late);
+  const verdict = told && (result!.watched ? watches || t.rightAnswer : result!.right && view.battle && slide.typed === "number" ? t.theClosest : result!.right ? t.right : result!.close ? t.isClose : result!.answered ? t.wrong : t.late);
 
   const state = (n: number) => (goes ? (mine ? (mine.includes(n) ? "mine" : "dim") : chosen.includes(n) ? "mine" : undefined) : told && right(n) ? "right" : "dim");
   // The clock of the question, the wait for its answers before it, and for what comes next after it.
@@ -230,7 +231,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
       {told && <div key="reason" class="turn-why">{why}{line}</div>}
       {seen ? <div key="after" class="turn-after">{after}</div> : (
         slide.typed ? <div key="tiles" ref={tiles} class={`tiles ${told ? `voted of-${wrote === undefined || result!.right ? 1 : 2} ${inRows([slide.options![0]!, { ro: wrote ?? "", en: "" }]) ? "stacked" : ""}` : "writes"}`}>
-          {told ? Told({ typed: slide.typed, right: slide.options!, said: wrote, result: result! }) : wrote !== undefined ? <Sent typed={slide.typed} said={wrote} /> : goes && watches !== undefined ? <div class="tile tells"><Icon name="eye" /></div> : goes && <Write typed={slide.typed} until={view.frozen ? 0 : view.closesAt} live={live} onSend={give} />}
+          {told ? Told({ typed: slide.typed, right: slide.options!, said: wrote, result: view.battle && wrote !== undefined && slide.typed === "number" ? { right: numberIn(wrote) === numberIn(slide.options![0]!.ro), close: result!.right } : result! }) : wrote !== undefined ? <Sent typed={slide.typed} said={wrote} /> : goes && watches !== undefined ? <div class="tile tells"><Icon name="eye" /></div> : goes && <Write typed={slide.typed} until={view.frozen ? 0 : view.closesAt} live={live} free={Boolean(view.battle)} onSend={give} />}
         </div> :
         <div key="tiles" ref={tiles} class={`tiles ${others ? "voted" : ""} of-${slide.options?.length ?? 0} ${slide.options && inRows(slide.options) ? "stacked" : ""}`}>
           {open && slide.options!.map((o, n) => (

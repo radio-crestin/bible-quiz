@@ -121,7 +121,7 @@ export function Play({ code }: { code: string }) {
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : onMap ? <MapScene view={view} me={onMap} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
-        : fights ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} watches={looksOn ? closed ? fightSays(view, me) : "" : undefined} standing={closed ? <Outcome says={fightSays(view, me)} /> : <></>} pause={alone ? <GoOn view={view} say={game.say} /> : hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
+        : fights ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} watches={looksOn ? closed ? fightSays(view, me) : "" : undefined} standing={closed && !looksOn ? <Outcome says={fightSays(view, me)} /> : <></>} pause={alone ? <GoOn view={view} say={game.say} /> : hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (

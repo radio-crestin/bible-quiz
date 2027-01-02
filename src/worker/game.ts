@@ -34,7 +34,9 @@ const REVEAL_MS = 7000; // the right answer, and the leaderboard: how long each 
 const BOARD_MS = 6000;
 /** In a battle: the question alone is shorter, as who fights whom was told on the map already, and so is its answer. Explanations are read up to here, and a number is asked for no longer than this many seconds. */
 export const DUEL_READY_MS = 2600, DUEL_REVEAL_MS = 4800;
-const DUEL_READ_MS = 9000, NUMBER_S = 22;
+const DUEL_READ_MS = 9000, NUMBER_S = 22, ROBOTS_REVEAL_MS = 3400;
+/** A robot knows the exact number so much more seldom than the right answer among some, as a person does: mostly it is only near. */
+const ROBOT_KNOWS = 0.3;
 /** With nobody but robots to answer, they take no longer than this. */
 const ROBOTS_MS = 6000;
 const TRIES = 20; // while the next question of a battle has not come yet
@@ -701,9 +703,14 @@ export class Game {
     return true;
   }
 
+  /** Whether any person answers the question of a battle that is on, and not robots among themselves. */
+  private get peopleAnswer(): boolean {
+    return [...this.players.values()].some((p) => p.robot === undefined && this.isAsked(p));
+  }
+
   /** In a battle only the sides that a question is for answer it, as in an attack those two; the others look on. */
   private isAsked(player: Player): boolean {
-    return !this.state.battle?.land || this.battle!.answers(player);
+    return !this.state.battle?.land || !this.state.battle.fight || this.battle!.answers(player);
   }
 
   /** Nobody is left to wait for: robots answer when the question closes. Whoever went away during this question, or just before, may come back and answer. */
@@ -799,17 +806,17 @@ export class Game {
         p.result = { right: false, answered: false, points: 0, streak: p.streak, behind: null, watched: true };
         continue;
       }
-      if (p.robot !== undefined) this.answers.set(p.id, { ...robotAnswer(p.robot, slide, seconds), ...(battle?.state.plans?.[p.id] !== undefined && { ms: battle.state.plans[p.id]! }) });
+      if (p.robot !== undefined) this.answers.set(p.id, { ...robotAnswer(battle && slide.typed === "number" ? p.robot * ROBOT_KNOWS : p.robot, slide, seconds), ...(battle?.state.plans?.[p.id] !== undefined && { ms: battle.state.plans[p.id]! }) });
       const a = this.answers.get(p.id);
       const good = !a ? 0 : slide.typed ? a.good ?? 0 : Number(sameChoice(a.choice, right));
       const hit = good === 1, close = good > 0 && !hit;
+      const closest = battle && slide.typed === "number"; // nobody is meant to know that number: it is no right answer, and no wrong one
       const earned = (full: number) => (slide.typed === "number" ? pointsClose(full, good) : hit ? pointsFor(full, a!.ms, seconds) : 0), points = battle ? 0 : earned(slide.points); // a battle has the points of the map
       if (battle && (a || !(p.left || p.away))) could.set(p.team!, (could.get(p.team!) ?? 0) + 1);
       if (battle && a) answers.set(p.team!, [...(answers.get(p.team!) ?? []), { right: hit, ms: a.ms, ...(slide.typed === "number" && { number: numberIn(a.said!)!, said: a.said }) }]);
       p.score += points;
-      p.streak = hit ? p.streak + 1 : close ? p.streak : 0; // one that was close is no mistake, and is not right either
+      if (!closest) p.streak = hit ? p.streak + 1 : close ? p.streak : 0; // one that was close is no mistake, and is not right either
       if (a) p.plays = true;
-      const closest = battle && slide.typed === "number"; // nobody is meant to know that number: it is no right answer, and no wrong one
       if (hit && !closest) p.hits++;
       if (!closest && (a || !(p.left || p.away))) p.asked = (p.asked ?? 0) + 1;
       p.misses = hit || close ? 0 : (p.misses ?? 0) + 1;
@@ -819,6 +826,7 @@ export class Game {
     if (slide.id && !slide.typed && isOurs(slide.id) && people.length) (this.state.tally ??= {})[slide.id] = { asked: people.length, hits: people.filter((p) => p.result!.right).length };
     this.standings();
     if (fight) battle!.judge(fight.sides.map((side) => saidBy(side, answers.get(side) ?? [], could.get(side) ?? 0, slide.typed === "number" ? numberOf(slide) ?? 0 : undefined)));
+    if (fight && slide.typed === "number") for (const p of this.players.values()) if (!p.result!.watched) Object.assign(p.result!, { right: fight.result!.some((one) => one.won && one.side === p.team), close: undefined }); // right is whoever was closer
     this.state.shown = this.state.index;
     this.state.wall = this.screens > 0;
     this.go("reveal", now);
@@ -1194,7 +1202,7 @@ export class Game {
   private get stay(): number {
     const { phase, opensAt } = this.state;
     const slide = this.slide;
-    if (phase === "reveal" && this.state.battle) return DUEL_REVEAL_MS + (slide?.type === "question" && slide.explanation ? Math.min(DUEL_READ_MS, readingMs([slide.explanation], this.langs)) : 0);
+    if (phase === "reveal" && this.state.battle) return (this.peopleAnswer ? DUEL_REVEAL_MS : ROBOTS_REVEAL_MS) + (slide?.type === "question" && slide.explanation ? Math.min(DUEL_READ_MS, readingMs([slide.explanation], this.langs)) : 0);
     if (phase === "reveal") return (this.alone ? this.aloneFor : REVEAL_MS) + (slide?.type === "question" && slide.explanation ? readingMs([slide.explanation], this.langs) : 0);
     if (phase === "board") return BOARD_MS;
     if (phase === "map") return this.battle!.stay;
