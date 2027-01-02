@@ -53,8 +53,9 @@ export class Handle {
   getBoundingClientRect() { return this.native?.getBoundingClientRect?.() ?? { x: 0, y: 0, width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0 }; }
   /** Of a drawing: from its own units to where it is on the screen. */
   getScreenCTM(): Matrix | null { return this.does.matrix?.() ?? null; }
-  get offsetWidth(): number { return this.getBoundingClientRect().width; }
-  get offsetHeight(): number { return this.getBoundingClientRect().height; }
+  // Its own size, as in a browser: whatever makes it larger or smaller for a moment counts only above.
+  get offsetWidth(): number { return this.native?.offsetWidth ?? 0; }
+  get offsetHeight(): number { return this.native?.offsetHeight ?? 0; }
   get clientWidth(): number { return this.offsetWidth; }
   get clientHeight(): number { return this.offsetHeight; }
   get offsetTop(): number { return this.getBoundingClientRect().top - (this.up?.getBoundingClientRect().top ?? 0); }
