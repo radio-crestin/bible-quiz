@@ -372,7 +372,7 @@ describe("names", () => {
 
   test("one of each in a game", () => {
     const game = start([ask()], ["Noe27"]);
-    for (const like of ["Noe27", "noe27", "Robot 5", "ROBOT", "robot12"]) expect(game.join("2", like, "h", new Set(), 0)).toBe("taken");
+    for (const like of ["Noe27", "noe27", "Robot 5", "ROBOT", "robot12", "Robot Andrei", "robot-Ana", "🤖 Robot Ana"]) expect(game.join("2", like, "h", new Set(), 0)).toBe("taken");
     expect(typeof game.join("3", "Robotel", "h", new Set(), 0)).toBe("object");
     game.remove("3");
     expect(game.players.size).toBe(1);

@@ -1,4 +1,4 @@
-import { funnyName } from "../shared/names";
+import { robotName } from "../shared/names";
 import { ROBOT } from "../shared/protocol";
 import type { Slide } from "../shared/quiz";
 import { type Lang, pick } from "../shared/text";
@@ -7,8 +7,8 @@ import type { Answer, Player } from "./game";
 import { newSecret, secretHash } from "./hashes";
 
 /**
- * Players that the site plays itself, with somebody who would otherwise be alone. No sentence of the pages speaks of them, but nobody is told that they are people either:
- * a small robot stands beside each one's name, and they are never on a leaderboard.
+ * Players that the site plays itself, with somebody who would otherwise be alone. Everybody sees what they are:
+ * each one's name begins with the word, a small robot stands beside it, and they are never on a leaderboard.
  */
 const FEWEST = 2;
 const MOST = 4;
@@ -16,16 +16,16 @@ const NUMBERS = 60;
 const between = (least: number, most: number) => least + Math.random() * (most - least);
 const oneOf = (some: number[]) => some[Math.floor(Math.random() * some.length)]!;
 
-/** A few of them, or so many. `robot`: how often it is right, so some are easy to beat and some are not. They have names like those that the site gives to people: in `langs`, the languages of whoever they play with, and none that is `taken`. */
+/** A few of them, or so many. `robot`: how often it is right, so some are easy to beat and some are not. Their names are in `langs`, the languages of whoever they play with, and none is `taken`. */
 export function someRobots(many = Math.floor(between(FEWEST, MOST + 1)), langs?: readonly Lang[], taken: (name: string) => boolean = () => false): (Pick<Player, "id" | "name" | "secret"> & { robot: number })[] {
-  const numbers = new Set<number>(), names = new Set<string>();
+  const numbers = new Set<number>(), names = new Map<string, string>(); // by their first letters, as a narrow column says only "Robot A."
   while (numbers.size < many) numbers.add(Math.floor(between(1, NUMBERS + 1)));
   while (names.size < many) {
-    const name = funnyName(langs?.includes("ro") === false ? "en" : "ro");
-    if (!taken(name)) names.add(name);
+    const name = robotName(langs?.includes("ro") === false ? "en" : "ro");
+    if (!taken(name)) names.set(name["Robot ".length]!, name);
   }
   // Nobody has the secret, so nobody can come in as one.
-  return [...numbers].map((n, i) => ({ id: `${ROBOT}${n}`, name: [...names][i]!, secret: secretHash(newSecret()), robot: between(0.35, 0.85) }));
+  return [...numbers].map((n, i) => ({ id: `${ROBOT}${n}`, name: [...names.values()][i]!, secret: secretHash(newSecret()), robot: between(0.35, 0.85) }));
 }
 
 /** What a robot answers: after a tenth of the question's time at the earliest, and well before its end. */
