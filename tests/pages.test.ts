@@ -2070,7 +2070,7 @@ test("a person's quizzes are in their account, not in the menu: the three change
   await signUp(page, "Green Oak");
   await page.goto(`${SITE}/en/account`);
   await page.getByText("The quizzes you create will appear here").waitFor();
-  expect(await page.locator(".menu a").evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(["/en", "/en/top", "/en/account"]);
+  expect(await page.locator(".menu a").evaluateAll((all) => all.map((a) => a.getAttribute("href")))).toEqual(["/en/", "/en/top", "/en/account"]);
   const made = await page.evaluate(async () => {
     const all: number[] = [];
     for (const n of [1, 2, 3, 4]) {
@@ -2994,7 +2994,7 @@ test("somebody makes an account, leaves it, comes back to let an assistant in, a
   await page.waitForURL((url) => url.pathname === "/en/privacy" && url.searchParams.has("code"));
 
   await page.goto(`${SITE}/account`);
-  await button(page, "Delete my account").click();
+  await page.getByRole("button", { name: /^Delete my account/ }).click(); // the whole line, with what goes with it
   await page.fill("dialog [name=password]", "o-parola-buna");
   await button(page, "Delete for good").click();
   await page.waitForURL(`${SITE}/en/`);
