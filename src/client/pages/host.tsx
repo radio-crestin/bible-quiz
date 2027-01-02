@@ -3,6 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { USUAL_POINTS } from "../../shared/limits";
 import { type View, isSolo } from "../../shared/protocol";
+import { isNamed } from "../../shared/random";
 import { pick } from "../../shared/text";
 import { aloneSound } from "../alone";
 import { startGame, takePlace, willPlay, wordsOf } from "../api";
@@ -85,7 +86,7 @@ export function Host({ code }: { code: string }) {
   const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
   return (
     <div class="host">
-      <TopBar onBack={asksToLeave ? leave : undefined} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.share} title={t.share} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title"><Words of={view.title} /></strong></TopBar>
+      <TopBar onBack={asksToLeave ? leave : undefined} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.inviteMore} title={t.inviteMore} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title">{isNamed(quizId) ? <Words of={view.title} /> : view.battle ? t.battle : t.gamePoints}</strong></TopBar>
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
       <main class={`host-main ${view.phase === "lobby" ? "gathers" : ""}`}>

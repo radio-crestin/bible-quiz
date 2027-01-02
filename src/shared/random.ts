@@ -25,6 +25,8 @@ export const drawName = ({ count, about, parts }: Draw) => `random-${count}${abo
 
 export const isGeneral = (quizId: string) => quizId.startsWith(GENERAL);
 /** Whether each game of it has other questions: then its results can't be compared, and it has no leaderboard. */
+/** Whether it has a name that says what it is about. Of the other ones nothing is said: what they are from, and how many, is in the settings. */
+export const isNamed = (quizId = "") => !isRandom(quizId) || Boolean(drawOf(quizId)?.about);
 export const isRandom = (quizId: string) => isGeneral(quizId) || quizId.startsWith("random-");
 
 /** What a ready quiz is about, as its id says it: "people-david" for rc-people-david-3. */

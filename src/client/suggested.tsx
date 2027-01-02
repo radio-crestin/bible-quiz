@@ -21,12 +21,12 @@ const more = (n = 0) => n > 0 && <p class="more-suggested">{n === 1 ? t.suggeste
 const who = ({ names, votes }: { names: string[]; votes: number }) => names.join(", ") + (votes > names.length ? ` +${num(votes - names.length)}` : "");
 
 /** At the end of a game that has a host: what the players would like next. The host's press takes everyone there; a player's says that they want it too, or not any more. */
-export function Suggestions({ view, chooses, say }: { view: View; chooses: boolean; say: Live["say"] }) {
+export function Suggestions({ view, say, onChosen }: { view: View; say: Live["say"]; /** For whoever leads: what their press chose is played now. */ onChosen?: () => void }) {
   const { act, busy, failed } = useAct();
-  const moved = useMoved(view);
+  const moved = useMoved(view), chooses = onChosen !== undefined;
   if (!view.suggested) return null;
   const mine = view.me?.wants;
-  const press = (id: string) => (chooses ? moved() || void act(() => changeGame(view.code, id)) : say({ t: "suggest", quizId: id === mine ? null : id }));
+  const press = (id: string) => (chooses ? moved() || void act(async () => (await changeGame(view.code, id), onChosen())) : say({ t: "suggest", quizId: id === mine ? null : id }));
   return (
     <section class="card next-ones suggested" aria-live="polite">
       <h2>{t.suggested}</h2>

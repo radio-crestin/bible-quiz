@@ -9,14 +9,14 @@ import { wakeAlone } from "./alone";
 import { Failed, type QuizCard, type QuizFull, call, loadMe, me, quizzes, startGame } from "./api";
 import { Cover, Picture, TILES } from "./art";
 import { CountryList, LandMap, useShapes } from "./battle";
-import { Choices, Listed, Theme, ToSet, forget, keepFor, kept } from "./choosing";
+import { Choices, Listed, Theme, ToSet, forget, kept, notSigning } from "./choosing";
 import { chooseCountry, countryName, useCountry } from "./country";
 import { Credit, Source, namesSources } from "./find";
 import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
 import { Login } from "./pages/account";
-import { back, go, useHold } from "./route";
+import { back, go, useHold, went } from "./route";
 import { shareQuiz } from "./link";
 import { tell } from "./steps";
 import { store, useStore } from "./store";
@@ -109,8 +109,6 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
 
   /** With friends, the quiz that was chosen here. */
   const play = (quizId: string, questions: number) => act(async () => (await startGame(quizId, { apart: true, battle: questions < LEAST_QUESTIONS ? undefined : battle }), forget()));
-  /** Their theme waits while they sign in, also with Google; this page does, as it was. */
-  const sign = () => (keepFor({ ...kept(NEW)!, signs: map ? "map" : "points" }), starting.set("signs"));
 
   const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren) => <Pick key={title} icon={icon} title={title} hint={hint} busy={busy} onClick={taps(then)}>{more}</Pick>;
   const game = (its: boolean, picture: ComponentChildren, title: string, hint: string, off = false) => (
@@ -136,7 +134,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
         {named && !map && <p class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></p>}
         {(map || !quiz) && <ToSet onClick={taps(toSet)} />}
       </> : at === "asks" ? <Choices parts={parts} busy={busy} taps={taps} onMixed={() => void start("friends")} onTheme={() => on("theme")} onList={() => on("list")} onSet={toSet} />
-      : at === "theme" ? <Theme code={NEW} map={map} busy={busy} onPlay={play} onSign={sign} />
+      : at === "theme" ? <Theme code={NEW} map={map} busy={busy} onPlay={play} onSign={() => starting.set("signs")} />
       : at === "list" ? <Listed map={map} taps={taps} busy={busy} onPlay={play} />
       : at === "change" ? <>
         {answer("map", t.changeMap, countryName(country), () => on("country"))}
@@ -175,14 +173,19 @@ const NEW = "new";
 const starting = store<"open" | "signs" | null>(null);
 export const newGame = () => starting.set("open");
 export function useStarting(here: string) {
-  const now = useStore(starting), who = useStore(me), signs = now === "signs" && !who;
-  const close = () => { const theirs = kept(NEW); if (theirs) keepFor({ ...theirs, signs: undefined }); starting.set(null); };
-  useEffect(() => void (kept(NEW)?.signs && here !== "/play" && (who ? newGame() : who === undefined && void loadMe())), [who?.id]); // back from Google
-  useEffect(() => () => starting.set(null), [here]); // on to the game, or to another page
+  const now = useStore(starting), who = useStore(me), signs = now === "signs" && !who, steps = useStore(went);
+  // Back from Google: once, and only where they had gone to sign in for it.
+  useEffect(() => {
+    if (!kept(NEW)?.signs || starting.value) return;
+    if (who === undefined) void loadMe();
+    else if (!who || here === "/login") notSigning(NEW);
+    else if (here !== "/play") newGame();
+  }, [who === undefined, who?.id]);
+  useEffect(() => () => { if (starting.value) (starting.set(null), notSigning(NEW)); }, [here, steps]); // on to the game, or to another page
   useHold(signs, () => starting.set("open"));
   return {
     signs: signs ? <Login stay lead={t.signToKeep} onBack={() => starting.set("open")} /> : null,
-    window: now && !signs && here !== "/play" ? <NewGame onClose={close} /> : null,
+    window: now && !signs && here !== "/play" ? <NewGame onClose={() => starting.set(null)} /> : null,
   };
 }
 function NewGame({ onClose }: { onClose: () => void }) {

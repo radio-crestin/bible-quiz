@@ -33,7 +33,7 @@ export function Choices({ parts, busy, taps, onMixed, onTheme, onList, onSet, ch
 /** To what a game has by itself, and few want otherwise: its categories, its map. */
 export const ToSet = ({ onClick }: { onClick: (e: MouseEvent) => void }) => <button type="button" class="link to-set" onClick={onClick}><Icon name="gear" />{t.gameSets}</button>;
 
-/** What was chosen for a theme, until it is played: whoever has to sign in first, also with Google, finds it again. `code`: for which game, or "new". `signs`: they went to sign in from a new one, of which kind. */
+/** What was chosen for a theme, until it is played: whoever has to sign in first, also with Google, finds it again. `code`: for which game, or "new". `signs`: they went to sign in for it, from a game of which kind: then the window opens again, once. */
 export interface Themed { code: string; wish: string; title: Text; list: Picked[]; out: string[]; wanted: number; none?: boolean; signs?: "map" | "points" }
 const KEPT = "bq:next";
 const none = (code: string): Themed => ({ code, wish: "", title: { ro: "", en: "" }, list: [], out: [], wanted: 0 });
@@ -42,6 +42,8 @@ export const kept = (code: string): Themed | null => {
   return last?.code === code ? last : null;
 };
 export const keepFor = (what: Themed) => sessionStorage.setItem(KEPT, JSON.stringify(what));
+/** They are back, or did something else meanwhile: what they had chosen stays, but nothing opens by itself for it. */
+export const notSigning = (code: string) => { const theirs = kept(code); if (theirs?.signs) keepFor({ ...theirs, signs: undefined }); };
 export const forget = () => sessionStorage.removeItem(KEPT);
 
 /** They say what it should be about, see the questions that were found, and play them, as a quiz of their own. `map`: the game is for a map, which needs more of them than some themes have. */
@@ -49,6 +51,8 @@ export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?:
   const [all, setAll] = useState<Themed>(() => ({ ...(kept(code) ?? none(code)), signs: undefined })), [steps, setSteps] = useState<Step[]>([]);
   const wishes = useAct(), saves = useAct(), { wish, title, list, wanted } = all;
   useEffect(() => keepFor(all), [all]);
+  /** What is chosen waits while they sign in, also with Google. */
+  const sign = () => (keepFor({ ...all, signs: map ? "map" : "points" }), onSign());
   const send = (wish: string) => wishes.act(async () => {
     setSteps([]);
     setAll((now) => ({ ...now, wish, none: false }));
@@ -60,12 +64,12 @@ export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?:
     const { id } = await quizzes.make(title, list.map((q) => q.id));
     await quizzes.share(id, false); // here nobody asks whether it is for everyone: it stays theirs, until they share it
     await onPlay(id, list.length);
-  }) : onSign());
+  }) : sign());
   return (
     <>
       <WishBox wish={wish} onWish={(wish) => setAll((now) => ({ ...now, wish }))} onSend={(wish) => void send(wish)} busy={wishes.busy} works={wishes.busy ? steps : null} />
       {!wishes.busy && all.none && <p class="notice-box" role="status">{list.length ? t.wishKept : t.wishNone}</p>}
-      <WishFailed fault={wishes.fault} words={wishes.failed} onSign={onSign} />
+      <WishFailed fault={wishes.fault} words={wishes.failed} onSign={sign} />
       {wishes.busy ? null : !list.length ? <><Ideas onSend={(wish) => void send(wish)} /><WishGoes /></> : (
         <div class="themed">
           <h3>{pick(title, lang.value)} <small>{counted(list.length, "question")}</small></h3>

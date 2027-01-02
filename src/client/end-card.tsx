@@ -111,6 +111,7 @@ export function EndCard({ view, score, ending, onSign }: { view: View; score: nu
     <section class="end-card">
       <h2>{t.scoreAsk}</h2><p>{rating ? t.keepRating : counts ? t.endOffer : t.endOfferKept}</p>
       <button type="button" class="btn" onClick={() => onSign(counts || Boolean(rating))}>{t.signIn}</button>
+      {counts && <a class="link" href={`/top/${view.quizId}`}>{t.seeLeaderboard}</a>}
       {counts && view.way === "alone" && <p class="fine">{fill(t.soloHalf, { half: num(countedAlone(score)), all: num(score) })}</p>}
     </section>
   );

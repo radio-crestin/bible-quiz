@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { nameOf } from "../../shared/names";
+import { isNamed } from "../../shared/random";
 import type { View } from "../../shared/protocol";
 import type { Text } from "../../shared/text";
 import { aloneSound } from "../alone";
@@ -26,7 +27,7 @@ import { t } from "../words";
 import { fill } from "../words-look";
 import { HostButton } from "./host";
 import { SoundButton, SoundWaits } from "./music";
-import { Board, End, Entry, Lobby, LobbySettings, NextLobby, isNamed } from "./together";
+import { Board, End, Entry, Lobby, LobbySettings, NextLobby } from "./together";
 
 /** The phone: what one player sees. */
 export function Play({ code }: { code: string }) {
@@ -115,7 +116,7 @@ export function Play({ code }: { code: string }) {
       {me && link === "live" && <SoundWaits />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart}</p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} battle={view.battle?.country} /> : <Entry view={view} game={game} />)
-        : !me ? <NameForm title={isNamed(view) ? view.title : undefined} game={game} late={view.phase === "podium" ? t.justEnded : view.phase !== "lobby" ? t.hasBegun : undefined} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
+        : !me ? <NameForm title={isNamed(view.quizId) ? view.title : undefined} game={game} late={view.phase === "podium" ? t.justEnded : view.phase !== "lobby" ? t.hasBegun : undefined} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />
         : view.phase === "lobby" ? <Lobby view={view} me={me} say={game.say} refused={game.refused} onHost={host} onWarmUp={warm.open} />
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} opinion={opinion} />

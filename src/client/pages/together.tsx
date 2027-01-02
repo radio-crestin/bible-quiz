@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Country } from "../../shared/battle";
 import { funnyName, nameOf } from "../../shared/names";
-import { drawOf, isRandom } from "../../shared/random";
+import { isNamed, isRandom } from "../../shared/random";
 import { type View, isRobot, isSolo } from "../../shared/protocol";
 import { pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
@@ -127,11 +127,9 @@ export function Lobby(props: Props) {
 
 const ToWarmUp = ({ onOpen, quiet }: { onOpen?: () => void; quiet?: boolean }) => onOpen ? <button type="button" class={`btn small to-warm-up ${quiet ? "quiet" : ""}`} onClick={onOpen}><Icon name="play" />{t.warmUpPlay}</button> : null;
 
-/** Whether what is played has a name of its own. Of questions at random nothing is said: what they are from, and how many, is in the settings. */
-export const isNamed = ({ quizId = "" }: View) => !isRandom(quizId) || Boolean(drawOf(quizId)?.about);
 /** What is about to be played: the map, or the quiz by its name. */
 function Playing({ view }: { view: View }) {
-  const { battle, title } = view, named = isNamed(view);
+  const { battle, title } = view, named = isNamed(view.quizId);
   if (!battle && !named) return null;
   return (
     <div class="to-play">
@@ -335,7 +333,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
   const again = () => (others ? act(() => changeGame(code, view.quizId!)) : say({ t: "again" }));
   const suggests = byLink && me.leads && !takes; // while whoever opened the game is away: they may start it again, and another one is still that person's to choose
   const invite = (title: string, look: string) => <button type="button" class={look} aria-haspopup="dialog" onClick={() => void shareEnd(view)}><Icon name="share" />{title}</button>;
-  const other = (then: () => void) => <button type="button" class="btn quiet" aria-haspopup="dialog" disabled={!live} onClick={() => opinion.first(then)}>{t.pickNext}</button>;
+  const other = (then: () => void) => <button type="button" class="btn quiet" aria-haspopup="dialog" onClick={() => opinion.first(then)}>{t.pickNext}</button>;
   const acts = (
     <div class="end-acts">
       {online ? <Rematch view={view} me={me} /> : takes ? <button type="button" class="btn big" aria-haspopup="dialog" disabled={!live} onClick={nextGame.open}><Icon name="play" />{t.pickNext}<SuggestedCount view={view} /></button>
@@ -361,8 +359,8 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
         </div>}
       </Finish>
       {at === "others" && <Dialog label={t.suggestNext} onClose={close}><div class="end-others">
-        <NextOnes title={t.suggestNext} hint={t.suggestHint} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />
-        <Suggestions view={view} chooses={false} say={say} />
+        <NextOnes title={t.suggestNext} hint={t.suggestHint} map={Boolean(view.battle)} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />
+        <Suggestions view={view} say={say} />
       </div></Dialog>}
       {at === "place" && <Dialog label={who ? t.placeMine : t.scoreAsk} onClose={close}><EndCard view={view} score={me.score} ending={ending} onSign={(ranked) => (sessionStorage.setItem(SIGNS, game), setSigns(ranked ? t.endSign : t.endSignKept))} /></Dialog>}
       {byLink && !me.leads && !opinion.due && <InstallOffer after={ENJOY_MS} />}

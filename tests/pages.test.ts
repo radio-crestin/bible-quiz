@@ -365,6 +365,10 @@ describe("before a game", () => {
     await presses("", ".wish-box button");
     await presses("Start the game", ".themed .btn");
     await page.locator("input[type=email]").waitFor(); // a quiz of their own is kept with an account
+    await page.locator("header .back").click(); // not now: what was found is still there
+    await page.locator("dialog .themed").waitFor({ state: "attached" });
+    await presses("Start the game", ".themed .btn");
+    await page.locator("input[type=email]").waitFor();
     await page.evaluate(() => fetch("/api/auth/sign-up/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Ana", email: `ana-${crypto.randomUUID()}@example.com`, password: "o-parola-buna" }) }));
     await page.reload(); // as Google sends people back
     await presses("Start the game", ".themed .btn");
@@ -376,6 +380,19 @@ describe("before a game", () => {
     await Bun.sleep(300);
     expect(await page.locator("dialog").count()).toBe(0);
   }), 60_000);
+
+  test("whoever leaves the sign-in that a theme asked for, and signs in later for something else, has no window open by itself", () => visit(async (page) => {
+    const themed = JSON.stringify({ code: "new", wish: "Moses", title: { ro: "Moise", en: "Moses" }, list: [], out: [], wanted: 0, signs: "points" }), signs = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("bq:next")!).signs ?? null);
+    await page.goto(`${SITE}/quizzes`);
+    await page.evaluate((kept) => sessionStorage.setItem("bq:next", kept), themed);
+    await page.reload(); // back without an account
+    await page.waitForFunction(() => !JSON.parse(sessionStorage.getItem("bq:next")!).signs);
+    await signUp(page, "Ana");
+    await page.goto(SITE);
+    await page.locator(".play-now button").waitFor();
+    await Bun.sleep(300);
+    expect([await page.locator("dialog").count(), await signs()]).toEqual([0, null]);
+  }));
 
   test("behind Settings, each on a screen of its own: what the questions are from, and the country; both are there when the game begins", () => visit(async (page) => {
     await toWho(page, "Win the map", ["The Beginnings", "The Prophets"]);
@@ -1635,6 +1652,17 @@ describe("in a game", () => {
     expect((await sql(`SELECT share FROM quiz WHERE id = '${mine[0]!.id}'`))[0].share).toBe("no"); // nobody asked whether it is for everyone
 
     await over();
+    await presses("I have a topic in mind", ".pick"); // looked for, and then closed: it never opens by itself
+    await asks("I have a topic in mind");
+    await page.fill("#wish", "8 questions about Moses", { force: true });
+    await presses("", ".wish-box button");
+    await page.locator(".next-game details").waitFor({ state: "attached" });
+    await page.reload();
+    await button(page, "Start a new game").waitFor({ timeout: 15_000 });
+    await Bun.sleep(300);
+    expect(await page.locator("dialog").count()).toBe(0);
+    await button(page, "Start a new game").click();
+    await asks("Pick a quiz");
     await presses("A ready-made quiz", ".pick");
     await asks("Pick from the list");
     await page.fill(".next-game input[type=search]", "Joseph", { force: true });
@@ -1845,7 +1873,7 @@ describe("the page a game is hosted from", () => {
     await Bun.sleep(550); // sooner, a press is taken for what lay there before
     await one.dispatchEvent("click");
     await dan.until((s) => s.view!.phase === "lobby" && s.view!.title.en.startsWith("David"));
-    await one.waitFor({ state: "detached" });
+    await page.locator("dialog").waitFor({ state: "detached" }); // over the waiting room nobody needs it
   }));
 });
 
@@ -2366,7 +2394,7 @@ describe("sharing a quiz", () => {
       return code;
     }, READY);
     await page.goto(`${SITE}/en/host/${code}`);
-    await page.locator("header").getByRole("button", { name: "Share", exact: true }).click();
+    await page.locator("header").getByRole("button", { name: "Invite more friends", exact: true }).click();
     expect(await linkIn(page)).toBe(`${SITE}/en/${code}`);
     // At the end of a game with friends the link is this game's: who comes now plays the next one.
     const random = (await new Person().send("POST", "/api/games", { quizId: "random-5" })).body;

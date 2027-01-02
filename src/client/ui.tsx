@@ -86,7 +86,7 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
   };
   return (
     <header class="top">
-      {!PLACES.some((p) => p.to === at) && <Back onBack={onBack} />}
+      {(onBack || !PLACES.some((p) => p.to === at)) && <Back onBack={onBack} />}
       <a href="/" class="top-logo" aria-label={`${t.appName}: ${t.home}`} onClick={(e) => onBack && inGame && (e.preventDefault(), onBack())}><Logo /></a>
       {children && <div class="top-middle">{children}</div>}
       {!inGame && (
