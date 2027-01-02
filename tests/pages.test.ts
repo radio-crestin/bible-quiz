@@ -54,6 +54,8 @@ async function callMe(page: Page, name: string) {
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 /** On the way into a game: waits for the screen that asks this, and answers it, which goes on by itself. */
 const answer = (page: Page, what: string) => page.locator(".pick").filter({ hasText: what }).click();
+/** Whether every answer looks like the others: none of them is highlighted. */
+const alike = (page: Page) => page.evaluate(() => new Set([...document.querySelectorAll(".pick")].map((one) => `${one.className.trim()} ${one.getAttribute("aria-pressed")} ${getComputedStyle(one).backgroundColor}`)).size === 1);
 const asksFor = async (page: Page, question: string) => {
   await page.locator(".asks-now").filter({ hasText: question }).waitFor();
   await Bun.sleep(450); // no person has read it sooner, and until then a press is taken for the second one of a double tap
@@ -238,8 +240,8 @@ describe("before a game", () => {
     expect([await called(page), await onTop()]).toEqual([dan, dan]); // by the answer of whoever used this computer before, nobody is hidden
   }));
 
-  test("a quiz that was picked asks which game and who with, and nothing else; what somebody chose last stands out the next time", () => visit(async (page) => {
-    for (const usual of ["Just me", "With my friends"]) {
+  test("a quiz that was picked asks which game and who with, and nothing else; no answer stands out, not even what somebody chose last, and nothing starts until one is pressed", () => visit(async (page) => {
+    for (const again of [false, true]) {
       await page.goto(`${SITE}/quizzes`);
       await page.locator(".covers .cover").first().click();
       await asksFor(page, "What would you like to play?");
@@ -247,7 +249,9 @@ describe("before a game", () => {
       await answer(page, "Quiz for points");
       await asksFor(page, "Who are you playing with?");
       expect(await page.locator(".pick b").allInnerTexts()).toEqual(["Just me", "With players online", "With my friends"]);
-      expect(await page.locator(".pick.usual b").innerText()).toBe(usual);
+      expect(await alike(page)).toBe(true);
+      if (again) await Bun.sleep(1500); // long enough for a game that started by itself
+      expect([new URL(page.url()).pathname, await page.locator(".asks-now").innerText()]).toEqual(["/en/quizzes", "Who are you playing with?"]);
       await answer(page, "With my friends");
       await page.locator("#name").waitFor();
       await page.fill("#name", "Ana");
@@ -270,7 +274,7 @@ describe("before a game", () => {
     await page.locator(".cats-on").click();
     await asksFor(page, "Who are you playing with?");
     await page.locator(".with-what").getByText("Heroes and Kings, The Life of Jesus").waitFor();
-    expect([await page.locator(".pick b").allInnerTexts(), await page.locator(".pick.usual b").innerText()]).toEqual([["With players online", "With my friends", "Just me"], "With players online"]);
+    expect([await page.locator(".pick b").allInnerTexts(), await alike(page)]).toEqual([["With players online", "With my friends", "Just me"], true]);
     await page.locator(".with-what button").click(); // a map that no other test waits on
     await asksFor(page, "What do you want to change?");
     await page.locator(".pick").first().click();
@@ -315,7 +319,7 @@ describe("before a game", () => {
     await toWho(page, "Win the map", ["The Beginnings"]);
     await answer(page, "With my friends");
     await asksFor(page, "Which questions would you like?");
-    expect([await page.locator(".pick b").allInnerTexts(), await page.locator(".pick.usual b").innerText()]).toEqual([["Surprise us!", "On a theme of our own", "A quiz from the list"], "Surprise us!"]);
+    expect([await page.locator(".pick b").allInnerTexts(), await alike(page)]).toEqual([["Surprise us!", "On a theme of our own", "A quiz from the list"], true]);
     await answer(page, "Surprise us!");
     await page.locator("#name").waitFor();
     expect(await page.locator(".join .tag").innerText()).toMatch(/^The Beginnings: \d+ random questions$/);
@@ -352,7 +356,7 @@ describe("before a game", () => {
     await at(page, "/en/quizzes");
     await page.locator(".covers .cover").first().click();
     await asksFor(page, "Who are you playing with?");
-    expect([await page.locator(".pick.usual b").innerText(), await page.locator(".with-what").count()]).toEqual(["With my friends", 0]); // the quiz for points has no map to show
+    expect([await alike(page), await page.locator(".with-what").count()]).toEqual([true, 0]); // the quiz for points has no map to show
     await answer(page, "With my friends");
     await page.locator("#name").waitFor();
     await page.goto(`${SITE}/quizzes`);
