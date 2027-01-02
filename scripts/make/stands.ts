@@ -5,12 +5,12 @@
  *   bun scripts/make/stands.ts
  */
 import { join } from "node:path";
-import { ringsOf } from "../../src/client/outline";
+import { type Ring, ringsOf } from "../../src/client/outline";
 import { BROAD, GREAT_DOWN, PLACES, RIM_WIDE, SLIM } from "../../src/client/towers";
 
 type P = [x: number, y: number];
 const MOST = 0.9; // no larger than this, however large the region is
-const SPARE = 0.96; // of two places nearly as good, the one more in the middle
+const MIDDLING = 0.3, LESS = 0.12; // how much a place more in the middle of the region counts, next to one where they are larger: never so much smaller than this
 const LEAST_PX = 18; // all three together, on a phone
 
 /** The line around some points, as a rope would lie. */
@@ -39,14 +39,19 @@ export function standIn(d: string): [x: number, y: number, by: number] {
   const inside = (x: number, y: number) => lines.reduce((is, [ax, ay, bx, by]) => (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !is : is), false);
   const sizeAt = (x: number, y: number, least = 0) => { if (!inside(x, y)) return 0; let size = MOST; for (const [a, b] of border) if ((size = Math.min(size, until(a - x, b - y))) <= least) return 0; return size; };
   const xs = border.map((p) => p[0]), ys = border.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  // The middle of the largest part, and how far it goes across.
+  const sizeOf = (ring: Ring) => ring.reduce((sum, [ax, ay], i) => { const [bx, by] = ring[(i + 1) % ring.length]!; return sum + (ax * by - bx * ay) / 2; }, 0), main = ringsOf(d).reduce((a, b) => (Math.abs(sizeOf(b)) > Math.abs(sizeOf(a)) ? b : a)), all = sizeOf(main), across = Math.sqrt(Math.abs(all));
+  const [mx, my] = ([0, 1] as const).map((at) => main.reduce((sum, a, i) => { const b = main[(i + 1) % main.length]!; return sum + ((a[at] + b[at]) * (a[0] * b[1] - b[0] * a[1])) / (6 * all); }, 0)) as P;
   let most = 0;
-  /** The best of the places on a grid, and those that are nearly as good. */
-  const look = (x0: number, x1: number, y0: number, y1: number, step: number) => { const all: { x: number; y: number; size: number }[] = []; for (let x = x0; x <= x1; x += step) for (let y = y0; y <= y1; y += step) { const size = sizeAt(x, y, 0.85 * most); if (size) (all.push({ x, y, size }), (most = Math.max(most, size))); } return all.sort((a, b) => b.size - a.size); };
-  const step = Math.max(x1 - x0, y1 - y0) / 30, first = look(x0 + step / 2, x1, y0 + step / 2, y1, step), fine = Math.max(1, step / 6);
-  const near = first.slice(0, 4).flatMap(({ x, y }) => look(x - step, x + step, y - step, y + step, fine)).sort((a, b) => b.size - a.size), best = near[0]!;
-  const isGood = ({ size }: { size: number }) => size >= SPARE * best.size, wide = first.filter(isGood), good = [...first, ...near].filter(isGood), all = wide.length > 2 ? wide : good;
-  const mean = (of: "x" | "y") => all.reduce((sum, one) => sum + one[of], 0) / all.length, [mx, my] = [mean("x"), mean("y")];
-  const { x, y, size } = good.reduce((a, b) => (Math.hypot(b.x - mx, b.y - my) < Math.hypot(a.x - mx, a.y - my) ? b : a));
+  /** The places on a grid, but for those where they would be much smaller than elsewhere; the best comes first. */
+  const look = (x0: number, x1: number, y0: number, y1: number, step: number) => {
+    const all: { x: number; y: number; size: number }[] = [];
+    for (let x = x0; x <= x1; x += step) for (let y = y0; y <= y1; y += step) { const size = sizeAt(x, y, (1 - LESS - 0.05) * most); if (size) (all.push({ x, y, size }), (most = Math.max(most, size))); }
+    return all;
+  };
+  const worth = ({ x, y, size }: { x: number; y: number; size: number }) => size / most - Math.min(LESS, (MIDDLING * Math.hypot(x - mx, y - my)) / across), byWorth = (some: ReturnType<typeof look>) => some.sort((a, b) => worth(b) - worth(a));
+  const step = Math.max(x1 - x0, y1 - y0) / 30, first = byWorth(look(x0 + step / 2, x1, y0 + step / 2, y1, step)).slice(0, 4);
+  const { x, y, size } = byWorth([...first, ...first.flatMap(({ x, y }) => look(x - step, x + step, y - step, y + step, Math.max(1, step / 6)))])[0]!;
   return [Math.round(x), Math.round(y - MIDDLE * size), Math.floor(size * 100) / 100];
 }
 

@@ -45,5 +45,5 @@ export const NARROW: Partial<Record<string, number[]>> = {
   CA: [6],
   AU: [6],
   BR: [12],
-  world: [2,6,7,8,10,11,14,16,18],
+  world: [6,7,8,10,11,14,16,18],
 };
