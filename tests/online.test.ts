@@ -11,9 +11,9 @@ const quiz = {
   slides: ["Unu", "Doi"].map((q) => ({ type: "question", text: t(q), showText: true, seconds: 5, points: 1000, reference: t("Geneza 6"), options: [{ text: t("Noe"), correct: true }, { text: t("Lot"), correct: false }] })),
 };
 const run = crypto.randomUUID().slice(0, 8);
-const [MEET, EMPTY, PLAY, HIDE, EDIT, SOLO, LATE] = ["meet", "empty", "play", "hide", "edit", "solo", "late"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string, string, string];
+const [MEET, EMPTY, PLAY, HIDE, EDIT, SOLO, LATE, READS] = ["meet", "empty", "play", "hide", "edit", "solo", "late", "reads"].map((n) => `test-${n}-${run}`) as [string, string, string, string, string, string, string, string];
 beforeAll(async () => {
-  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT, SOLO, LATE].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
+  if (local) await sql(`INSERT INTO quiz (id, public, questions, data, created_at, updated_at) VALUES ${[MEET, EMPTY, PLAY, HIDE, EDIT, SOLO, LATE, READS].map((id) => `('${id}', 1, 2, '${JSON.stringify(quiz)}', 0, 0)`).join(", ")}`);
 });
 afterAll(async () => {
   if (local) await sql(`DELETE FROM quiz WHERE id LIKE 'test-%-${run}'`);
@@ -47,6 +47,21 @@ const answers = async (seat: Seat, index: number, choice: number, late = 0) => {
 };
 
 describe.skipIf(!local).concurrent("online", () => {
+  test("nobody leads: a verse that somebody opens is told to nobody, and the game goes on", async () => {
+    const code = await enter(READS), [ana, dan] = [await Seat.player(code), await Seat.player(code)];
+    for (const seat of [ana, dan]) seat.say({ t: "ready" });
+    await Promise.all([answers(ana, 0, 0), answers(dan, 0, 1)]);
+    await Promise.all([ana, dan].map((s) => s.phase("reveal", 0)));
+    const { movesAt } = dan.view!;
+    ana.say({ t: "read", place: { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } });
+    await dan.until((s) => s.view!.phase !== "reveal", 20_000);
+    expect(Date.now() - movesAt!).toBeWithin(-50, 1500);
+    for (const seat of [ana, dan]) {
+      expect(seat.heard.join("")).not.toContain('"verse"');
+      seat.leave();
+    }
+  }, 60_000);
+
   test("people who come at the same moment meet in one lobby, which the site shows until it starts", async () => {
     const codes = await Promise.all(Array.from({ length: 8 }, () => enter(MEET)));
     expect(new Set(codes).size).toBe(1);

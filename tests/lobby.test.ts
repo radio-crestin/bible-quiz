@@ -535,6 +535,43 @@ test("whoever is still playing when the hour is over sees how the game stands, f
   }
 });
 
+test("a game that waits while everyone reads a verse is over at its hour too, and stays so whoever closes the verse then", async () => {
+  const room = one(rooms, "reads"), token = "the-one-who-opened-it", place = { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } as never;
+  await awake(GameRoom, room).create("123456", { ...quiz, slides: [...slides, ...slides] }, secretHash(token), "", "hall");
+  const host = line(room, { role: null, id: null, host: false }), phone = line(room, { role: "player", id: null, host: false }), now = () => phone.views.at(-1)!;
+  // The room stays awake from here on, as with people in it: what is open in the Bible is only in its memory.
+  wakes(room);
+  const hears = async (from: Phone, message: ToServer) => void (await awake(GameRoom, room).webSocketMessage(from, JSON.stringify(message)), await Promise.all(room.told));
+  const goesOn = async (ms: number) => {
+    for (const until = Date.now() + ms; ; ) {
+      if (room.alarm === null || room.alarm > until) return void setSystemTime(until);
+      setSystemTime(Math.max(room.alarm, Date.now()));
+      room.alarm = null;
+      await awake(GameRoom, room).alarm();
+      await Promise.all(room.told);
+    }
+  };
+  await hears(host, { t: "hello", role: "host", token });
+  await hears(phone, { t: "join", name: "Ruth" });
+  await hears(host, { t: "next", phase: "lobby", index: -1 });
+  const began = Date.now();
+  await goesOn(6000);
+  await hears(phone, { t: "answer", index: 0, choice: [0] });
+  expect(now().phase).toBe("reveal");
+  await hears(host, { t: "read", place });
+  expect(now().verse).toEqual(place);
+  await goesOn(began + HOUR - 1 - Date.now());
+  expect(now()).toMatchObject({ phase: "reveal", verse: place }); // it waited all this time
+  await goesOn(1);
+  expect(now()).toMatchObject({ phase: "podium", timeUp: true });
+  expect(now().verse).toBeUndefined();
+  await hears(host, { t: "read", place: null });
+  await goesOn(10 * 60_000 - 1);
+  expect(now()).toMatchObject({ phase: "podium", timeUp: true });
+  await goesOn(1);
+  expect(await peeks(room)).toBe("ended");
+});
+
 test("a lobby that nobody starts is over after an hour, and a game from before that rule as soon as somebody comes back to it", async () => {
   const room = one(rooms, "waits");
   await awake(GameRoom, room).create("123456", quiz, "", "", "friends");

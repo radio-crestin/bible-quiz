@@ -130,7 +130,7 @@ export function Host({ code }: { code: string }) {
       )}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={goHome} onClose={() => setLeaving(false)}><p>{view.auto ? t.leaveHostAuto : t.leaveHostHeld} {inStoreApp ? t.leaveBackApp : passOf(code, "host")?.by ? t.leaveBackAnywhere : t.leaveBackHere} <WayBack code={code} path={`/host/${code}`} /></p></Ask>}
       {ending && <Ask question={t.endAsk} yes={t.end} onYes={() => (game.say({ t: "end" }), goHome())} onClose={() => setEnding(false)} />}
-      <Reading view={view} say={game.say} live={link === "live"} />
+      <Reading view={view} say={game.say} live={link === "live"} busy={setting || ending || leaving || picking} />
       {picking && <PickQuiz code={code} onClose={() => setPicking(false)} />}
     </div>
   );
