@@ -128,6 +128,24 @@ test("cards held like a fan: each turned, moved and over the next by its own num
   expect(card(-2).transform).toEqual([{ translateX: -20 }, { rotate: "-24deg" }, { scale: 0.9 }]);
 });
 
+test("on the first page no card of the fan reaches the button, on any screen, and the one pointed at is over the others", async () => {
+  const css = await Bun.file("src/client/styles/home.css").text(), sizes = [[320, 568], [360, 640], [390, 844], [430, 932], [568, 320], [667, 375], [740, 300], [844, 390], [932, 430], [768, 1024], [1180, 820], [1280, 720], [1440, 900], [2560, 1300]];
+  for (const [width, height] of sizes as [number, number][]) {
+    const world = made(css, { width, height, top: 0, right: 0, bottom: 0, left: 0 }), part = (...all: Parameters<typeof last>[1][]) => last(world, ["div", "home-band"], ...all).box;
+    const fan = part(["ul", "fan"]), play = part(["div", "play-now"]), band = part(), k = width < 760 ? 2 : 3, card = part(["ul", "fan"], ["li", "", {}, { "--k": k, "--far": k }]);
+    const [, { rotate }, { scale }] = card.transform as [unknown, { rotate: string }, { scale: number }], turn = (parseFloat(rotate) * Math.PI) / 180, high = card.height as number, from = (high * parseFloat(String(card.transformOrigin).split(" ")[1]!)) / 100;
+    const reach = from + scale * (Math.sin(turn) * ((card.width as number) / 2) + Math.cos(turn) * (high * 1.03 - from)); // the lowest corner of the outer card, with its edge
+    const free = (fan.height as number) - reach + Number(band.rowGap ?? band.gap) + Number(play.marginTop);
+    expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
+  }
+  expect(css).toContain("@media (hover: hover) { .fan li:hover { z-index: 9; }");
+  // It opens from a closed deck, and no card waits for its turn: the phone can draw one that waits where it ends.
+  const world = made(css), [first, end] = [-2, 2].map((k) => (last(world, ["div", "home-band"], ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": 2 }]).box.ways as Way[])[0]!), leans = (way: Way) => parseFloat((way.frames["0%"]!.transform as { rotate?: string }[])[1]!.rotate!);
+  expect([first!.wait, end!.wait]).toEqual([0, 0]);
+  expect(Math.abs(leans(first!) - leans(end!))).toBeLessThan(5);
+  expect(end!.ms).toBeGreaterThan(first!.ms);
+});
+
 test("letters measured by the box they are in, once it is known how wide that is", () => {
   const world = made("div { flex: 1; container-type: inline-size; padding: 0 10px; } strong { font-size: min(40px, 10cqi); }");
   expect(([{}, { ":wide": "220" }] as Record<string, string>[]).map((wide) => last(world, ["div", "", wide], ["strong"]).text.fontSize)).toEqual([40, 20]);
@@ -290,6 +308,16 @@ test("the stage's rays reach as far as on the website, and stand still", async (
 test("Android's letters are as large as the website's, not a dot larger", () => {
   const size = last(made("p { font-size: 18px; }", { ...PHONE, dots: 2.625 }), ["p"]).text.fontSize as number;
   expect(Math.ceil(size * 2.625)).toBe(47); // 47.25 of them, which React Native alone would make 48
+});
+
+test("the longest name in the lower bar keeps to one word in its place, at every width of a phone", async () => {
+  const sheet = await sheetOf(), WORD = 5.4; // "Clasament" in its letters' size, as an Android phone drew it
+  for (let width = 320; width <= 440; width++) {
+    const world = worldOf(sheet, { ...PHONE, width }), up: [string, string?][] = [["body", "stage"], ["header", "top"], ["nav", "menu"]], bar = last(world, ...up).box, place = last(world, ...up, ["div", "menu-track"], ["a"]);
+    const sides = (box: Record<string, unknown>) => ["Left", "Right"].reduce((sum, side) => sum + Number(box[`padding${side}`] ?? box.paddingHorizontal ?? box.padding ?? 0), 0);
+    const room = (width - sides(bar)) / 4 - sides(place.box) /* the owner has four */, word = WORD * (place.text.fontSize as number);
+    expect({ width, whole: word > 60 && word <= room }).toEqual({ width, whole: true });
+  }
 });
 
 test("lines are counted as they will be drawn", () => {

@@ -284,7 +284,7 @@ describe("teams", () => {
   test("between two leaderboards a phone has every team's points without the names, and the next one counts from the last", () => {
     for (const way of ["hall", "friends"] as const) {
       const { game, here } = make(5, 2, way);
-      game.setLeaderboard(2); // of three questions
+      game.setLeaderboard(2); // of the three questions, after the second only
       round(game, ["p0"]);
       const first = game.view("player", 0, here, "p0").teams!;
       expect(first.some((team) => team.score > 0)).toBe(true);
@@ -296,6 +296,16 @@ describe("teams", () => {
         expect(team.gained).toBe(team.score); // both questions
       }
     }
+    // As usual there is one after the first question too: the second then counts from it.
+    const { game, here } = make(5, 2), teams = () => game.view("player", 0, here, "p0").teams!;
+    round(game, ["p0"]);
+    expect(game.next("reveal", 0, 0)).toBe(true);
+    const before = new Map(teams().map((team) => [team.n, team.score]));
+    expect(teams().map((team) => team.gained)).toEqual([...before.values()]);
+    round(game, ["p0", "p1"]);
+    expect(game.next("reveal", 1, 0)).toBe(true);
+    for (const team of teams()) expect(team.gained).toBe(team.score - before.get(team.n)!);
+    expect(teams().some((team) => team.gained > 0 && team.gained < team.score)).toBe(true);
   });
 
   test("a phone is told who is in each team, the best first, but not every name of a crowd", () => {
