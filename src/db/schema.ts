@@ -6,6 +6,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { type AnyPgColumn, bigint, boolean, customType, doublePrecision, index, integer, jsonb, PgSchema, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import type { MediaKind, Standing, Wrong } from "../shared/media";
 import type { Part } from "../shared/parts";
+import type { Way } from "../shared/protocol";
 import type { Level } from "../shared/ranks";
 
 const time = () => timestamp({ withTimezone: true });
@@ -126,6 +127,9 @@ export const game = pgTable("game", {
   id: text().primaryKey(), quizId: text("quiz_id").references(() => quiz.id, { onDelete: "set null" }), way: text().notNull(), began: whole().notNull(), ended: whole(), how: text().$type<"finished" | "stopped" | "left">(),
   players: integer().notNull(), seen: integer().notNull(), questions: integer().notNull(), score: integer(),
 }, (t) => [index("game_began").on(t.began.desc()), index("game_quiz").on(t.quizId)]);
+
+/** What players said of the game at its end, with nothing about who they are: migrations/0017_opinion.sql. */
+export const opinion = pgTable("opinion", { id: text().primaryKey(), at: whole().notNull(), quizId: text("quiz_id").notNull(), way: text().$type<Way>().notNull(), liked: text(), better: text() }, (t) => [index("opinion_at").on(t.at.desc())]);
 
 /** What an account got right and wrong, and how hard each question is for everybody: migrations/0014_remembered.sql. */
 export const memory = pgTable("memory", { userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }), level: doublePrecision().notNull(), known: text().notNull(), at: whole().notNull() });

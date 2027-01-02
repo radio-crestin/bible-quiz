@@ -1,11 +1,13 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { AdminDay, AdminGame, AdminPerson, AdminQuiz, AdminQuizFull, Some, Totals } from "../../worker/admin";
+import type { Opinion } from "../../worker/opinions";
 import type { playingNow } from "../../worker/playing";
 import { slideProblems } from "../../shared/check";
 import { LIMITS, MOST_SEARCHES } from "../../shared/limits";
 import type { Shown as File } from "../../shared/media";
 import type { Slide } from "../../shared/quiz";
+import { isRandom } from "../../shared/random";
 import { type Text, filled, pick } from "../../shared/text";
 import { Failed, call, loadMe, me, wordsOf } from "../api";
 import { domain, domains, ofDomain, pageOn, sayWhich, shown } from "../domain";
@@ -39,14 +41,14 @@ export function Admin({ part = "" }: { part?: string }) {
   useEffect(sayWhich);
   if (part.startsWith("quizzes/")) return <Read key={`${part} ${site}`} id={part.slice("quizzes/".length)} />;
   if (part === "domains" && all) return <Desk at={part}><Domains /></Desk>;
-  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games />, "warm-up": <WarmUp /> }[part]}</Desk>;
+  return <Desk key={site} at={part}>{{ "": <Overview />, quizzes: <Quizzes />, questions: <Questions />, people: <People />, games: <Games />, opinions: <Opinions />, "warm-up": <WarmUp /> }[part]}</Desk>;
 }
 
 function Desk({ at, children }: { at: string; children: ComponentChildren }) {
   const who = useStore(me), waiting = useWaiting(), all = who?.all;
   // Of another domain only the quizzes are counted here: its page of questions says how many wait.
   const news: Record<string, number> = { quizzes: waiting, questions: shown() ? 0 : (who?.doubts ?? 0) + (who?.reports ?? 0) };
-  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games], ["warm-up", a.warmUp]] as const;
+  const tabs = [["", a.overview], ["quizzes", a.quizzes], ["questions", a.questions], ["people", a.people], ["games", a.games], ["opinions", a.opinions], ["warm-up", a.warmUp]] as const;
   return (
     <Page title={a.title} look="admin" more={<>
       {all && <DomainChoice here={at === "domains"} />}
@@ -359,6 +361,24 @@ function Games() {
               <small class={g.how ?? "goes-on"}>{ended(g)}{g.score !== null && g.how && ` · ${rightOf(Math.round(g.score / 10))}`}</small>
             </span>
             <b>{counted(g.players, "player")}</b>
+          </li>
+        )}
+      </Listed>
+    </>
+  );
+}
+
+/** What players said of the game at its end. Nobody knows who. */
+function Opinions() {
+  const found = useList<Opinion>("/api/admin/opinions", "");
+  return (
+    <>
+      <p>{a.opinionsHint}</p>
+      <Listed of={found} none={a.noOpinions}>
+        {({ id, at, way, quizId, title, liked, better }) => (
+          <li key={id} class="an-opinion">
+            <dl>{[[t.opinionLiked, liked], [t.opinionBetter, better]].map(([asked, said]) => said && <div key={asked}><dt>{asked}</dt><dd>{said}</dd></div>)}</dl>
+            <small>{momentOf(at)} · {a[way]} · {isRandom(quizId) ? a.atRandom : nameOf(title)}</small>
           </li>
         )}
       </Listed>

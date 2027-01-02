@@ -41,7 +41,7 @@ async function proves(email: string, site: string) {
   return person;
 }
 
-const ADMIN = ["now", "days", "games", "people", "quizzes", "warm-up", "notes", "notes/list", `quizzes/${READY}`];
+const ADMIN = ["now", "days", "games", "opinions", "people", "quizzes", "warm-up", "notes", "notes/list", `quizzes/${READY}`];
 let boss: Person, maria: Person;
 const MARIA = at("maria");
 beforeAll(async () => {

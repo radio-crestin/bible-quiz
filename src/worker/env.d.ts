@@ -37,6 +37,7 @@ declare global {
     TOLD: Limit;
     GAMES: Limit;
     REPORTS: Limit;
+    OPINIONS: Limit;
     NEW_ANSWERS: Limit;
     PLAYERS: Limit;
     REQUESTS: Limit;

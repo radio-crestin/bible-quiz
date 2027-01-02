@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useRef } from "preact/hooks";
 import type { View } from "../shared/protocol";
 import { changeGame } from "./api";
 import { Window } from "./art";
@@ -21,22 +21,15 @@ const more = (n = 0) => n > 0 && <p class="more-suggested">{n === 1 ? t.suggeste
 const who = ({ names, votes }: { names: string[]; votes: number }) => names.join(", ") + (votes > names.length ? ` +${num(votes - names.length)}` : "");
 
 /** At the end of a game that has a host: what the players would like next. The host's press takes everyone there; a player's says that they want it too, or not any more. */
-export function Suggestions({ view, chooses, say }: { view: View; chooses: boolean; say: Live["say"] }) {
+export function Suggestions({ view, say, onChosen }: { view: View; say: Live["say"]; /** For whoever leads: what their press chose is played now. */ onChosen?: () => void }) {
   const { act, busy, failed } = useAct();
-  const moved = useMoved(view);
-  const title = useRef<HTMLHeadingElement>(null), any = Boolean(view.suggested), [below, setBelow] = useState(false);
-  useEffect(() => {
-    if (!any) return setBelow(false);
-    const seen = new IntersectionObserver(([one]) => setBelow(!one!.isIntersecting && one!.boundingClientRect.top > 0), { threshold: 1 });
-    seen.observe(title.current!);
-    return () => seen.disconnect();
-  }, [any]);
+  const moved = useMoved(view), chooses = onChosen !== undefined;
   if (!view.suggested) return null;
   const mine = view.me?.wants;
-  const press = (id: string) => (chooses ? moved() || void act(() => changeGame(view.code, id)) : say({ t: "suggest", quizId: id === mine ? null : id }));
+  const press = (id: string) => (chooses ? moved() || void act(async () => (await changeGame(view.code, id), onChosen())) : say({ t: "suggest", quizId: id === mine ? null : id }));
   return (
     <section class="card next-ones suggested" aria-live="polite">
-      <h2 ref={title}>{t.suggested}</h2>
+      <h2>{t.suggested}</h2>
       <p>{chooses ? t.suggestedChoose : t.suggestedHint}</p>
       <ul class="pick-list">
         {view.suggested.map((one) => (
@@ -52,11 +45,12 @@ export function Suggestions({ view, chooses, say }: { view: View; chooses: boole
       </ul>
       {more(view.moreSuggested)}
       {failed && <p class="error" role="alert">{failed}</p>}
-      {/* Further down than what this screen shows, a suggestion would be seen by nobody: this says that there are some. */}
-      {below && <button type="button" class="btn quiet suggested-below" onClick={() => title.current!.scrollIntoView({ block: "center" })}>{t.suggested}<b class="votes">{num(view.suggested.length + (view.moreSuggested ?? 0))}</b><Icon name="down" /></button>}
     </section>
   );
 }
+
+/** How many there are, on the button behind which they stand. */
+export const SuggestedCount = ({ view }: { view: View }) => view.suggested ? <b class="votes"><span aria-hidden="true">{num(view.suggested.length + (view.moreSuggested ?? 0))}</span><span class="spoken">{t.suggested}</span></b> : null;
 
 /** The same on the big screen, over the winners. Nobody chooses there. */
 export function WallSuggestions({ view }: { view: View }) {

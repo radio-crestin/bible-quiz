@@ -93,16 +93,6 @@ export class Battle {
     if (left > 1) this.offer(side, left - 1, now);
   }
 
-  /** Whoever comes later takes a robot's place, or fills a side that nobody is in any more. True: they have a side. */
-  letIn(player: Player, remove: (robot: Player) => void): boolean {
-    const robot = [...this.players.values()].find((p) => p.robot !== undefined);
-    if (!robot) return false;
-    remove(robot);
-    player.team = robot.team;
-    this.state.heads![robot.team!] = shownName(player);
-    return true;
-  }
-
   /** Whose side it was has left: it is called as somebody who is still in it. */
   gone(player: Player) {
     const { heads } = this.state, { team } = player, other = [...this.players.values()].find((p) => p.team === team);
@@ -152,7 +142,7 @@ export class Battle {
     });
   }
 
-  /** Each for themselves, the sides are called as their people: and how many came to them later. */
+  /** Each for themselves, the sides are called as their people: and how many are beside them. */
   get names(): Record<number, string> {
     const { heads = [] } = this.state;
     const sizes = heads.map((_, side) => [...this.players.values()].filter((p) => p.team === side).length);

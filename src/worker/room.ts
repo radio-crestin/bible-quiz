@@ -37,6 +37,7 @@ const ENDED_MS = 7 * 24 * HOUR; // so long its address says that the game is ove
 const MOST_DEVICES = 20; // of whoever opened a game, besides the first
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
+const MOST_HAD = 1000; // questions that a room remembers of its games
 const CALM = 40; // with more players than this, what they do in the lobby is told to all together, a few times a second
 const AT_ONCE = 20; // with fewer, so many comings and goings are told at once, and then so many a second: one person could else keep the room telling everyone without end
 const A_SECOND = 10;
@@ -51,11 +52,12 @@ const BURST_MS = 5000;
 interface Seat { role: Role | null; id: string | null; host: boolean; from?: string; lang?: Lang; watched?: number } // `from`: the sign-in that a host's key was given to. `watched`: when the last video that is over there began
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
-interface After { quizId: string; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
+interface After { quizId: string; way?: Way; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string>; watched?: string[] }
 
 /** A game that was going on when the site changed may still say its points in words. */
 const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
 
+const questionIds = (slides: readonly Slide[]) => slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
 const isLang = (said: unknown): said is Lang => said === "ro" || said === "en";
 
 /** One live game: everyone's sockets, the clock, and what must outlive a restart. */
@@ -203,6 +205,15 @@ export class GameRoom extends LiveObject<Env> {
     else kv.delete("warmUp");
   }
 
+  /** The questions of the games that this room had, by their ids, the oldest first: in questions drawn at random they come back only once there are no others. */
+  private get had(): string[] {
+    return this.ctx.storage.kv.get<string[]>("had") ?? [];
+  }
+  /** The same with those of the game that is there now, for whoever leads it and wants others at random. Null: it is not theirs. */
+  async asked(token: unknown): Promise<string[] | null> {
+    return this.game && this.isHost(token) ? [...this.had, ...questionIds(this.game.state.slides)] : null;
+  }
+
   /** Another quiz for the people already here, once this one is over. */
   async change(token: unknown, quiz: Played): Promise<"missing" | "host" | "playing" | null> {
     if (this.keyOf(token)?.from) await this.takeEnded().catch(console.error);
@@ -273,15 +284,21 @@ export class GameRoom extends LiveObject<Env> {
     return null;
   }
 
+  /** For what a player says of the game at its end, which the next one may have taken the place of by now: what they played, and a key that only their phone can make again. Null: nobody who played here. Who only watched is not asked and may not write: they can join, leave and join again without end, as somebody new each time. */
+  async opinionOf(id: string, token: string): Promise<{ id: string; quizId: string; way: Way } | null> {
+    const from = this.seenBy(id, token).find((g) => g.shown >= 0 && !g.watched);
+    return from ? { id: this.mark(token, from.quizId, "opinion"), quizId: from.quizId, way: from.way ?? "online" } : null;
+  }
+
   /** The games in this room that the player was in: the one being played, then the one before it. `asked`: the last slide they could answer or saw the answer of. */
-  private seenBy(id: string, token: string): (Pick<After, "quizId" | "slides" | "shown" | "apart"> & { asked: number })[] {
+  private seenBy(id: string, token: string): (Pick<After, "quizId" | "way" | "slides" | "shown" | "apart"> & { asked: number; watched?: boolean })[] {
     const games = [];
     const player = this.game?.players.get(id);
     if (this.game && player && matches(token, player.secret)) {
       const { state } = this.game;
-      games.push({ ...state, apart: !this.game.led, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown });
+      games.push({ ...state, apart: !this.game.led, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown, watched: player.watches });
     }
-    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown });
+    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown, watched: this.after.watched?.includes(id) });
     return games;
   }
 
@@ -294,14 +311,16 @@ export class GameRoom extends LiveObject<Env> {
   private over(): After | null {
     const { state, players } = this.game!;
     if (!state.quizId || state.shown < 0 || !players.size) return this.after;
-    return { quizId: state.quizId, slides: state.slides, shown: state.shown, apart: !this.game!.led, secrets: Object.fromEntries([...players.values()].map((p) => [p.id, p.secret])) };
+    return { quizId: state.quizId, way: state.way, slides: state.slides, shown: state.shown, apart: !this.game!.led, secrets: Object.fromEntries([...players.values()].map((p) => [p.id, p.secret])), watched: [...players.values()].filter((p) => p.watches).map((p) => p.id) };
   }
 
   /** The same people play again, this quiz or another; what they saw in the last game can still be reported. */
   private playAgain(now: number, other?: Partial<Played>) {
     this.after = this.over();
     this.verse = null;
-    if (this.after) this.ctx.storage.kv.put("after", this.after);
+    const { kv } = this.ctx.storage;
+    if (this.after) kv.put("after", this.after);
+    kv.put("had", [...new Set([...this.had, ...questionIds(this.game!.state.slides)])].slice(-MOST_HAD));
     this.game!.again(now, other);
   }
 
@@ -311,9 +330,8 @@ export class GameRoom extends LiveObject<Env> {
     this.drawing = true;
     const { kv } = this.ctx.storage;
     let slides: Slide[] | undefined, ease: Played["ease"], files: Played["files"], warmUp: Played["warmUp"];
-    const now = this.game!.state.slides.flatMap((s) => (s.type === "question" && s.id ? [s.id] : []));
-    const before = kv.get<{ quizId: string; ids: string[] }>("drawn");
-    const had = [...new Set([...(before?.quizId === quizId ? before.ids : []), ...now])];
+    const now = questionIds(this.game!.state.slides);
+    const had = [...new Set([...this.had, ...now])];
     try {
       ({ slides, ease } = await drawFor(this.env.DB, drawOf(quizId) ?? { count: now.length, about: null }, { seen: had }));
       this.fits({ slides });
@@ -328,7 +346,7 @@ export class GameRoom extends LiveObject<Env> {
     if (game?.state.phase !== "podium" || game.state.quizId !== quizId) return; // meanwhile it ended, or another quiz was picked
     if (slides) {
       const again = slides.some((s) => s.type === "question" && had.includes(s.id!));
-      kv.put("drawn", { quizId, ids: again ? now : had });
+      if (again) kv.put("had", []); // there are no others left: all but the last ones may come again
       warmUp = game.state.warmUp && notAsked(game.state.warmUp, slides);
       this.keepQuiz({ slides, warmUp });
     }
@@ -722,7 +740,7 @@ export class GameRoom extends LiveObject<Env> {
   private allWatched(now: number): boolean {
     const { state, spread, players } = this.game!;
     if (state.phase !== "watch") return false;
-    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (spread || !this.screens) && !players.get(s.id)?.away));
+    const plays = [...this.seats.values()].filter((s) => s.role === "screen" || (s.id && (spread || !this.screens) && !players.get(s.id)?.away && !players.get(s.id)?.watches));
     if (!plays.length || plays.some((s) => s.watched !== state.since) || !this.game!.watched(now)) return false;
     this.changed(now);
     return true;
@@ -810,16 +828,17 @@ export class GameRoom extends LiveObject<Env> {
     return (this.mayLend ? this.lends : !this.hosts.size) && seat.id === this.first;
   }
 
-  /** The first player here: where nothing goes on until they press, one who has the game in front of them. */
+  /** The first player here: where nothing goes on until they press, one who has the game in front of them. Who only watches it leads when nobody else is there. */
   private get first(): string | undefined {
     const { players, waits } = this.game!, here = this.here();
-    let away: string | undefined;
+    let away: string | undefined, watches: string | undefined;
     for (const [id, p] of players) {
       if (!here.has(id)) continue;
-      if (!waits || !p.away) return id;
-      away ??= id;
+      if (p.watches) watches ??= id;
+      else if (!waits || !p.away) return id;
+      else away ??= id;
     }
-    return away;
+    return away ?? watches;
   }
 
   /** Where whoever leads takes each step, and has been gone or has looked at something else for a while, the first player here may press too, until they are back. */
@@ -1036,8 +1055,8 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private tally() {
-    const { players, answers } = this.game!;
-    for (const ws of this.big) send(ws, { t: "tally", players: players.size, answered: answers.size });
+    const { playing, answers } = this.game!;
+    for (const ws of this.big) send(ws, { t: "tally", players: playing, answered: answers.size });
   }
 
   private gather(now: number): boolean {

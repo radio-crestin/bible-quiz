@@ -28,7 +28,7 @@ export const TEAMS = {
   whichTeam: ["În ce echipă?", "To which team?"],
   movedYou: ["Gazda te-a mutat în echipa", "The host moved you to"],
   yourTeam: ["Echipa ta", "Your team"],
-  teamsNow: ["Echipele", "The teams"],
+  teamsNow: ["Echipe", "Teams"],
   noneInTeam: ["Nimeni încă", "Nobody yet"],
   teamWon: ["Echipa ta a câștigat!", "Your team won!"],
   teamTied: ["Egalitate pe primul loc!", "A tie for first place!"],
