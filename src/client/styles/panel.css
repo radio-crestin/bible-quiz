@@ -121,4 +121,4 @@ dialog:has(.correct) { width: min(760px, calc(100vw - 24px)); } .correct { displ
 .heeds { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: #fff0bf; color: #4a2f00; font-weight: 600; } .heeds .icon { flex: none; }
 /* On a narrow phone the tick alone says that all is saved. */
 @media (max-width: 379px) { .editor-top .status.saved { font-size: 0; } .editor-top .status.saved .icon { font-size: 1.3rem; } }
-@media (max-width: 430px) { .quiz-list .row { gap: 6px; } .quiz-list .row .round { width: 40px; height: 40px; } } /* all the buttons of a quiz in two rows, in Romanian too */
+@media (max-width: 759px) { .panel .make-ways .btn { flex: 1 1 270px; } .quiz-list .row { flex: 1 1 100%; justify-content: space-around; gap: 8px; } .quiz-list .row .btn { flex: 1 1 calc(50% - 4px); min-width: 0; padding-inline: .2em; gap: .4em; } .quiz-list .row > button.quiet { flex-basis: 100%; } } /* a quiz's buttons in the same three rows on every phone: play and change, share, and the four small ones */
