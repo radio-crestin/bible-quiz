@@ -1632,22 +1632,101 @@ describe("the page a game is hosted from", () => {
     await button(page, "End the game").click();
     await page.locator("dialog .btn.ruby").click(); // it asks first
     await dan.phase("podium");
+    await at(page, "/en/");
+    await page.goto(`${SITE}/en/host/${code}`); // and comes back to how it ended
     await button(page, "Play again").waitFor();
-    await panel.waitFor({ state: "detached" });
     await gear.click();
     await button(page, "New game, with other players").waitFor();
-    await button(page, "Close the game").click();
+    await button(page, "Leave").click();
     await at(page, "/en/");
-    await dan.until((s) => s.closed !== null);
+    expect([dan.closed, dan.view!.phase]).toEqual([null, "podium"]); // who looks at it still does
   }));
 
-  test("on another device of the host: a game started elsewhere comes on the first page by itself, whoever played goes to the controls once they just host, and their own song is stopped there too", () => visit(async (page) => {
+  for (const how of ["the arrow", "the browser's Back"] as const) test(`out of a game is the first page, by ${how}: alone, among friends and online, in the middle and at the end, as host and as player; and no step back leads into it again`, () => visit(async (page) => {
+    const arrow = how === "the arrow", bySite = new Person();
+    const back = async () => {
+      if (arrow) return page.locator("header .back").click();
+      await page.waitForFunction(() => history.state?.held > 0); // the page takes the step back for itself a moment after it is drawn
+      await page.goBack();
+    };
+    const inWindow = (what: ReturnType<Page["locator"]>) => what.dispatchEvent("click"); // this browser knows no layers: a real press would meet what lies under the window
+    /** They go out; then a step back. */
+    const home = async (code: string) => {
+      await at(page, "/en/");
+      expect(await page.locator("dialog").count()).toBe(0);
+      await page.goBack();
+      await page.waitForLoadState();
+      expect(new URL(page.url()).pathname).not.toContain(code);
+    };
+    const leave = async (code: string) => (await back(), await inWindow(button(page, "Leave")), await home(code));
+    const opens = async (path: string, code?: string, pass?: object) => {
+      await page.goto(`${SITE}/en/quizzes`);
+      if (pass) await page.evaluate(([code, pass]) => localStorage.setItem(`bq:host:${code}`, pass!), [code!, JSON.stringify({ quizId: READY, at: Date.now(), ...pass })]);
+      await page.goto(`${SITE}/en/${path}`);
+    };
+    const game = async (more: object = {}) => (await bySite.send("POST", "/api/games", { quizId: READY, ...more })).body as { code: string; token: string };
+    const playing = page.locator(".play-top.on");
+
+    const alone = await game({ alone: true });
+    await opens(alone.code, alone.code, { token: alone.token, plays: true, alone: true });
+    await playing.waitFor();
+    await leave(alone.code);
+
+    // As a player: in the lobby, in the middle, and at the end.
+    const hall = await game(), boss = await Seat.open(hall.code, { role: "host", token: hall.token });
+    await opens(hall.code);
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    await page.locator("#name").waitFor({ state: "detached" });
+    await back();
+    await home(hall.code);
+    await opens(hall.code);
+    await page.fill("#name", "Ana"); // whoever left before the start has given up their place
+    await goIn(page);
+    await boss.until((s) => s.view!.players > 0);
+    boss.next();
+    await playing.waitFor();
+    await leave(hall.code);
+    await opens(hall.code);
+    await playing.waitFor();
+    boss.say({ t: "end" });
+    await playing.waitFor({ state: "detached" });
+    await back();
+    await home(hall.code);
+
+    // As whoever opened it and plays too: they end it, and the others see how.
+    const friends = await game({ friends: true });
+    await opens(friends.code, friends.code, { token: friends.token, plays: true });
+    await page.fill("#name", "Ana");
+    await goIn(page);
+    const dan = await Seat.player(friends.code, { name: "Dan" });
+    await button(page, "Start the game").click();
+    await dan.until((s) => s.view!.phase !== "lobby");
+    await button(page, "Game settings").click();
+    await inWindow(button(page, "End the game"));
+    await inWindow(page.locator("dialog .btn.ruby"));
+    await dan.phase("podium");
+    await home(friends.code);
+    await opens(friends.code);
+    await button(page, "Play again").waitFor();
+    await (arrow ? button(page, "Home").click() : back());
+    await home(friends.code);
+    expect([dan.closed, dan.view!.phase]).toEqual([null, "podium"]);
+
+    await online(page);
+    const code = new URL(page.url()).pathname.slice(-6), eva = await Seat.player(code, { name: "Eva" });
+    await button(page, "Let's start sooner").click();
+    eva.say({ t: "ready" });
+    await playing.waitFor();
+    await leave(code);
+  }), 60_000);
+
+  test("on another device of the host: whoever played goes to the controls once they just host, and their own song is stopped there too", () => visit(async (page) => {
     const email = `ana-${crypto.randomUUID()}@example.com`, ana = await Person.signedUp("ana", email);
     await page.goto(`${SITE}/en/`);
     expect(await page.evaluate((email) => fetch("/api/auth/sign-in/email", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "o-parola-buna" }) }).then((r) => r.status), email)).toBe(200);
     await page.goto(`${SITE}/en/`);
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: READY, friends: true })).body;
-    await page.locator(`.my-games a[href$="${code}"]`).waitFor({ timeout: 13_000 });
     // They play on this device.
     await page.evaluate(async ([code, quizId]) => {
       const { token } = await (await fetch(`/api/games/${code}/host`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json();
@@ -1677,6 +1756,38 @@ describe("the page a game is hosted from", () => {
     await wall.until((s) => s.view!.music!.choice === "none");
     other.say({ t: "end" });
   }), 40_000);
+
+  test("a game left in the middle is not on the first page; its address leads back into it, and once it is over says so and offers a new one", () => visit(async (page) => {
+    await page.goto(`${SITE}/en/`);
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, alone: true })).body;
+    await page.evaluate(([code, token, quizId]) => localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId, plays: true, alone: true, at: Date.now() })), [code, token, READY]);
+    await page.goto(`${SITE}/en/${code}`);
+    await page.locator(".play-top.on").waitFor();
+    await page.goto(`${SITE}/en/`);
+    await page.getByRole("link", { name: "Start a game" }).waitFor();
+    await page.waitForLoadState("networkidle");
+    expect(await page.locator(`a[href*="${code}"]`).count()).toBe(0);
+    await page.goto(`${SITE}/en/${code}`);
+    await page.locator(".play-top.on").waitFor();
+
+    const hall = (await new Person().send("POST", "/api/games", { quizId: READY })).body, boss = await Seat.open(hall.code, { role: "host", token: hall.token });
+    // Its code leads back too, as the app has no line for an address: whoever runs it from here to its controls.
+    await page.evaluate(([code, token, quizId]) => localStorage.setItem(`bq:host:${code}`, JSON.stringify({ token, quizId, plays: false, at: Date.now() })), [hall.code, hall.token, READY]);
+    for (const [typed, path] of [[code, code], [hall.code, `host/${hall.code}`]]) {
+      await page.goto(`${SITE}/en/`);
+      await button(page, "I have a code").click();
+      await page.fill("#code", typed!);
+      await at(page, `/en/${path}`);
+    }
+    boss.say({ t: "end" });
+    await boss.until((s) => s.closed !== null);
+    for (const path of [hall.code, `host/${hall.code}`]) {
+      await page.goto(`${SITE}/en/${path}`);
+      await page.getByRole("heading", { name: "This game is over" }).waitFor();
+      await page.getByText("A game lasts one hour at most.").waitFor();
+      expect(await page.getByRole("link", { name: "Start a new game" }).getAttribute("href")).toBe("/en/play");
+    }
+  }));
 
   test("at the end the host presses what a player suggested, and everyone goes on to it", () => visit(async (page) => {
     const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;

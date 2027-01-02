@@ -1,6 +1,7 @@
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { call, wordsOf } from "./api";
+import { passOf } from "./live";
 import { go, hold } from "./route";
 import { Icon } from "./ui";
 import { t } from "./words";
@@ -28,7 +29,8 @@ function CodeWindow({ onClose }: { onClose: () => void }) {
     try {
       await call("GET", `/api/games/${digits}`);
       box.current?.close();
-      return go(`/${digits}`);
+      const host = passOf(digits, "host");
+      return go(host && !host.plays ? `/host/${digits}` : `/${digits}`); // whoever runs the game from here goes back to its controls
     } catch (e) {
       setFailed((e as { fault?: string }).fault === "missing" ? t.noGame : wordsOf(e));
       input.current?.select();
