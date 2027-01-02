@@ -41,7 +41,7 @@ export function InstallButton() {
   if (!event && !byHand && !open) return null;
   return (
     <>
-      <button type="button" class="btn quiet get-app" onClick={() => setOpen(true)}><img src="/icon.svg" alt="" width="48" height="48" /><span>{t.install}<small>{t.installShort}</small></span></button>
+      <button type="button" class="link get-app" title={t.install} onClick={() => setOpen(true)}>{t.footInstall}</button>
       {open && <InstallDialog onClose={() => setOpen(false)} />}
     </>
   );
