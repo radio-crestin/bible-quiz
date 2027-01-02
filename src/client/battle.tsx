@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { type BattleView, COUNTRIES, type Country, FREE, type Land, type News } from "../shared/battle";
+import { signed, unsigned } from "../shared/names";
 import type { ToServer, View } from "../shared/protocol";
 import type { Team } from "../shared/teams";
 import { pick as inLang, plain } from "../shared/text";
@@ -12,7 +13,7 @@ import { serverNow, useLeft } from "./live";
 import { ringsOf } from "./outline";
 import { teamLook, teamName } from "./teams";
 import { CHIP, DUST, FOOT, PLACES, Towers, WIDE, rimOf, towerOf } from "./towers";
-import { Dialog, Icon, TimeBar, useCount } from "./ui";
+import { Dialog, Icon, TimeBar, signs, useCount } from "./ui";
 import { counted, lang, num, t } from "./words";
 import { BATTLE } from "./words-battle";
 import { fill } from "./words-look";
@@ -155,10 +156,8 @@ function attackOn({ regions }: Shapes, land: Land, from: number, to: number) {
   return [<path key="way-edge" class="way-edge" d={d} pathLength={1} />, <path key="way" class={`way ${side}`} d={d} pathLength={1} />, <path key="tip" class={`tip ${side}`} d={`M${tip[0]} ${tip[1]}L${wing(0.55)}L${wing(-0.55)}Z`} />];
 }
 
-/** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". */
-export const sideName = (view: View, n: number, me?: Me | null) => (me && (!me.name || !view.teamNames?.[n]) && view.battle?.alone && me.team === n ? t.you : teamName(view, n));
-/** A robot has its sign wherever it is named. */
-const isBot = (view: View, n: number) => Boolean(view.battle!.robots?.includes(n));
+/** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". A robot's name has its sign, which `signs` draws. */
+export const sideName = (view: View, n: number, me?: Me | null) => (me && (!me.name || !view.teamNames?.[n]) && view.battle?.alone && me.team === n ? t.you : view.battle?.robots?.includes(n) ? signed(teamName(view, n)) : teamName(view, n));
 /** Who has the most points now, or nobody, where two have as many. */
 function leaderOf(view: View): number | undefined {
   const [first, second] = view.teams!.toSorted((a, b) => b.score - a.score);
@@ -171,7 +170,7 @@ export function Sides({ view, me }: { view: View; me?: Me | null }) {
   const now = pick?.side ?? (fight?.from !== undefined ? fight.from : turns?.all[turns.round]?.[turns.turn]), mark = view.phase === "map" && now !== undefined && !(fight && fight.from === undefined);
   return (
     <div class="standing-now">
-    <div class="shares" role="img" aria-label={`${t.shares}: ${sides.map((team) => `${sideName(view, team.n, me)} ${num(team.score)}`).join(", ")}`}>{sides.filter((team) => team.score > 0).map((team) => <i key={team.n} class={teamLook(team.n)} style={{ flexGrow: team.score }} />)}</div>
+    <div class="shares" role="img" aria-label={`${t.shares}: ${sides.map((team) => `${unsigned(sideName(view, team.n, me))} ${num(team.score)}`).join(", ")}`}>{sides.filter((team) => team.score > 0).map((team) => <i key={team.n} class={teamLook(team.n)} style={{ flexGrow: team.score }} />)}</div>
     <ol class={`sides of-${sides.length}`}>
       {sides.map((team) => <SideCard key={team.n} view={view} team={team} me={me} out={out.includes(team.n)} leads={leader === team.n} turn={mark && now === team.n} towers={land!.bases.includes(team.n) ? land!.towers[team.n]! : undefined} />)}
     </ol>
@@ -184,7 +183,7 @@ function SideCard({ view, team: { n, score, size, gained }, me, out, leads, turn
     <li class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${turn ? "turn-now" : ""} ${out ? "is-out" : ""}`} aria-current={me?.team === n || undefined}>
       {leads && <span class="leads"><Icon name="crown" /><span class="spoken">{t.leads}</span></span>}
       <b>{num(shown)}</b>
-      <span><strong>{isBot(view, n) && <Icon name="robot" />}<span>{sideName(view, n, me)}</span></strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
+      <span><strong>{signs(sideName(view, n, me))}</strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
       {out ? <small class="fell">{t.hasFallen}</small> : towers !== undefined && <Towers left={towers} label={`${t.theTowers}: ${towers}`} />}
       {gained !== 0 && view.phase === "map" && <em key={view.since} class={`gain ${gained < 0 ? "loss" : ""}`}>{gained > 0 ? "+" : "−"}{num(Math.abs(gained))}</em>}
     </li>
@@ -272,7 +271,7 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
   const { title, hint } = mapSays(view, shapes, me), [news] = battle.news ?? [], bad = news && news.of === me.team && news.side !== me.team && ["attack", "took", "tower", "fell"].includes(news.what), good = news && news.side === me.team && ["took", "won", "held", "tower", "fell", "rebuilt", "decided"].includes(news.what) && (news.what !== "held" || view.teams!.some((team) => team.n === me.team && team.gained));
   return (
     <main class={`map-scene ${chooses ? "my-turn" : bad ? "under-attack" : good ? "good-news" : ""}`}>
-      <div class={`map-says ${bad ? teamLook(news!.side!) : ""}`} role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>
+      <div class={`map-says ${bad ? teamLook(news!.side!) : ""}`} role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{signs(title)}</h1>{hint && <p>{signs(hint)}</p>}</div>
       <div class="map-time">{chooses ? <TimeBar way="goes" since={pick!.since} until={pick!.until}><b class={left <= 3 ? "beat" : ""}>{left}</b></TimeBar> : <Turns view={view} />}</div>
       <LandMap shapes={shapes} battle={battle} mine={mine} label={t.mapOf} onTake={chooses ? take : undefined} />
       <Sides view={view} me={me} />
@@ -304,7 +303,7 @@ export function FightBar({ view, me, told }: { view: View; me?: Me | null; told:
     const size = view.teams!.find((team) => team.n === n)?.size ?? 1;
     return (
       <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how && (!how.right || result.some((some) => some.won)) ? "beaten" : ""} ${quick ? "quick" : ""}`}>
-        {isBot(view, n) && <Icon name="robot" />}<strong>{sideName(view, n, me)}</strong>
+        <strong>{signs(sideName(view, n, me))}</strong>
         {base && n === to && <Towers left={land.towers[n]!} label={`${t.theTowers}: ${land.towers[n]}`} />}
         {quick && <i class="pop ready"><Icon name="check" /><span class="spoken">{t.hasAnswered}</span></i>}
         {how && (number ? <b class="pop">{how.said === undefined ? "–" : answerSaid("number", { ro: how.said, en: how.said }, lang.value)}{how.ms !== undefined && <small>{seconds(how.ms)}</small>}</b>

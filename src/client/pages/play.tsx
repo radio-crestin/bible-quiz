@@ -18,7 +18,7 @@ import { Score } from "../score";
 import { address, back, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
-import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
+import { Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, signs, sizeOf } from "../ui";
 import { Walls } from "../walls";
 import { WarmUp, useWarmUp } from "../warm-up";
 import { t } from "../words";
@@ -167,7 +167,7 @@ const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button ty
 /** Over a question of a battle, who answers it; and with the answer, how they did. */
 const Fighting = ({ view, me }: { view: View; me: NonNullable<View["me"]> }) => <FightBar view={view} me={me} told={useTold(view)} />;
 /** And what that does to the map, which comes next. */
-const Outcome = ({ says }: { says: string }) => (says ? <p class="standing outcome pop"><b>{says}</b></p> : <></>);
+const Outcome = ({ says }: { says: string }) => (says ? <p class="standing outcome pop"><b>{signs(says)}</b></p> : <></>);
 
 /** What stands beside the answer: the own place, or the team's; and the leaderboard, when it is time for it. */
 function scores(view: View, me: NonNullable<View["me"]>) {

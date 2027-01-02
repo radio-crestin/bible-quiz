@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { USUAL_POINTS, WORDY } from "../shared/limits";
+import { signed } from "../shared/names";
 import { type Some, type View, isRobot, isSolo } from "../shared/protocol";
 import { BOARD_AFTER_MS } from "../shared/score";
 import { type Text, pick as inLang } from "../shared/text";
@@ -16,7 +17,7 @@ import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
 import { LOOKS, Sent, Told, Write, kindsOf } from "./typed";
-import { AwayNow, Dialog, Icon, Loading, Medal, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
+import { AwayNow, Dialog, Icon, Loading, Medal, RobotSign, signs, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
 import { behind, counted, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
@@ -71,7 +72,7 @@ function WhoChose({ view, me, chosen, say, left, onClose }: { view: View; me: Me
   useEffect(() => say({ t: "whoChose" }), [view.phase, view.players, !told]); // somebody was taken out meanwhile
   const people = ({ names, more, unnamed }: Some) => (names.length + more + unnamed ? (
     <ul>
-      {names.map((p) => <li key={p.id} class={p.id === me.id ? "me" : ""}>{isRobot(p) && <Icon name="robot" />}{p.name}</li>)}
+      {names.map((p) => <li key={p.id} class={p.id === me.id ? "me" : ""}>{isRobot(p) && <RobotSign />}{p.name}</li>)}
       {more > 0 && <li>+{num(more)}</li>}
       {unnamed > 0 && <li>+{counted(unnamed, "unnamed")}</li>}
     </ul>
@@ -219,7 +220,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{behind(result!.behind.name, result!.behind.gap)}</span>}</p>)}
+            {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{signs(behind(result!.behind.robot ? signed(result!.behind.name) : result!.behind.name, result!.behind.gap))}</span>}</p>)}
           </div>
           {graphed && <button type="button" class="graph-sheet" aria-label={slide.typed ? t.whoKnew : t.whoChose} onClick={look}><Graph counts={graphed} typed={slide.typed} correct={slide.correct!} mine={mine ?? undefined} people={under} me={me.id} /></button>}
         </>) : (
@@ -276,7 +277,7 @@ export function Finish({ view, me, won, says, alone, picture, facts, children }:
     <main class="finish">
       <canvas ref={canvas} class="sky" />
       {!view.teams && !alone && me.score > 0 && <span class="medal-big pop"><span class="spoken">{t.finalPlace}: </span><Medal place={me.rank} /></span>}
-      <h1 class="pop">{won ?? says ?? (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
+      <h1 class="pop">{won || says ? signs((won ?? says)!) : (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
       {picture}
       {facts ?? <dl class="facts"><div class="pop"><dd>{num(points)}</dd><dt>{unit(me.score, "point")}</dt></div><div class="pop"><dd>{fill(t.placeOf, { n: me.hits, all: view.questions })}</dd><dt>{t.hitsRight}</dt></div></dl>}
       {children}

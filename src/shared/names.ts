@@ -18,8 +18,8 @@ export function nameOf(typed: unknown): string | null {
 /** Two names that look alike in a list count as one. */
 export const sameName = (a: string, b: string) => small(a) === small(b);
 export const small = (name: string) => name.toLowerCase();
-/** Only the site's own players are called this: see src/worker/robots.ts. */
-export const likeRobot = (name: string) => /^robot\s*\d*$/i.test(name);
+/** Only the site's own players are robots (src/worker/robots.ts): no person says of themselves that they are one, with the word or its sign. */
+export const likeRobot = (name: string) => /^\P{L}*robot(?!\p{L})|🤖/iu.test(name);
 
 /** Animals and things of the Bible, never its people: a joke is on none of them. Each brings its own gender in Romanian, so nobody is asked for theirs. */
 export const THINGS: [ro: string, kind: "m" | "f", en: string][] = [
@@ -51,3 +51,18 @@ export function funnyName(lang: Lang, not = ""): string {
     if (name.length <= NAME_MOST && !sameName(name, not)) return name;
   }
 }
+
+/** What robots are called: everyday first names, and none of a well-known person of the Bible. The pages put the sign of a robot right beside each. */
+export const ROBOTS: Record<Lang, string[]> = {
+  ro: ["Adrian", "Aurel", "Cristian", "Emil", "Horia", "Liviu", "Marius", "Mircea", "Octavian", "Radu", "Sorin", "Victor", "Alina", "Carmen", "Corina", "Diana", "Elena", "Irina", "Laura", "Mirela", "Monica", "Roxana", "Silvia", "Simona"],
+  en: ["Albert", "Arthur", "Charles", "Edward", "Frank", "George", "Henry", "Oliver", "Robert", "Walter", "William", "Victor", "Alice", "Charlotte", "Clara", "Eleanor", "Emma", "Florence", "Grace", "Helen", "Laura", "Margaret", "Rose", "Victoria"],
+};
+export const robotName = (lang: Lang) => oneOf(ROBOTS[lang]);
+
+/** Put around a robot's name in a sentence, where the pages then draw the sign of one. Nobody can type it: nameOf takes it out. */
+const SIGNED = "\u2063";
+export const signed = (name: string) => `${SIGNED}${name}${SIGNED}`;
+/** The same sentence where nothing can be drawn in it, as in what a screen reader is told. */
+export const unsigned = (text: string) => text.replaceAll(SIGNED, "");
+/** A sentence in parts: every second one is a robot's name. */
+export const partsOfSigned = (text: string) => text.split(SIGNED);

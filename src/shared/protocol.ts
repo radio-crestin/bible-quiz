@@ -50,7 +50,7 @@ export interface SlideView {
 }
 
 /** `close`: a number near the right one, which earns a part of the points. */
-export interface Result { right: boolean; close?: boolean; answered: boolean; points: number; /** In a battle: the question was for others. */ watched?: true; streak: number; behind: { name: string; gap: number } | null }
+export interface Result { right: boolean; close?: boolean; answered: boolean; points: number; /** In a battle: the question was for others. */ watched?: true; streak: number; behind: { name: string; gap: number; robot?: true } | null }
 
 /** Who looks at something else now, or has lost the line, while the game goes on: the last few by name, and how many there are besides. */
 export interface Paused { names: { id: string; name: string }[]; more: number }

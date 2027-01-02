@@ -881,10 +881,10 @@ test.concurrent("the page's tools for assistants do the same as the panel", asyn
 
 describe("a whole hall behind one address", () => {
   test("its pages ask for everything by the site's own way, which Cloudflare's limit on /api/ does not count", async () => {
-    // Only `call` and `useLive` ask, and both by that way. The file of someone's own data is a link that one person presses.
+    // Only `call` and `useLive` ask, and both by that way. The file of someone's own data is a link that one person presses. An address counts under any attribute's name: a component may take its link as `to`.
     const asks: string[] = [];
     for (const file of new Bun.Glob("src/client/**/*.{ts,tsx}").scanSync())
-      for (const [line] of (await Bun.file(file).text()).matchAll(/^.*(\bfetch\(|new WebSocket\(|sendBeacon\(|new EventSource\(|(href|action|src)=[{"`]+\/(api|-)\/).*$/gm)) asks.push(`${file.replace("src/client/", "")}: ${line.trim()}`);
+      for (const [line] of (await Bun.file(file).text()).matchAll(/^.*(\bfetch\(|new WebSocket\(|sendBeacon\(|new EventSource\(|[\w-]+=[{"`]+\/(api|-)\/).*$/gm)) asks.push(`${file.replace("src/client/", "")}: ${line.trim()}`);
     expect(asks.filter((line) => !/ownWay\(|fetch\((SOUNDS\[|"\/")/.test(line))).toEqual([expect.stringMatching(/^pages\/me\.tsx: .*\/api\/me\/data/)]);
     expect(["/api/site", "/api/games/123456/ws", "/x/api/site"].map(ownWay)).toEqual(["/-/site", "/-/games/123456/ws", "/x/api/site"]);
   });

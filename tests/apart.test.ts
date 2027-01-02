@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { THINGS } from "../src/shared/names";
+import { ROBOTS, THINGS, likeRobot, nameOf, partsOfSigned, signed } from "../src/shared/names";
 import { type Way, isRobot } from "../src/shared/protocol";
 import type { Slide } from "../src/shared/quiz";
 import { BOARD_AFTER_MS, sameChoice } from "../src/shared/score";
@@ -156,11 +156,30 @@ describe("robots", () => {
     expect(rarest()).toBeGreaterThan(5);
   });
 
-  test("are called as the site calls people, in a language that their players read, and as nobody who is there", () => {
-    const ro = someRobots(4), en = someRobots(4, ["en"]), both = someRobots(4, ["en", "ro"]), is = (lang: "ro" | "en") => ({ name }: { name: string }) => THINGS.some(([thing, , other]) => (lang === "ro" ? name.startsWith(`${thing} `) : name.endsWith(` ${other}`)));
-    expect([ro.every(is("ro")), en.every(is("en")), both.every(is("ro"))]).toEqual([true, true, true]);
-    for (let i = 0; i < 50; i++) expect(someRobots(4, undefined, (name) => name.startsWith("C")).some(({ name }) => name.startsWith("C"))).toBe(false);
-    expect(ro.every(isRobot)).toBe(true); // the pages put the sign of a robot beside these
+  test("have a first name that their players' language has, and none that is taken; no person says that they are a robot", () => {
+    const is = (lang: "ro" | "en") => ({ name }: { name: string }) => ROBOTS[lang].includes(name);
+    for (let i = 0; i < 50; i++) {
+      const ro = someRobots(4), en = someRobots(4, ["en"]), both = someRobots(4, ["en", "ro"]);
+      expect([ro.every(is("ro")), en.every(is("en")), both.every(is("ro"))]).toEqual([true, true, true]);
+      expect(ro.every(isRobot)).toBe(true); // the pages put the sign of a robot beside these
+      expect(someRobots(4, undefined, (name) => name.startsWith("C")).some(({ name }) => name.startsWith("C"))).toBe(false);
+    }
+    const names = [...ROBOTS.ro, ...ROBOTS.en], funny = new Set(THINGS.flatMap(([ro, , en]) => [ro, en]));
+    expect(names.filter((name) => nameOf(name) !== name || likeRobot(name) || funny.has(name))).toEqual([]); // a person may be called so too
+    expect(nameOf(signed("Ana"))).toBe("Ana"); // and cannot type what brings the sign
+    expect(partsOfSigned(`1 point behind ${signed("Ana")}!`)).toEqual(["1 point behind ", "Ana", "!"]);
+  });
+
+  test("give their name to a person who is called the same, who is never refused for it", () => {
+    for (let i = 0; i < 40; i++) {
+      const game = make("online"), here = join(game, ["ana"], 1000);
+      game.gather(here, 1000 + WAIT_MS - SOON_MS);
+      const [robot, second] = robots(game), had = robot!.name;
+      expect(typeof game.join("same", had.toUpperCase(), "h", here, 0)).toBe("object");
+      expect(game.rename("ana", second!.name)).toBe(true);
+      const names = [...game.players.values()].map((p) => p.name.toLowerCase());
+      expect([new Set(names).size, game.players.get("same")!.name]).toEqual([names.length, had.toUpperCase()]);
+    }
   });
 
   test("are two to four, each with another name", () => {

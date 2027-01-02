@@ -20,7 +20,7 @@ import { Walls } from "../walls";
 import { SoundButton } from "./music";
 import { useStore } from "../store";
 import { RightOne } from "../typed";
-import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
+import { AwayNow, Back, Icon, IsAway, LanguageButton, LinkLost, Loading, Medal, Notice, QR, signs, Tile, TimeBar, Words, joinAddress, sizeOf, spaced, useCount, useMoment, useWait } from "../ui";
 import { pick } from "../../shared/text";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
@@ -446,7 +446,7 @@ function WallMap({ view }: { view: View }) {
   return (
     <div class="scene wall-map">
       <div class="scene-in">
-        <header><h1 key={title} class={title.length > 60 ? "long" : ""}>{title}</h1><p>{hint}</p></header>
+        <header><h1 key={title} class={title.length > 60 ? "long" : ""}>{signs(title)}</h1><p>{hint && signs(hint)}</p></header>
         <LandMap shapes={shapes} battle={battle} label={t.mapOf} />
         <div class="wall-sides"><Turns view={view} /><Sides view={view} /></div>
       </div>
@@ -469,7 +469,7 @@ function MapPodium({ view }: { view: View }) {
   return (
     <div class="scene wall-map ended">
       <canvas ref={canvas} class="sky" />
-      <div class="scene-in"><header><h1 class="pop">{mapWon(view).title}</h1></header><MapEnd view={view} /></div>
+      <div class="scene-in"><header><h1 class="pop">{signs(mapWon(view).title)}</h1></header><MapEnd view={view} /></div>
       <WallSuggestions view={view} />
     </div>
   );
