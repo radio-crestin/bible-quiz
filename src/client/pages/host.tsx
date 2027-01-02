@@ -28,7 +28,7 @@ import { TeamChoice, TeamList, TeamPeople } from "../teams";
 import { MusicButton, MusicStop, OwnSound, SoundWaits } from "./music";
 import { WarmAll } from "../warm-up";
 import { HowMany, RightOne } from "../typed";
-import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
+import { Ask, Dialog, Icon, LeaderboardEvery, LinkLost, Loading, Medal, Notice, PlayOrHost, QR, signs, Switch, Tile, TopBar, Words, joinAddress, spaced } from "../ui";
 import { counted, lang, num, t, worth } from "../words";
 import { fill } from "../words-look";
 
@@ -96,7 +96,7 @@ export function Host({ code }: { code: string }) {
           : view.phase === "podium" ? <>
             <div class="card host-card">
               <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
-              {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{mapWon(view).title}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+              {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{signs(mapWon(view).title)}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
               <div class="row">
                 <button type="button" class="btn" onClick={() => game.say({ t: "again" })}><Icon name="play" />{t.playAgain}</button>
                 <button type="button" class="btn quiet" onClick={() => setPicking(true)}>{t.pickAnother}</button>
@@ -353,7 +353,7 @@ function ScreenButton({ view, code, hint = t.wallHint }: { view: View; code: str
 /** The map of a battle, as the players see it. */
 function HostMap({ view }: { view: View }) {
   const { country, land, took, pick } = view.battle!, shapes = useShapes(country), { title, hint } = mapSays(view, shapes);
-  return <div class="card host-card host-map"><h1>{title}</h1>{hint && <p>{hint}</p>}<LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} /><Sides view={view} /></div>;
+  return <div class="card host-card host-map"><h1>{signs(title)}</h1>{hint && <p>{hint}</p>}<LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} /><Sides view={view} /></div>;
 }
 
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */

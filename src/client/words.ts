@@ -112,6 +112,7 @@ const WORDS = {
   // Player
   yourName: ["Numele tău în joc", "Your name in the game"],
   nameHint: ["Scrie un nume", "Type a name"],
+  robot: ["Robot", "Robot"],
   funnyName: ["Nume amuzant", "Funny name"],
   nameTaken: ["Cineva din joc are deja numele acesta. Alege altul.", "Someone in the game has this name already. Pick another."],
   letsGo: ["Gata, intru!", "I'm in!"],

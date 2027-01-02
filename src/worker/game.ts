@@ -210,7 +210,7 @@ export class Game {
     battle.dealt = true;
     this.regroup(null);
     if (sides === people.length) {
-      if (sides === 1) for (const robot of someRobots(2, this.langs)) people.push(this.seat({ ...robot, came: now, hidden: false }));
+      if (sides === 1) for (const robot of someRobots(2, this.langs, (name) => this.hasName(name))) people.push(this.seat({ ...robot, came: now, hidden: false }));
       this.regroup(Teams.dealt(people.length));
       people.forEach((p, side) => (p.team = side));
       battle.heads = people.map(shownName);
@@ -317,9 +317,10 @@ export class Game {
 
   /** The players' names in small letters: made anew for each of them whenever somebody joins, they would take most of the time of a full room's rush. */
   private readonly small = new WeakMap<Player, string>();
-  hasName(name: string): boolean {
+  hasName(name: string, robots = true): boolean {
     const asked = small(name);
     for (const p of this.players.values()) {
+      if (!robots && p.robot !== undefined) continue;
       let known = this.small.get(p);
       if (known === undefined) this.small.set(p, (known = small(p.name)));
       if (known === asked) return true;
@@ -327,11 +328,21 @@ export class Game {
     return false;
   }
 
+  /** People come before robots: one that is called as somebody who is here now gets another name. */
+  private giveWay(name: string) {
+    const robot = [...this.players.values()].find((p) => p.robot !== undefined && sameName(p.name, name));
+    if (!robot) return;
+    const { heads } = this.state.battle ?? {}, other = someRobots(1, this.langs, (name) => this.hasName(name))[0]!.name;
+    if (heads && robot.team !== undefined && heads[robot.team] === robot.name) heads[robot.team] = other;
+    robot.name = other;
+    this.small.delete(robot);
+  }
+
   /** `name` is as nameOf (names.ts) gives it. `here`: who is connected now. In a full room, someone gone for a while without a point gives their place away. */
   join(id: string, name: string, secret: string, here: ReadonlySet<string>, now: number, account?: string, shown = account !== undefined, rated = account, guest?: string): Player | "taken" | "full" | "started" {
     const online = this.state.way === "online";
     if (online && this.state.phase !== "lobby") return "started";
-    if (likeRobot(name) || this.hasName(name)) return "taken";
+    if (likeRobot(name) || this.hasName(name, false)) return "taken";
     if (this.players.size >= MAX_IN[this.state.way]) {
       const left = [...this.players.values()].find((p) => !here.has(p.id) && now - p.left > KEPT_MS && !p.score && !this.answers.has(p.id));
       if (!left) return "full";
@@ -349,6 +360,7 @@ export class Game {
     // Where players make their own teams, whoever comes before the start chooses; later there is no time to.
     if (teams && !instead && !(teams.own && phase === "lobby")) this.teams!.place(player);
     if (battle?.heads && player.team !== undefined && ![...this.players.values()].some((p) => p.team === player.team)) battle.heads[player.team] = shownName(player); // nobody was in that side any more
+    if (player.robot === undefined) this.giveWay(player.name);
     this.players.set(player.id, player);
     this.rank();
     player.before = player.rank;
@@ -484,7 +496,8 @@ export class Game {
   /** Before an online game: the others see them from now on, under this name, which they wrote beside those words. False: somebody has it. */
   rename(id: string, name: string): boolean {
     const player = this.players.get(id)!;
-    if (!sameName(player.name, name) && (likeRobot(name) || this.hasName(name))) return false;
+    if (!sameName(player.name, name) && (likeRobot(name) || this.hasName(name, false))) return false;
+    this.giveWay(name);
     Object.assign(player, { name, hidden: false });
     this.small.delete(player);
     return true;
@@ -737,7 +750,7 @@ export class Game {
     const order = this.rank();
     order.forEach((p, i) => {
       const above = order.slice(0, i).findLast((o) => o.score > p.score && !o.hidden);
-      if (p.result) p.result.behind = above ? { name: above.name, gap: above.score - p.score } : null;
+      if (p.result) p.result.behind = above ? { name: above.name, gap: above.score - p.score, ...(above.robot !== undefined && { robot: true }) } : null;
     });
   }
 

@@ -3,8 +3,8 @@ import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
 import { pageOf } from "../shared/address";
-import { NAME_MOST, funnyName } from "../shared/names";
-import type { View } from "../shared/protocol";
+import { NAME_MOST, funnyName, partsOfSigned, signed } from "../shared/names";
+import { type View, isRobot } from "../shared/protocol";
 import { LEAD_MS, leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
@@ -19,7 +19,15 @@ import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./wor
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
-export const Icon = ({ name, look = "" }: { name: IconName; look?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+export const Icon = ({ name, look = "", label }: { name: IconName; look?: string; label?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" })}><path d={ICONS[name]} /></svg>;
+export const RobotSign = () => <Icon name="robot" label={t.robot} />;
+/**
+ * A sentence as it is, with the sign of a robot right beside each robot's name in it (`signed` in shared/names.ts). No component of its own:
+ * the app draws words only where the element around them sees them.
+ */
+export const signs = (text: string) => partsOfSigned(text).map((part, i) => (i % 2 ? <span key={i} class="signed"><RobotSign />{part}</span> : part));
+/** A player's name, and whether it is a robot's. */
+export const called = ({ id, name }: { id: string; name: string }) => signs(isRobot({ id }) ? signed(name) : name);
 
 /** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
