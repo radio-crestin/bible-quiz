@@ -4,7 +4,7 @@ import type { Country } from "../shared/battle";
 import { EVERY, common } from "../shared/parts";
 import type { Way } from "../shared/protocol";
 import { type Draw, drawName, drawOf } from "../shared/random";
-import { LEVELS, shared } from "../shared/ranks";
+import { LEVELS, commonLevels } from "../shared/ranks";
 import type { OpenLobby } from "../shared/results";
 import { notAsked } from "../shared/warm-up";
 import type { Played } from "./game";
@@ -65,7 +65,7 @@ export class Online extends LiveObject<Env> {
     for (const lobby of same.filter(company)) if (await this.goes(lobby, own)) return lobby;
     // Nobody waits for the same: with whoever has the most in common. An empty lobby is no company.
     const near = mine ? open.flatMap((lobby) => {
-      const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [], levels = shared(hard, its?.levels ?? LEVELS);
+      const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [], levels = commonLevels(hard, its?.levels ?? LEVELS);
       return both.length && levels.length ? [{ lobby, both, levels, name: drawName({ count: its!.count, about: null, parts: both, levels }) }] : [];
     }).sort((a, b) => b.both.length - a.both.length || b.levels.length - a.levels.length || b.lobby.waiting - a.lobby.waiting) : [];
     for (const { lobby, name } of near) {

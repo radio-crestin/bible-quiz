@@ -4,7 +4,7 @@ import type { Text } from "./text";
 /** How hard we think a question is: 1 easy, 2 medium, 3 hard. */
 export type Level = 1 | 2 | 3;
 export const LEVELS: readonly Level[] = [1, 2, 3];
-export const shared = (a: readonly Level[], b: readonly Level[]) => LEVELS.filter((one) => a.includes(one) && b.includes(one));
+export const commonLevels = (a: readonly Level[], b: readonly Level[]) => LEVELS.filter((one) => a.includes(one) && b.includes(one));
 /** Those levels from the easiest on, each once, as "13" or a list says them; null where one of them is none, or there are none. */
 export function levelsIn(said: unknown): Level[] | null {
   const all = (typeof said === "string" ? [...said] : Array.isArray(said) ? said : []).map(Number);

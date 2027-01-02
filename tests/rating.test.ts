@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EVERY, PARTS, TESTAMENTS, common, partOf, partsIn, partsTitle, testamentOf } from "../src/shared/parts";
 import { drawName, drawOf, drawTitle } from "../src/shared/random";
-import { EASE, LEVELS, type Level, SURE, easeOf, hardness, levelOf, levelsIn, shared } from "../src/shared/ranks";
+import { EASE, LEVELS, type Level, SURE, easeOf, hardness, levelOf, levelsIn, commonLevels } from "../src/shared/ranks";
 import { type Rated, START, changes, robotRating } from "../src/shared/rating";
 import { secondsFor } from "../src/shared/reading";
 
@@ -77,7 +77,7 @@ describe("the parts of the Bible", () => {
     }
     expect([drawName({ count: 15, about: null, parts: ["j", "k"], levels: [3, 1] }), drawName({ count: 15, about: "people", levels: [1] })]).toEqual(["random-15-of-kj-at-13", "random-15-people"]);
     for (const bad of ["random-15-at-", "random-15-at-4", "random-15-at-31", "random-15-at-11", "random-15-at-123", "random-15-at-1-of-b", "random-15-of-b-at-", "random-15-of-bkwpjc-at-1", "random-15-of-bat-1", "random-4-at-1", "random-15-of-b--at-1", "random-15-people-at-1"]) expect([bad, drawOf(bad)]).toEqual([bad, bad === "random-15-people-at-1" ? { count: 15, about: "people-at-1" } : null]);
-    expect([levelsIn("31"), levelsIn([2]), levelsIn(""), levelsIn(null), levelsIn("4"), levelsIn("x"), shared([1, 2], [2, 3]), shared([1], [3])]).toEqual([[1, 3], [2], null, null, null, null, [2], []]);
+    expect([levelsIn("31"), levelsIn([2]), levelsIn(""), levelsIn(null), levelsIn("4"), levelsIn("x"), commonLevels([1, 2], [2, 3]), commonLevels([1], [3])]).toEqual([[1, 3], [2], null, null, null, null, [2], []]);
     expect([drawTitle(15, partsTitle(TESTAMENTS.new), [1, 3]).ro, drawTitle(20, null, [3]).en, drawTitle(20, null).ro]).toEqual(["Noul Testament: 15 întrebări ușoare și grele la întâmplare", "20 random hard questions", "20 de întrebări la întâmplare"]);
   });
 });
