@@ -1,5 +1,7 @@
 import { beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { strokesOf } from "../app/strokes";
+import type { News } from "../src/shared/battle";
 import type { View } from "../src/shared/protocol";
 
 const kept = new Map<string, string>();
@@ -9,7 +11,7 @@ Object.defineProperties(navigator, {
   vibrate: { configurable: true, get: () => (phone.trembles ? (ms: number) => phone.felt.push(ms) : undefined) },
   userActivation: { configurable: true, get: () => ({ hasBeenActive: phone.touched }) },
 });
-const { feelAnswer, feelMoved, feelView } = await import("../src/client/feel");
+const { feelAnswer, feelMoved, feelView, hitOf } = await import("../src/client/feel");
 
 const CODE = "123456";
 const see = (phase: View["phase"], index: number, type: "question" | "info" = "question", me = true) =>
@@ -45,6 +47,20 @@ test("the next game with the same code is felt from its first question, also whe
   game(1, 1);
   game(1, 1);
   expect(phone.felt.length).toBe(4);
+});
+
+test("an iPhone, which has strokes but none of a length, feels each thing of a battle too, for as long, and a region won otherwise than one lost", () => {
+  const felt = (["attack", "base", "won", "took", "rebuilt", "held", "tower", "fell"] as const).flatMap((what) => [1, 2].map((mine) => hitOf([{ what, side: 1, of: 2 } as News], mine))).filter((ms) => ms !== undefined);
+  expect(felt.length).toBe(11);
+  for (const ms of felt) {
+    const strokes = strokesOf(ms), starts = ms.flatMap((_, i) => (i % 2 ? [] : [ms.slice(0, i).reduce((a, b) => a + b, 0)])), whole = ms.reduce((a, b) => a + b, 0);
+    expect(strokes.map(({ at }) => at)).toEqual(expect.arrayContaining(starts)); // each tremble begins when it should
+    expect(strokes.at(-1)!.at).toBeWithin(Math.max(0, whole - 90), whole); // and the last one lasts
+    for (const [i, { at }] of strokes.entries()) expect(at - (strokes[i - 1]?.at ?? -99)).toBeGreaterThanOrEqual(40); // near ones are still felt one by one
+  }
+  const took = { what: "took", side: 1, of: 2 } as News, how = (mine: number) => strokesOf(hitOf([took], mine)!).map((one) => one.how);
+  expect(how(1)).toEqual(["medium", "heavy"]);
+  expect(how(2)).toEqual(["heavy", "heavy", "heavy", "heavy"]);
 });
 
 test("being moved to another team is news once each time, however often the phone hears of it", () => {
@@ -87,4 +103,23 @@ test("each hymn is there, short enough to come at once, with where it comes from
     expect(Bun.file(`src/client/hymns/${hymn}.mp3`).size).toBeWithin(200_000, 1_500_000);
   }
   expect(existsSync("scripts/make/hymns.py")).toBe(true);
+});
+
+test("in a battle a phone trembles for a region won, for one lost and for a tower that falls, each in a way of its own, and for nothing that others do among themselves", () => {
+  const at = (what: string, side: number, of?: number) => [{ what, side, of, region: 4 }] as Parameters<typeof hitOf>[0], ms = (hit?: number[]) => hit?.reduce((all, one) => all + one, 0) ?? 0;
+  const mine = 0, all = { won: hitOf(at("took", 0, 1), mine), free: hitOf(at("won", 0), mine), lost: hitOf(at("took", 1, 0), mine), theirTower: hitOf(at("tower", 0, 1), mine), myTower: hitOf(at("tower", 1, 0), mine), conquered: hitOf(at("fell", 0, 1), mine), fell: hitOf(at("fell", 1, 0), mine) };
+  for (const [what, hit] of Object.entries(all)) expect([what, ms(hit) >= 120 && ms(hit) <= 900]).toEqual([what, true]); // felt, and over before the next moment
+  expect(all.free).toEqual(all.won);
+  expect(new Set([all.won, all.lost, all.theirTower, all.myTower, all.conquered, all.fell].map(String)).size).toBe(6);
+  expect([ms(all.lost) > ms(all.won), ms(all.myTower) > ms(all.theirTower), ms(all.fell) > ms(all.myTower)]).toEqual([true, true, true]);
+  for (const what of ["attack", "won", "took", "held", "tower", "fell", "rebuilt", "base"]) expect([what, hitOf(at(what, 1, 2), mine)]).toEqual([what, undefined]);
+  // Three win at once: each feels their own.
+  expect(hitOf([...at("won", 2), ...at("won", 0)], mine)).toEqual(all.won);
+  const seen = (since: number) => feelView(CODE, { phase: "map", index: 3, since, slide: null, me: { team: mine }, battle: { news: at("tower", 0, 1) } } as unknown as View);
+  seen(1); seen(1); // told again, or after a reload
+  expect(phone.felt as unknown[]).toEqual([all.theirTower]);
+  seen(2);
+  phone.touched = false; seen(3); // a page just opened again may not
+  phone.trembles = false; phone.touched = true; seen(4); // and an iPhone's browser can't
+  expect(phone.felt.length).toBe(2);
 });

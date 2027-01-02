@@ -19,6 +19,8 @@ import { type Note, countAnswers, countPlay, noteGame } from "./plays";
 import { type Live, rooms } from "./playing";
 import { type QuizCard, Quizzes } from "./quizzes";
 import { drawFor } from "./random";
+import { supplyFor } from "./supply";
+import { isOwnNumber } from "../shared/numbers";
 import { Results } from "./results";
 import type { Finished } from "./solo";
 import { accountOf, isGuestKey, matches, newSecret, ratingFor, secretHash } from "./hashes";
@@ -31,6 +33,7 @@ const MOST_MS = HOUR; // a game lasts so long at most from its first question, h
 const OVER_MS = HOUR; // its end can be looked at for so long, and another game begun from there
 const CALL_MS = 90_000; // a phone that is off hears of the start of a game for so long, and then it is too late
 const MOST_REPORTS = 10; // by one player in one game
+const STOCK_MS = 8000; // a battle asks for more questions once in so long, while they have not come
 const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
 const SHORT_OVER_MS = HOUR / 6; // but less online, where everyone leaves for the next game, and after a game that its hour ended
 const ENDED_MS = 7 * 24 * HOUR; // so long its address says that the game is over, and its code goes to another only when none is found that had no game
@@ -105,9 +108,10 @@ export class GameRoom extends LiveObject<Env> {
     const kv = ctx.storage.kv;
     const state = kv.get<Omit<State, "slides">>("state");
     if (state) {
+      if (state.battle?.land && !state.battle.stage) Object.assign(state, { battle: undefined, phase: "podium", movesAt: 0 }); // one by the rules of before 2027-01-02, as the site changed in the middle of it: whoever has the most points has won
       const players = kv.get<Player[]>("players") ?? [];
       const answers = [...kv.list<Answer>({ prefix: "a:" })].map(([k, a]) => [k.slice(2), a] as const);
-      this.game = new Game({ ...state, way: state.way ?? "hall", slides: (kv.get<Slide[]>("slides") ?? []).map(asNow), warmUp: kv.get<Played["warmUp"]>("warmUp") }, new Map(players.map((p) => [p.id, p])), new Map(answers));
+      this.game = new Game({ ...state, way: state.way ?? "hall", slides: (kv.get<Slide[]>("slides") ?? []).map(asNow), warmUp: kv.get<Played["warmUp"]>("warmUp"), supply: kv.get<State["supply"]>("supply") }, new Map(players.map((p) => [p.id, p])), new Map(answers));
       this.hostHash = kv.get<string>("host") ?? "";
       this.by = kv.get<string>("by") ?? "";
       this.from = kv.get<string>("from") ?? "";
@@ -144,7 +148,24 @@ export class GameRoom extends LiveObject<Env> {
     if (by) this.ctx.storage.kv.put("by", by);
     if (from) this.ctx.storage.kv.put("from", from);
     this.save();
+    this.stock();
     return true;
+  }
+
+  private stocking = 0;
+  /** A battle asks for as long as it lasts: more questions are brought while there are still some. Where the database does not answer, the next step of the game tries again. */
+  private stock() {
+    const { game } = this, needs = game?.needs, now = Date.now();
+    if (!needs || now - this.stocking < STOCK_MS) return;
+    this.stocking = now;
+    const had = [...game!.known, ...(this.ctx.storage.kv.get<{ ids: string[] }>("drawn")?.ids ?? [])];
+    this.ctx.waitUntil(supplyFor(this.env.DB, game!.state.quizId ?? "", needs, had).then((more) => {
+      if (this.game !== game || !game?.state.battle) return; // it is over, or for points now
+      game.stock(more);
+      this.keepQuiz(game.state);
+      game.turned = false;
+      this.save();
+    }).catch(console.error).finally(() => (this.stocking = 0)));
   }
 
   /** The site's address where this game was made, "" if that was before it was written down, null without a game. */
@@ -197,10 +218,12 @@ export class GameRoom extends LiveObject<Env> {
     if (this.ctx.crowded(JSON.stringify([quiz.slides, quiz.warmUp]).length)) throw new Crowded();
   }
 
-  /** Its largest parts are kept by themselves, as they never change during a game: see `save`. */
+  /** Its largest parts are kept by themselves, as they seldom change during a game: see `save`. */
   private keepQuiz({ slides, warmUp }: Pick<Played, "slides" | "warmUp">) {
-    const { kv } = this.ctx.storage;
+    const { kv } = this.ctx.storage, { supply } = this.game!.state;
     kv.put("slides", slides);
+    if (supply) kv.put("supply", supply);
+    else kv.delete("supply");
     if (warmUp) kv.put("warmUp", warmUp);
     else kv.delete("warmUp");
   }
@@ -244,7 +267,7 @@ export class GameRoom extends LiveObject<Env> {
   /** "ended": there was a game here, and it is over for good. */
   async peek(): Promise<{ title: Text; over: boolean; way: Way } | "ended" | null> {
     if (!this.game) return this.endedAt ? "ended" : null;
-    return { title: this.game.state.title, over: this.game.state.phase === "podium", way: this.game.state.way };
+    return { title: this.game.title, over: this.game.state.phase === "podium", way: this.game.state.way };
   }
 
   /** The questions whose right answer this player has seen, to report one. Null: they are not in this game. */
@@ -257,7 +280,7 @@ export class GameRoom extends LiveObject<Env> {
       if (s.type !== "question") return [];
       number++;
       const answer = s.options.filter((o) => o.correct).map((o) => o.text);
-      return s.id ? { id: s.id, number, text: s.showText || from.apart ? s.text : null, reference: s.reference, answer, sent: this.reported.has(this.mark(token, from.quizId, s.id)) } : [];
+      return s.id && !isOwnNumber(s.id) ? { id: s.id, number, text: s.showText || from.apart ? s.text : null, reference: s.reference, answer, sent: this.reported.has(this.mark(token, from.quizId, s.id)) } : [];
     });
   }
 
@@ -504,7 +527,7 @@ export class GameRoom extends LiveObject<Env> {
         if (!seat.id || !game.answer(seat.id, m.index, m.choice, now)) return;
         this.ctx.storage.kv.put("a:" + seat.id, game.answers.get(seat.id)!);
         this.show(ws, now);
-        return this.closeIfDone(now) || this.tally();
+        return this.closeIfDone(now) || (game.state.battle?.heads ? this.tell(now) : this.tally()); // a rival on the map sees at once who was faster
       case "watched":
         if (!seat.role || game.state.phase !== "watch" || m.index !== game.state.index) return;
         this.sit(ws, { ...seat, watched: game.state.since });
@@ -958,8 +981,8 @@ export class GameRoom extends LiveObject<Env> {
   /** What is going on here right now, for the site's owner: see playing.ts. */
   live(): Live | null {
     if (!this.game) return null;
-    const { title, way, phase, since, started } = this.game.state;
-    return { title, way, people: this.present.size, playing: phase !== "lobby" && phase !== "podium", waiting: phase === "lobby", since: started ?? since };
+    const { way, phase, since, started } = this.game.state;
+    return { title: this.game.title, way, people: this.present.size, playing: phase !== "lobby" && phase !== "podium", waiting: phase === "lobby", since: started ?? since };
   }
 
   /** Online: the meeting point hears how many wait here, and when it takes nobody any more. */
@@ -998,6 +1021,7 @@ export class GameRoom extends LiveObject<Env> {
     if (this.game!.turned) this.keepQuiz(this.game!.state);
     this.game!.turned = false;
     this.save();
+    this.stock();
     this.announce();
     this.showAll(now);
   }
@@ -1121,7 +1145,7 @@ export class GameRoom extends LiveObject<Env> {
 
   private save() {
     const { game } = this, { kv } = this.ctx.storage;
-    kv.putLater("state", () => ({ ...game!.state, slides: undefined, warmUp: undefined })); // see `keepQuiz`
+    kv.putLater("state", () => ({ ...game!.state, slides: undefined, warmUp: undefined, supply: undefined })); // see `keepQuiz`
     if (!game!.answers.size) for (const [key] of [...kv.list({ prefix: "a:" })]) kv.delete(key);
     this.savePlayers();
     this.ctx.waitUntil(this.schedule());

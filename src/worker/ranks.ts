@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { questionPlay, questionRank, questionSearch, quiz as quizzes, site } from "../db/schema";
 import { type Database, list } from "../host/db";
 import type { Part } from "../shared/parts";
-import { EASE, type Level, type QuestionFacts, type QuestionOrder, SURE } from "../shared/ranks";
+import { EASE, FROM, type Level, type QuestionFacts, type QuestionOrder, SURE } from "../shared/ranks";
 import type { Text } from "../shared/text";
 import { PAGE, type Some } from "./admin";
 import { matching } from "./find";
@@ -30,6 +30,8 @@ const ours = sql`(CASE ${questionRank.level} WHEN 1 THEN ${EASE[1]}::float WHEN 
 const asked = sql<number>`coalesce(${questionPlay.asked}, 0)`, hits = sql<number>`coalesce(${questionPlay.hits}, 0)`;
 /** In a question to the database that has both tables in it. The same as easeOf in src/shared/ranks.ts. */
 export const easeIn = sql<number>`((${hits} + ${SURE} * ${ours}) / (${asked} + ${SURE}))::float`;
+/** The same as levelOf: how hard it is in our three words, by both words together. */
+export const levelIn = sql<Level>`(CASE WHEN ${easeIn} >= ${FROM[1]}::float THEN 1 WHEN ${easeIn} >= ${FROM[2]}::float THEN 2 ELSE 3 END)`;
 
 /** Of the site's own questions among these: for how long they stay open. */
 export async function easeFor(db: Database, ids: string[]): Promise<Record<string, number>> {

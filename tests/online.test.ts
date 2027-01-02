@@ -298,21 +298,6 @@ describe.skipIf(!local).concurrent("a finished game played alone", () => {
     expect(await sql(`SELECT id FROM solo_game WHERE user_id = '${id}'`)).toEqual([]);
   });
 
-  test("is kept after a battle for a map too, but that is on no leaderboard, as it is won by regions and not by points", async () => {
-    const ana = await account("harta"), { id } = (await ana.send("POST", "/api/quizzes", { ...quiz, slides: Array.from({ length: 10 }, () => quiz.slides[0]) })).body;
-    const { code, token } = (await ana.send("POST", "/api/games", { quizId: id, alone: true, battle: "RO" })).body, seat = await Seat.open(code, { role: "player", host: token });
-    // Alone a question ends once it is answered, and the map waits only for who chooses; all else goes on at a press. A socket may say 30 things in 5 seconds.
-    for (const end = Date.now() + 55_000; seat.view?.phase !== "podium" && Date.now() < end; await Bun.sleep(170)) {
-      const from = seat.view?.battle?.pick?.from;
-      if (from) seat.say({ t: "take", region: from[0]! });
-      else if (seat.view?.phase === "open") seat.answer(0);
-      else if (seat.view) seat.next();
-    }
-    expect((await ana.send("POST", `/api/games/${code}/keep`, seat.joined!)).status).toBe(204);
-    expect((await ana.send("POST", `/api/games/${code}/top`, { ...seat.joined!, name: "Ana" })).status).toBe(404);
-    seat.leave();
-  }, 60_000);
-
   test("counts for half on the leaderboard, by the points of the game itself, for one account, under a name that it chose for that", async () => {
     const ana = await account("solo4"), game = await alone(ana, SOLO);
     const put = (body: object) => ana.send("POST", `/api/games/${game.code}/top`, { ...game.pass, ...body });

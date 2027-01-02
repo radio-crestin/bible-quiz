@@ -62,5 +62,7 @@ export const robotName = (lang: Lang) => oneOf(ROBOTS[lang]);
 /** Put around a robot's name in a sentence, where the pages then draw the sign of one. Nobody can type it: nameOf takes it out. */
 const SIGNED = "\u2063";
 export const signed = (name: string) => `${SIGNED}${name}${SIGNED}`;
+/** The same sentence where nothing can be drawn in it, as in what a screen reader is told. */
+export const unsigned = (text: string) => text.replaceAll(SIGNED, "");
 /** A sentence in parts: every second one is a robot's name. */
 export const partsOfSigned = (text: string) => text.split(SIGNED);

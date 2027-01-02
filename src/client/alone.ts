@@ -2,7 +2,7 @@
 import type { View } from "../shared/protocol";
 import { cues } from "./cues";
 import { lone, playsAlone } from "./music";
-import { DRUMS_MS, MAP_END_MS, PLACES_MS, suspenseUntil } from "./pace";
+import { DRUMS_MS, PLACES_MS, suspenseUntil } from "./pace";
 import { sound } from "./sound";
 import { store } from "./store";
 
@@ -18,6 +18,27 @@ export const soundWaits = store(false);
 const HAND = 1.4; // the tunes are made for a hall: from the small speaker of a phone it would be lost
 const LATE_MS = 3000; // whoever comes to a moment that began longer ago than this, as from another app, is not told of it any more
 
+const OTHERS = 0.45; // what happens between the others is heard from farther away
+const AFTER_MS = 2700; // a base that fell, and the wave over its land
+/** What is heard as something happens on a battle's map: to a player (`mine`, their side) another sound for what they won than for what they lost; a big screen hears all of it alike. */
+export function onMap({ battle, teams }: View, mine?: number) {
+  const { news = [], pick } = battle!, all = mine === undefined, one = news.find(({ side, of }) => !all && (side === mine || of === mine)) ?? news[0];
+  if (!one) return pick ? (pick.side === mine ? cues.turn() : undefined) : cues.map();
+  const { what, side, of } = one, ours = side === mine, theirs = of === mine && !ours, as = { as: all || ours || theirs ? 1 : OTHERS };
+  switch (what) {
+    case "attack": return side === of ? cues.map() : cues.onMap("charge", as); // a tower is to be put up again
+    case "war": case "last": return cues.onMap("charge");
+    case "tower": return cues.onMap("tower", as);
+    case "fell": return cues.onMap("base", as), theirs ? cues.onMap("land-lost", { at: AFTER_MS / 1000 }) : undefined;
+    case "took": return cues.onMap(theirs ? "land-lost" : "land", as);
+    case "won": case "decided": return cues.onMap("land", as);
+    case "base": case "rebuilt": return cues.onMap("built", as);
+    case "held": return teams!.some((team) => team.n === side && team.gained) ? cues.onMap("holds", as) : cues.map();
+    case "marked": return cues.marks();
+    case "none": return cues.map();
+  }
+}
+
 /** Of one page: `sounds` in what the server tells it. `clock`: the server's time, and whether it `stands` still until the game goes on. */
 export function aloneSound(clock: () => number, stands = () => false) {
   let view: View | null = null, told = "", on = false;
@@ -25,11 +46,11 @@ export function aloneSound(clock: () => number, stands = () => false) {
   const hidden = () => document.visibilityState === "hidden";
   /** The third and the second place, the drums, and who won: as long as the page tells it (reveal.tsx), whether it is heard is seen each time. */
   const ends = (of: View, points: boolean) => {
-    const until = suspenseUntil(of), [first, second, third] = PLACES_MS, last = of.battle ? [] : (of.teams ?? of.top)!, waits = (i: number) => last[i]?.score && last[i].rank > 1; // two in the first place are told together
+    const until = suspenseUntil(of), [first, second, third] = PLACES_MS, last = (of.teams ?? of.top)!, waits = (i: number) => last[i]?.score && last[i].rank > 1; // two in the first place are told together
     const at = (moment: number, what: () => void) => { const wait = moment - clock(); if (wait > 0) ending.push(setTimeout(() => on && what(), wait)); };
     if (waits(2)) at(of.since + third, () => cues.place(3));
     if (waits(1)) at(of.since + second, () => cues.place(2));
-    at((of.battle ? of.since + MAP_END_MS : of.since + first) - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
+    at(of.since + first - DRUMS_MS, () => cues.roll(DRUMS_MS / 1000));
     at(until, () => (cues.over(points), now()));
   };
   const now = () => {
@@ -39,8 +60,9 @@ export function aloneSound(clock: () => number, stands = () => false) {
     if (on && !may) cues.silence();
     on = may;
     if (anew) cues.prepare(true);
+    if (on) cues.arm(Boolean(view?.battle));
     if (!view) return;
-    const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}${phase === "map" ? ` ${view.battle!.took?.length ?? "-"}` : ""}`) !== before;
+    const { phase, index, me } = view, hosts = view.role === "host", before = told, next = (told = `${phase} ${index}${phase === "map" ? ` ${view.battle!.news?.[0] ? view.since : view.battle!.pick?.since}` : ""}`) !== before;
     if (next) ending = (ending.forEach(clearTimeout), []);
     if (next && suspenseUntil(view)) ends(view, hosts || (me?.score ?? 0) > 0);
     if (!on) return;
@@ -49,7 +71,7 @@ export function aloneSound(clock: () => number, stands = () => false) {
     if (next && (before || phase === "ready") && !(clock() - view.since > LATE_MS)) { // a page opened again tells nothing that was told already
       if (phase === "ready" || phase === "info") cues.asks();
       if (phase === "open") cues.answers(Math.max(0, view.opensAt - clock()) / 1000);
-      if (phase === "map") view.battle!.took?.length ? cues.taken() : cues.map();
+      if (phase === "map") onMap(view, hosts ? undefined : me?.team);
       if (phase === "reveal" && (hosts || me?.result || me?.watches)) cues.told(me?.result ? { ...me.result, right: me.result.right || Boolean(me.result.close) } : { right: true, answered: true });
       if (phase === "podium" && !suspenseUntil(view)) cues.over(hosts || (me?.score ?? 0) > 0);
     } else if (next) cues.quiet();

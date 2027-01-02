@@ -19,8 +19,7 @@ import { address, goHome, inStoreApp, useHold } from "../route";
 import { inHand } from "../store";
 import { useTune } from "../tune";
 import { useOtherDevice } from "../devices";
-import { LEAST_QUESTIONS } from "../../shared/battle";
-import { BattleChoice, LandMap, MapEnd, Sides, mapSays, mapWon, useShapes } from "../battle";
+import { BattleChoice, FightBar, LandMap, MapEnd, Sides, Turns, mapSays, mapWon, useShapes } from "../battle";
 import { useSuspense } from "../reveal";
 import { SuggestedCount } from "../suggested";
 import { TeamChoice, TeamList, TeamPeople } from "../teams";
@@ -84,10 +83,11 @@ export function Host({ code }: { code: string }) {
   if (nextGame.signs) return nextGame.signs;
   const next = () => game.say({ t: "next", phase: view.phase, index: view.index });
   // An open question goes by its own clock, paused or not. Where they play too, only what there is to read is paused, and only in a game that moves by itself.
-  const reads = view.phase === "reveal" || view.phase === "board" || (view.phase === "map" && !view.battle!.pick) || view.slide?.type === "info";
-  const pauses = beside ? reads && (view.auto || view.held) : view.next !== null && view.phase !== "lobby" && view.phase !== "open";
+  const flows = Boolean(view.battle?.land) && view.phase !== "podium"; // a battle goes on by itself: there is only the pause, for whoever wants to say something
+  const reads = view.phase === "reveal" || view.phase === "board" || view.phase === "map" || view.slide?.type === "info";
+  const pauses = beside ? reads && (view.auto || view.held) : (view.next !== null || flows) && view.phase !== "lobby" && view.phase !== "open";
   return (
-    <div class="host">
+    <div class={`host ${view.battle ? "on-map" : ""}`}>
       <TopBar onBack={out.current} last={<><button type="button" class="round" aria-haspopup="dialog" aria-label={t.inviteMore} title={t.inviteMore} onClick={() => shareGame(code, pick(view.title, lang.value))}><Icon name="share" /></button><button type="button" class="round" aria-haspopup="dialog" aria-label={t.gameSettings} title={t.gameSettings} onClick={() => setSetting(true)}><Icon name="gear" /></button></>}><strong class="host-title">{isNamed(quizId) ? <Words of={view.title} /> : view.battle ? t.battle : t.gamePoints}</strong></TopBar>
       <LinkLost link={link} />
       {link === "live" && <SoundWaits />}
@@ -98,7 +98,7 @@ export function Host({ code }: { code: string }) {
           : view.phase === "podium" ? <div class="card host-card">
             <p class="tag">{isSolo(view) ? t.wellPlayed : t.podiumNow}</p>
             {view.timeUp && <p class="time-up">{t.timeUp}</p>}
-            {suspense ? <p class="host-waits">{view.battle ? t.whoWonMap : t.whoWon}</p> : view.battle?.land ? <><h2>{signs(mapWon(view).title)}</h2><MapEnd view={view} told /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
+            {suspense ? <p class="host-waits">{t.whoWon}</p> : view.battle?.land ? <><h2>{signs(mapWon(view).title)}</h2><MapEnd view={view} /></> : view.teams ? <TeamList view={view} /> : <ol class="host-top">{view.top!.filter((p) => p.score > 0).map((p) => <li key={p.id}>{!isSolo(view) && <Medal place={p.rank} />}<strong>{p.name}</strong><span>{num(p.score)}</span></li>)}</ol>}
             <div class="row">
               <button type="button" class="btn" onClick={nextGame.open}><Icon name="play" />{t.pickNext}<SuggestedCount view={view} /></button>
               <button type="button" class="btn quiet" onClick={() => game.say({ t: "again" })}><Icon name="again" />{t.playAgain}</button>
@@ -211,13 +211,13 @@ function Settings({ view, code, say, live, hears, onClose, children }: { view: V
       <div class="host-settings">
         {!early && !hosts && <section><h3>{t.invite}</h3><Invite url={joinAddress(code)} /></section>}
         {early && hosts && <section><h3>{t.playAsk}</h3><PlayOrHost plays={view.way === "friends"} disabled={!live} onChange={() => (view.way === "friends" ? say({ t: "lead", plays: false }) : (willPlay(code), say({ t: "lead", plays: true })))} /></section>}
-        {early && (
+        {early && !view.battle && (
           <section>
             <h3>{t.pace}</h3>
             <Pace view={view} say={say} />
           </section>
         )}
-        {early && !(view.me && passOf(code, "host") === null) && <section><h3>{t.mapOf}</h3><BattleChoice battle={view.battle} enough={view.questions >= LEAST_QUESTIONS} say={say} /></section>}
+        {early && !(view.me && passOf(code, "host") === null) && <section><h3>{t.mapOf}</h3><BattleChoice battle={view.battle} say={say} /></section>}
         {early && hosts && <section><h3>{t.inTeams}</h3><TeamChoice view={view} say={say} /></section>}
         <section><h3>{t.roomAsk}</h3><RoomChoice view={view} say={say} /></section>
         <section><h3>{t.soundPanel}</h3>{hears && <OwnSound />}<MusicButton /></section>
@@ -263,11 +263,11 @@ export function TvCard({ view }: { view: View }) {
   return <div class="card team-card tv-card"><h2>{view.screens ? t.screenOpen : t.wallIfYouLike}</h2>{view.screens ? view.muted && <p>{t.mutedWall}</p> : <div class="wall-window"><ScreenButton view={view} code={view.code} hint={view.apart ? t.tvMakesRoom : undefined} /></div>}</div>;
 }
 
-/** Before the start: whether the game moves on by itself, and when it shows the leaderboard. */
+/** Before the start: whether the game moves on by itself, and when it shows the leaderboard. A battle always does, and has none. */
 const Pace = ({ view, say }: { view: View; say: Live["say"] }) => (
   <>
     <Switch on={view.auto!} title={t.auto} hint={t.autoHint} onChange={(on) => say({ t: "auto", on })} />
-    {!view.battle && <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />}
+    <LeaderboardEvery every={view.leaderboardEvery} questions={view.questions} onChange={(every) => say({ t: "leaderboard", every: every ?? null })} />
   </>
 );
 
@@ -319,8 +319,8 @@ function ScreenButton({ view, code, hint = t.wallHint }: { view: View; code: str
 
 /** The map of a battle, as the players see it. */
 function HostMap({ view }: { view: View }) {
-  const { country, land, took, pick } = view.battle!, shapes = useShapes(country), { title, hint } = mapSays(view, shapes);
-  return <div class="card host-card host-map"><h1>{signs(title)}</h1>{hint && <p>{hint}</p>}<LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} /><Sides view={view} /></div>;
+  const battle = view.battle!, shapes = useShapes(battle.country), { title, hint } = mapSays(view, shapes);
+  return <div class="card host-card host-map"><h1>{signs(title)}</h1>{hint && <p>{signs(hint)}</p>}<Turns view={view} /><LandMap shapes={shapes} battle={battle} label={t.mapOf} /><Sides view={view} /></div>;
 }
 
 /** What everyone sees now. The right answer comes to the host when it comes to everyone: with a big screen, after the same breath. */
@@ -333,19 +333,20 @@ export function Now({ view }: { view: View }) {
   return (
     <div class="card host-card">
       <div class="host-line">
-        <span class="tag">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span>
+        {!view.battle && <span class="tag">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span>}
         {phase === "open" && <span class="tag">{Math.ceil(left / 1000)} s</span>}
-        {(phase === "open" || phase === "reveal") && <span class="tag">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</span>}
+        {(phase === "open" || phase === "reveal") && !view.battle && <span class="tag">{fill(t.answeredOf, { n: num(view.answered), all: num(view.players) })}</span>}
         {phase === "board" && <span class="tag">{t.boardNow}</span>}
         {slide.points !== undefined && slide.points !== USUAL_POINTS && <span class="tag">{worth(slide.points)}</span>}
         {slide.many && !slide.correct?.length && <span class="tag">{t.pickAll}</span>}
       </div>
+      {view.battle?.fight && <FightBar view={view} told={phase === "reveal" && Boolean(slide.correct?.length)} />}
       {aloud && <div class="aloud"><Icon name="ear" /><div><strong>{t.readThis}</strong><p>{t.readThisHint}</p></div></div>}
       {phase === "watch" && <p class="tag">{view.stopped ? t.filmStopped : t.filmPlays}</p>}
       {slide.media && (slide.media.kind === "picture" ? <Look of={slide.media} /> : <img class="look-film" src={slide.media.poster} alt="" />)}
       <h1><Words of={slide.text!} /></h1>
       {slide.body && <p class="body"><Words of={slide.body} /></p>}
-      {slide.typed && (slide.options?.length ? <><div class="tiles small-tiles"><RightOne typed={slide.typed} right={slide.options} /></div>{slide.counts && <HowMany typed={slide.typed} counts={slide.counts} />}</> : <p class="tag">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</p>)}
+      {slide.typed && (slide.options?.length ? <><div class="tiles small-tiles"><RightOne typed={slide.typed} right={slide.options} /></div>{slide.counts && !view.battle && <HowMany typed={slide.typed} counts={slide.counts} />}</> : <p class="tag">{slide.typed === "number" ? t.onPhoneNumber : t.onPhoneText}</p>)}
       {slide.options && !slide.typed && (
         <div class="tiles small-tiles">
           {slide.options.map((o, n) => (

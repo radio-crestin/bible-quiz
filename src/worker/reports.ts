@@ -3,6 +3,7 @@ import { doubt, lower, questionSearch, quiz as quizzes, report as reports } from
 import { type Database, type Orm, list } from "../host/db";
 import { slideProblems } from "../shared/check";
 import type { Report } from "../shared/protocol";
+import { asNumber } from "../shared/numbers";
 import { type Question, type Quiz, question } from "../shared/quiz";
 import { isGeneral, isRandom } from "../shared/random";
 import { type Text, filled } from "../shared/text";
@@ -56,9 +57,10 @@ export async function keepReport(db: Database, quizId: string, asked: Question, 
   const [row] = await db.read.select({ data: quizzes.data }).from(quizzes).where(eq(quizzes.id, quizId));
   const now = row && (JSON.parse(row.data) as Quiz).slides.find(isAsked(asked.id));
   // The question is gone, or was given another right answer since this game began: there is nothing left to correct.
-  if (!now || rights(now) !== rights(asked)) return false;
-  const here = and(eq(reports.quizId, quizId), eq(reports.question, asked.id)), same = (answer: string) => eq(lower(reports.answer), lower(sql`${answer}::text`));
-  const again = async (db: Orm, answer: string, times: number) => (await db.update(reports).set({ times: sql`${reports.times} + ${times}` }).where(and(here, same(answer))).returning({ id: reports.id })).length > 0;
+  const same = (q: Question | null | undefined) => Boolean(q) && rights(q!) === rights(asked);
+  if (!same(now) && !(now && asked.typed === "number" && same(asNumber(now)))) return false; // a battle may have asked it for its number alone
+  const here = and(eq(reports.quizId, quizId), eq(reports.question, asked.id)), said = (answer: string) => eq(lower(reports.answer), lower(sql`${answer}::text`));
+  const again = async (db: Orm, answer: string, times: number) => (await db.update(reports).set({ times: sql`${reports.times} + ${times}` }).where(and(here, said(answer))).returning({ id: reports.id })).length > 0;
   if (await db.write((db) => again(db, answer, 1))) return false;
   const may = await mayAdd();
   await db.write(async (db) => {
@@ -70,7 +72,7 @@ export async function keepReport(db: Database, quizId: string, asked: Question, 
     // Too many different ones: after the first ones, the oldest of those written least make room, and stay counted.
     const wrote = and(here, ne(reports.answer, ""));
     const first = db.select({ id: reports.id }).from(reports).where(wrote).orderBy(reports.id).limit(FIRST);
-    const least = db.select({ id: reports.id }).from(reports).where(and(wrote, sql`NOT ${same(answer)}`, notInArray(reports.id, first))).orderBy(desc(reports.times), desc(reports.id)).offset(DIFFERENT - FIRST - 1);
+    const least = db.select({ id: reports.id }).from(reports).where(and(wrote, sql`NOT ${said(answer)}`, notInArray(reports.id, first))).orderBy(desc(reports.times), desc(reports.id)).offset(DIFFERENT - FIRST - 1);
     const gone = await db.delete(reports).where(inArray(reports.id, least)).returning({ times: reports.times });
     if (gone.length) await add("", gone.reduce((n, r) => n + r.times, 0));
   });

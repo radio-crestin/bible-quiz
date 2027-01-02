@@ -75,16 +75,16 @@ test("a new page is in the app too, unless it belongs to those that only the web
   expect([...desk.matchAll(/\[\/\^\\\/([\w-]+|\()/g)].map(([, name]) => name)).toEqual(["screen", "new-password", "(", "consent", "admin", "panel"]); // the big screen, a link from an email, papers, and where quizzes are made
 });
 
-test("a sentence with a robot's sign in it gives its words to the element around it, without which the app can't draw them", () => {
+test("a sentence with a robot's sign in it gives its words to the element around it, without which the app can't draw them, and no line breaks between the sign and the name", () => {
   // In a program of its own: the pages' code asks for a browser as soon as it is read.
   const code = `
     const any = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => "" : k === "dataset" ? undefined : any), apply: () => any, construct: () => any, set: () => true }), kept = { getItem: () => null, setItem() {} };
     Object.assign(globalThis, { document: any, localStorage: kept, sessionStorage: kept, location: new URL("http://x/"), history: any, matchMedia: () => any, addEventListener() {}, window: globalThis });
     Object.defineProperty(globalThis, "navigator", { value: { languages: [], userAgent: "" } });
     const { signs } = await import("./src/client/ui"), { signed } = await import("./src/shared/names");
-    console.log(JSON.stringify(["Nobody was right", signed("Ana") + " won Cluj from " + signed("Dan") + "!"].map((text) => signs(text).filter(Boolean).map((one) => (typeof one === "string" ? one : one.props?.class)))));`;
+    console.log(JSON.stringify(["Nobody was right", signed("Ana") + " won Cluj from " + signed("Dan") + "!"].map((text) => signs(text).filter(Boolean).map((one) => (typeof one === "string" ? one : one.props?.class + one.props?.children[1])))));`;
   const { stdout, stderr } = Bun.spawnSync([process.execPath, "-e", code], { cwd: join(import.meta.dir, "..") });
-  expect([String(stdout).trim(), String(stderr)]).toEqual([JSON.stringify([["Nobody was right"], ["signed", " won Cluj from ", "signed", "!"]]), ""]);
+  expect([String(stdout).trim(), String(stderr)]).toEqual([JSON.stringify([["Nobody was right"], ["signed\u2060Ana", " won Cluj from ", "signed\u2060Dan", "!"]]), ""]);
 });
 
 test("a picture of a page beside the website's can be made on any Android phone: the browser takes only whole points for its bars", () => {

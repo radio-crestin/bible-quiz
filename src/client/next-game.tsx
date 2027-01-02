@@ -1,6 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
 import type { View } from "../shared/protocol";
-import { EVERY } from "../shared/parts";
 import { drawName, drawOf, isNamed } from "../shared/random";
 import { changeGame, useWho } from "./api";
 import { Choices, Listed, Theme, forget, kept } from "./choosing";
@@ -8,7 +7,7 @@ import { useAct } from "./online";
 import type { Live } from "./live";
 import { Login } from "./pages/account";
 import { useHold } from "./route";
-import { ASKS, Parts, Pick, chosenParts, keepParts, useScreen } from "./start";
+import { ASKS, Parts, Pick, chosenMix, keepMix, useScreen } from "./start";
 import { Suggestions, useMoved } from "./suggested";
 import { Back, Dialog } from "./ui";
 import { t } from "./words";
@@ -34,7 +33,7 @@ export function useNextGame(view: View | null, say: Live["say"]) {
 type At = "asks" | "parts" | "theme" | "list";
 function NextGame({ view, say, onSign, onClose }: { view: View; say: Live["say"]; onSign: () => void; onClose: () => void }) {
   const { code } = view, alone = view.way === "alone", map = Boolean(view.battle);
-  const [at, setAt] = useState<At>(() => (kept(code)?.signs ? "theme" : "asks")), [parts, setParts] = useState(chosenParts), { act, busy, failed } = useAct();
+  const [at, setAt] = useState<At>(() => (kept(code)?.signs ? "theme" : "asks")), [mix, setMix] = useState(chosenMix), { act, busy, failed } = useAct();
   const { heading, taps } = useScreen(at, busy), moved = useMoved(view); // what the players suggest comes and goes above the ways
   const play = (quizId: string) => act(async () => (await changeGame(code, quizId), forget(), onClose()));
   const to = (next: At) => () => void (moved() || setAt(next));
@@ -49,13 +48,13 @@ function NextGame({ view, say, onSign, onClose }: { view: View; say: Live["say"]
           {at === "asks" ? <>
             {!alone && <p class="asks-hint">{t.pickAnotherHint}</p>}
             <Suggestions view={view} say={say} onChosen={onClose} />
-            <Choices parts={parts} busy={busy} taps={taps} onTheme={to("theme")} onList={to("list")} onSet={to("parts")}
-              onMixed={() => void (moved() || play(drawName({ count: (map && drawOf(view.quizId ?? "")?.count) || ASKS, about: null, parts: parts ?? EVERY })))}>
+            <Choices mix={mix} busy={busy} taps={taps} onTheme={to("theme")} onList={to("list")} onSet={to("parts")}
+              onMixed={() => void (moved() || play(drawName({ count: (map && drawOf(view.quizId ?? "")?.count) || ASKS, about: null, ...mix })))}>
               {view.me && !alone && view.phase === "podium" && isNamed(view.quizId) && <Pick icon="again" title={t.sameQuiz} hint={t.sameQuizHint} busy={busy} onClick={taps(() => void (moved() || (say({ t: "again" }), onClose())))} />}
             </Choices>
-          </> : at === "parts" ? <Parts now={parts} taps={taps} onDone={(some) => (keepParts(some), setParts(some), setAt("asks"))} />
+          </> : at === "parts" ? <Parts now={mix} taps={taps} onDone={(some) => (keepMix(some), setMix(some), setAt("asks"))} />
           : at === "theme" ? <Theme code={code} map={map} busy={busy} onPlay={play} onSign={onSign} />
-          : <Listed map={map} taps={taps} busy={busy} onPlay={play} />}
+          : <Listed taps={taps} busy={busy} onPlay={play} />}
           {failed && <p class="error" role="alert">{failed}</p>}
         </div>
       </section>
