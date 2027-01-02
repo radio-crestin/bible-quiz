@@ -57,7 +57,7 @@ Open http://127.0.0.1:8787. The site has the quizzes of Resurse Creștine, and b
 ### Check a change
 
 ```sh
-bun run check                          # the types
+bun run check                          # the types, of the site and of the app
 bun run test:full                      # the types and every test, on a site of its own
 bun run test:full tests/live.test.ts   # only some of the tests; plain `bun test` is only for those that need no site
 bun run test:release                   # the most important tests, in a few minutes: what each release passes
@@ -78,6 +78,7 @@ migrations/    the database's tables
 tests/         the tests
 scripts/       the local site, and the tools, each kind in its own folder
 plugin/        the plugin for ChatGPT and Claude
+app/           the app for iPhone and Android: the same screens, drawn by the phone
 home/          the page at versete-biblice.ro
 docs/          everything below
 ```
@@ -91,6 +92,7 @@ Everybody is welcome, in Romanian or in English: report a problem, bring an idea
 - [The game, in detail](docs/game.md), and what it keeps about players
 - [Where things are in the code](docs/code.md), and [what each script does](scripts/README.md)
 - [Put it online](docs/deploy.md): Docker and the settings
+- [The app for iPhone and Android](docs/app.md), and what the stores still need
 - [ChatGPT, Claude and other assistants](docs/assistants.md), and [how to list the plugin](docs/directories.md)
 - [Hymns](docs/hymns.md) and [sounds](docs/sounds.md): where they come from
 

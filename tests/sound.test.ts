@@ -74,7 +74,7 @@ Object.assign(globalThis, {
 });
 delete (globalThis as any).BroadcastChannel;
 const page = { visibilityState: "visible", listeners: new Set<() => void>(), addEventListener: (_: string, act: () => void) => void page.listeners.add(act), removeEventListener: (_: string, act: () => void) => void page.listeners.delete(act) };
-plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues)\.ts(\?|$)/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path.replace(/\?.*/, "")).text()).replace(/import\.meta\.glob<string>\([^)]*\)/g, "new Proxy({}, { get: (_, name) => String(name) })") })) });
+plugin({ name: "vite's list of files", setup: (b) => void b.onLoad({ filter: /src\/client\/(music|cues|sound-files)\.ts(\?|$)/ }, async ({ path }) => ({ loader: "ts", contents: (await Bun.file(path.replace(/\?.*/, "")).text()).replace(/import\.meta\.glob<string>\([^)]*\)/g, "new Proxy({}, { get: (_, name) => String(name) })") })) });
 const { sound } = await import("../src/client/sound");
 const { follow, lone, music, refused, setLone, setMusic, wallMusic } = await import("../src/client/music");
 const { cues } = await import("../src/client/cues");

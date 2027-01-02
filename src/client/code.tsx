@@ -1,5 +1,5 @@
 import { render } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { call, wordsOf } from "./api";
 import { go, hold } from "./route";
 import { Icon } from "./ui";
@@ -14,13 +14,12 @@ export const CodeKey = () => <button type="button" class="btn small code-key" ar
 function open() {
   const place = document.body.appendChild(document.createElement("div"));
   render(<CodeWindow onClose={() => (render(null, place), place.remove())} />, place);
-  place.querySelector("dialog")!.showModal();
-  place.querySelector("input")!.focus();
 }
 
 function CodeWindow({ onClose }: { onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null), input = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState(""), [failed, setFailed] = useState(""), [busy, setBusy] = useState(false);
+  useLayoutEffect(() => (box.current!.showModal(), input.current?.focus()), []); // in the app the box is there a moment later, and takes the cursor by itself
   useEffect(() => hold(() => (box.current?.open ? box.current.close() : false)), []);
   const join = async (digits: string) => {
     if (busy) return;
@@ -44,7 +43,7 @@ function CodeWindow({ onClose }: { onClose: () => void }) {
           <h2><label for="code">{t.typeCode}</label></h2>
           <p id="code-hint">{t.typeCodeHint}</p>
           <input
-            ref={input} id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
+            ref={input} id="code" class="code-input" value={code} inputMode="numeric" autoComplete="off" autoFocus placeholder="000 000" aria-invalid={Boolean(failed)} aria-describedby="code-hint code-error"
             onInput={(e) => {
               const digits = e.currentTarget.value.replace(/\D/g, "").slice(0, DIGITS);
               e.currentTarget.value = digits;
