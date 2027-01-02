@@ -115,6 +115,15 @@ test("on the map of a battle each side is told from the others and from empty la
   for (const { name, color } of sides.slice(0, 3)) expect({ name, strong: strength(color) > 15 }).toEqual({ name, strong: true });
 });
 
+test("on the big screen the longest questions of a battle stay in their box, though the line of who answers takes room from them", async () => {
+  const sheet = await css("battle"), number = (rule: RegExp) => Number(rule.exec(sheet)?.[1]), ROOM = 32; // for the question and its answers, in hundredths of the screen's width: measured in Chrome at 1280x720, with the words under that line
+  const box = ROOM - number(/\.wall \.fight ~ \.tiles \{ height: calc\(var\(--u\) \* ([\d.]+)\)/);
+  for (const [size, letters] of [30, 60, 110, 170, 240].entries()) { // the sizes of the question on pages/screen.tsx, and the longest of each
+    const big = number(new RegExp(`\\.fight ~ \\.ask-top:not\\(\\.told\\) \\.sheet${size ? `\\.size-${size}` : ""}:not\\(\\.pictured\\) \\{ --big: ([\\d.]+);`)), lines = Math.ceil((letters * 0.54 * big) / (92 - 8));
+    expect({ size, fits: lines * 1.14 * big < box }).toEqual({ size, fits: true });
+  }
+});
+
 test("the button that starts a game, or moves it on, stays in view while the page around it scrolls", async () => {
   const all = (await Promise.all(["base", "game", "online", "teams"].map(css))).join("\n");
   const rules = (name: string) => [...all.matchAll(new RegExp(`(?<=^|[\\s,}])\\.${name} \\{([^}]*)\\}`, "gm"))].map(([, rule]) => rule).join(";");
