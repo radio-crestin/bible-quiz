@@ -4,7 +4,7 @@ import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
 import { flat, nothingIn } from "../app/flat";
 import { aboutFoot } from "../app/foot";
-import { Matrix } from "../app/handle";
+import { Handle, Matrix } from "../app/handle";
 import { evenly, linesOf } from "../app/measure";
 import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
 import { holds, middleOf, ringsOf } from "../app/outline";
@@ -86,6 +86,33 @@ test("words take the look of what they are in, and nothing else does", () => {
   expect([words.text.color, words.text.fontWeight, words.box.paddingTop]).toEqual(["#123", "900", undefined]);
   expect(last(world, ["div", "card says"], ["h1"]).text.fontSize).toBe(18);
   expect(last(world, ["div"], ["a"]).text.textDecorationLine).toBe("underline");
+});
+
+test("what may not break stays in one line, also in what is in it, until something there says else", () => {
+  const world = made(".card { white-space: nowrap; } .free { white-space: normal; } .two { -webkit-line-clamp: 2; }"), lines = (...all: [string, string?][]) => last(world, ["div", "card"], ...all).lines;
+  expect([last(world, ["div", "card"]).lines, lines(["span"], ["b"]), lines(["p", "free"]), lines(["p", "free"], ["b"]), lines(["p", "two"])]).toEqual([1, 1, undefined, undefined, 2]);
+  expect(Object.keys(last(world, ["div", "card"]).text)).not.toContain("whiteSpace"); // no word of a phone's
+});
+
+test("while the score's card grows or shrinks to new points, they stay whole in one line: they are cut at its edge, and not made as narrow as it is", async () => {
+  const world = worldOf(await sheetOf(), PHONE), up: Parameters<typeof last>[1][] = [["body", "stage"], ["div", "play"], ["header", "play-top on"], ["div", "my-score"], ["span", "fits its-points"]];
+  expect(last(world, ...up).box).toMatchObject({ flexDirection: "row", overflow: "scroll" }); // only in a row that "scrolls" does a phone let something be wider than there is room
+  for (const words of [["b"], ["span", "in-a-row"]] as [string, string?][]) expect(last(world, ...up, words)).toMatchObject({ lines: 1, box: { flexShrink: 0 } });
+  expect(last(world, ...up.slice(0, 2)).box.overflow).toBe("hidden"); // the page itself is a column
+});
+
+test("with three games to go on with, what stands under the way to start one is not hidden by the ground behind it", async () => {
+  const world = worldOf(await sheetOf(), PHONE), many = Object.keys(world.asks).find((one) => one.includes(".my-games li:nth-child(3)"))!, up = (has?: string): Parameters<typeof last>[1][] => [["body", "page"], ["div", "home-band", has ? { ":has": `|${has}|` } : undefined]];
+  const over = last(world, ...up(many), ["div", "play-now"]);
+  expect(over.before?.box).toMatchObject({ bottom: -90 }); // the ground
+  for (const under of [["button", "own-game"], ["p", "crowd"]] as [string, string][]) expect(last(world, ...up(many), under).box.zIndex).toBeGreaterThanOrEqual(over.box.zIndex);
+});
+
+test("what is made larger for a moment keeps its own size, from which the next movement begins", () => {
+  const card = new Handle(null, () => {});
+  expect([card.offsetWidth, card.offsetHeight]).toEqual([0, 0]); // not drawn yet
+  card.native = { offsetWidth: 100, offsetHeight: 30, getBoundingClientRect: () => ({ width: 110, height: 33 }) };
+  expect([card.offsetWidth, card.offsetHeight, card.clientWidth, card.getBoundingClientRect().width]).toEqual([100, 30, 100, 110]);
 });
 
 test("places: rows, grids, turns, and what has no place of its own", () => {

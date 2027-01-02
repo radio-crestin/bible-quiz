@@ -234,7 +234,7 @@ describe.each(["friends", "online"] as const)("a game %s", (way) => {
   });
 
   test("shows the leaderboard on the phones only as often as was set", () => {
-    for (const [every, after] of [[undefined, [3]], [2, [2, 4]], [0, []]] as const) {
+    for (const [every, after] of [[undefined, [1, 2, 3]], [2, [2, 4]], [0, []]] as const) {
       const game = make(way, Array.from({ length: 6 }, (_, i) => ask(`Question ${i}`)));
       const here = join(game, ["ana", "dan"]);
       game.setLeaderboard(every);

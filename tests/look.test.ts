@@ -49,6 +49,15 @@ test("the name of whoever is away is the last to give way in a phone's lower bar
   expect(game).toMatch(/\.icon\.is-away \{ display: inline-block;/);
 });
 
+test("on the way into a game everything stands in the middle of the screen, as much free above as below, and a finger's last press leaves no answer looking chosen", async () => {
+  const [start, online, game, battle] = await Promise.all(["start", "online", "game", "battle"].map(css)) as [string, string, string, string];
+  expect(start).toMatch(/^\.way-in \{[^}]*align-content: center;[^}]*padding: \d+px \d+px; \}/m);
+  expect(game).toMatch(/^\.play-mid \{[^}]*justify-content: center;[^}]*padding: \d+px \d+px;/m);
+  expect(online).toMatch(/^\.wait \{[^}]*padding-block: \d+px/m);
+  for (const [, more] of [...start.matchAll(/\.way-in(?::has\([^)]*\))? \{([^}]*)\}/g), ...online.matchAll(/\.(?:wait|online-lobby)(?: > [^{]*)? \{([^}]*)\}/g)].slice(1)) expect(more).not.toMatch(/margin-top: auto|align-content: (start|end)|padding-(top|bottom): \d/);
+  for (const hover of [".pick:hover", ".countries li button:hover"]) expect(start + battle).toContain(`@media (hover: hover) { ${hover}`);
+});
+
 const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** A colour in OKLab, as eyes see it that mix up some of its parts as `m` says. */
 const seen = (hex: string, m = ALL) => {

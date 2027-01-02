@@ -95,7 +95,7 @@ export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shape
     return how >= 1 || how === 0 ? [x, y] : [x + Math.max(-26, Math.min(26, dx / how - dx)), y + Math.max(-26, Math.min(26, dy / how - dy))];
   }, at);
   return (
-    <svg ref={svg} class={`land-map ${choices.length ? `picks ${teamLook(battle!.pick!.side)}` : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
+    <svg ref={svg} class={`land-map ${choices.length ? `picks ${teamLook(battle!.pick!.side)}` : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={onTake && tap}>
       {pours.map(({ look, all }, i) => <clipPath key={`clip${look}`} id={`${id}-${i}`}>{all.map((r) => <path key={r} d={regions[r]!.d} />)}</clipPath>)}
       {regions.map(({ d }, r) => <path key={`s${r}`} class="shore" d={d} />)}
       <g class="under" transform="translate(0 14)">{regions.map(({ d }, r) => <path key={r} d={d} />)}</g>

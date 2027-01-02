@@ -559,9 +559,9 @@ export function Unfold({ tag, children, ...props }: Props) {
   return <Part {...props} tag={tag}>{all.map((one, i) => (tagOf(one) === "summary" ? <Fold key={i} open={open} press={() => setOpen(!open)}>{one as ReactElement<Props>}</Fold> : open ? <Fragment key={i}>{one}</Fragment> : null))}</Part>;
 }
 function Fold({ open, press, children }: { open: boolean; press: () => void; children: ReactElement<Props> }) {
-  const { node } = useContext(Where), { text, box, mode } = nodeOf(node, node!.world, "summary", children.props.class).look, size = text.fontSize * 0.6;
+  const { node } = useContext(Where), { text, box, mode } = nodeOf(node, node!.world, "summary", children.props.class).look, size = text.fontSize * 0.6, middle = box.marginLeft === "auto" && box.marginRight === "auto";
   return (
-    <Pressable role="button" aria-expanded={open} hitSlop={6} onPress={press} style={{ flexDirection: "row", alignItems: "center", alignSelf: "flex-start", columnGap: size * 0.7 }}>
+    <Pressable role="button" aria-expanded={open} hitSlop={6} onPress={press} style={{ flexDirection: "row", alignItems: "center", alignSelf: middle ? "center" : "flex-start", columnGap: size * 0.7 }}>
       {mode === "block" && !box.display && <Svg viewBox="0 0 10 10" width={size} height={size} style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}><Path d="M1 0L10 5L1 10Z" fill={text.color} /></Svg>}
       {children}
     </Pressable>
