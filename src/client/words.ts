@@ -396,7 +396,7 @@ const WORDS = {
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
   leaderboard: ["Arată clasamentul", "Show the leaderboard"],
-  leaderboardUsual: ["Automat: primele 3, apoi din 3 în 3", "Automatic: the first 3, then every 3"],
+  leaderboardUsual: ["Automat: după 1, 2, 3, 6, 9…", "Automatic: after 1, 2, 3, 6, 9…"],
   leaderboardEach: ["După fiecare întrebare", "After every question"],
   leaderboardEnd: ["Doar la sfârșit", "Only at the end"],
   icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],
