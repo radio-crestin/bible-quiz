@@ -728,7 +728,7 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private leave(ws: LiveSocket) {
-    const seat = this.seats.get(ws), led = Boolean(seat?.id && this.leads(seat));
+    const seat = this.seats.get(ws), led = Boolean(this.game && seat?.id && this.leads(seat));
     this.place(ws, null);
     if (this.game?.state.reading && !this.hosted() && !(this.verse && this.seats.has(this.verse.by))) { // nobody is there to close it: it stays until the game goes on by itself
       this.game.showsVerse(false, Date.now());
