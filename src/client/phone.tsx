@@ -16,7 +16,7 @@ import { type Live, serverNow, useHeld, useLeft } from "./live";
 import { isShown } from "./pace";
 import { OptionIcon, TILES } from "./art";
 import { LOOKS, Sent, Told, Write, kindsOf } from "./typed";
-import { AwayNow, Dialog, Icon, Loading, Medal, RobotSign, Said, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
+import { AwayNow, Dialog, Icon, Loading, Medal, RobotSign, signs, Tile, TimeBar, Words, useCount, useGlide, useWait } from "./ui";
 import { behind, counted, lang, num, place, t, unit, worth } from "./words";
 import { fill } from "./words-look";
 
@@ -216,7 +216,7 @@ export function Turn({ view, me, live, onAnswer, standing, after, goOn, pause, t
           <div key="says" class="says" role="status">
             <h1 class="pop">{verdict}</h1>
             {pays && <p class="gained pop">+{num(gained)}</p>}
-            {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span><Said text={behind(result!.behind.robot ? signed(result!.behind.name) : result!.behind.name, result!.behind.gap)} /></span>}</p>)}
+            {standing ?? (!seen && slide.points !== 0 && !isSolo(view) && (me.score > 0 || result!.behind) && <p class="standing pop">{me.score > 0 && <b>{me.rank === 1 ? t.leading : place(me.rank)}</b>}{result!.behind && <span>{signs(behind(result!.behind.robot ? signed(result!.behind.name) : result!.behind.name, result!.behind.gap))}</span>}</p>)}
           </div>
           {graphed && <button type="button" class="graph-sheet" aria-label={slide.typed ? t.whoKnew : t.whoChose} onClick={look}><Graph counts={graphed} typed={slide.typed} correct={slide.correct!} mine={mine ?? undefined} people={under} me={me.id} /></button>}
         </>) : (
@@ -273,7 +273,7 @@ export function Finish({ view, me, won, says, alone, picture, children }: { view
     <main class="finish">
       <canvas ref={canvas} class="sky" />
       {!view.teams && !alone && me.score > 0 && <span class="medal-big pop"><span class="spoken">{t.finalPlace}: </span><Medal place={me.rank} /></span>}
-      <h1 class="pop">{won || says ? <Said text={(won ?? says)!} /> : (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
+      <h1 class="pop">{won || says ? signs((won ?? says)!) : (first ? t.youWon : me.score > 0 && !view.teams && !alone && me.rank < 4 ? `${place(me.rank)}!` : t.wellPlayed)}</h1>
       {picture}
       <dl class="facts"><div class="pop"><dd>{num(points)}</dd><dt>{unit(me.score, "point")}</dt></div><div class="pop"><dd>{fill(t.placeOf, { n: me.hits, all: view.questions })}</dd><dt>{t.hitsRight}</dt></div></dl>
       {children}

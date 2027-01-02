@@ -6,7 +6,7 @@ import { serverNow, useLeft } from "./live";
 import { MapEnd } from "./battle";
 import { DRUMS_MS, MAP_END_MS, PLACES_MS, suspenseUntil } from "./pace";
 import { TeamTag, inGame } from "./teams";
-import { Called, Icon, Medal } from "./ui";
+import { called, Icon, Medal } from "./ui";
 import { num, t } from "./words";
 
 const [FIRST, SECOND, THIRD] = PLACES_MS;
@@ -35,7 +35,7 @@ function Places({ view }: { view: View }) {
     return () => timers.forEach(clearTimeout);
   }, []);
   // Two in the same place are told together, at the end, when it is the first.
-  const all: { key: string; rank: number; score: number; name: ComponentChildren }[] = view.teams ? inGame(view).map((team) => ({ key: `${team.n}`, rank: team.rank, score: team.score, name: <TeamTag view={view} n={team.n} /> })) : view.top!.map((p) => ({ key: p.id, rank: p.rank, score: p.score, name: <strong><Called id={p.id} name={p.name} /></strong> }));
+  const all: { key: string; rank: number; score: number; name: ComponentChildren }[] = view.teams ? inGame(view).map((team) => ({ key: `${team.n}`, rank: team.rank, score: team.score, name: <TeamTag view={view} n={team.n} /> })) : view.top!.map((p) => ({ key: p.id, rank: p.rank, score: p.score, name: <strong>{called(p)}</strong> }));
   const [, second, third] = all.map((one) => (one.rank > 1 && one.score ? one : undefined));
   const drums = age >= FIRST - DRUMS_MS;
   return (

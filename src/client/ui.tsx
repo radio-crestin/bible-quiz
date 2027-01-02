@@ -21,10 +21,13 @@ import { whole } from "./words-look";
 export { LanguageButton, type IconName };
 export const Icon = ({ name, look = "", label }: { name: IconName; look?: string; label?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" })}><path d={ICONS[name]} /></svg>;
 export const RobotSign = () => <Icon name="robot" label={t.robot} />;
-/** A sentence as it is, with the sign of a robot right beside each robot's name in it (`signed` in shared/names.ts). */
-export const Said = ({ text }: { text: string }) => <>{partsOfSigned(text).map((part, i) => (i % 2 ? <span key={i} class="signed"><RobotSign />{part}</span> : part))}</>;
+/**
+ * A sentence as it is, with the sign of a robot right beside each robot's name in it (`signed` in shared/names.ts). No component of its own:
+ * the app draws words only where the element around them sees them.
+ */
+export const signs = (text: string) => partsOfSigned(text).map((part, i) => (i % 2 ? <span key={i} class="signed"><RobotSign />{part}</span> : part));
 /** A player's name, and whether it is a robot's. */
-export const Called = ({ id, name }: { id: string; name: string }) => <Said text={isRobot({ id }) ? signed(name) : name} />;
+export const called = ({ id, name }: { id: string; name: string }) => signs(isRobot({ id }) ? signed(name) : name);
 
 /** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
