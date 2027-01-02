@@ -29,3 +29,5 @@ export function feelView(code: string, { phase, index, slide, me }: View) {
 export const feelAnswer = (code: string, index: number) => tremble("answer", `${code} ${index}`, 25);
 /** Whether it is news: true only once for each time they were moved. */
 export const feelMoved = (code: string, at: number) => tremble("moved", `${code} ${at}`, 60);
+/** In a battle: somebody attacks this player, or has just taken something of theirs. */
+export const feelHit = (lost: boolean) => void (navigator.userActivation?.hasBeenActive !== false && navigator.vibrate?.(lost ? [40, 50, 40] : 60));

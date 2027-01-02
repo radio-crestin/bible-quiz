@@ -5,6 +5,7 @@ import type { Team } from "../shared/teams";
 import { pick as inLang, plain } from "../shared/text";
 import { answerSaid } from "../shared/typed";
 import { countryName, useCountry } from "./country";
+import { feelHit } from "./feel";
 import { ICONS, type IconName } from "./icons";
 import { type Shapes, shapesOf } from "./lands";
 import { serverNow, useLeft } from "./live";
@@ -35,8 +36,10 @@ const NEAR_PX = 70; // a finger that falls beside a region means the closest one
 const TOO_SOON_MS = 400; // a press that was still meant for what stood there before
 const PX = 256; // the side of an icon's own square
 
-/** An icon on the map, its middle at this point. */
-const Sign = ({ name, x, y, size, look }: { name: IconName; x: number; y: number; size: number; look: string }) => <path class={look} transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / PX})`} d={ICONS[name]} />;
+/** An icon on the map, its middle at this point. All parts of the map lie side by side in the drawing, none in another: so the app can dress each one from the style sheets too. */
+const sign = (key: string, name: IconName, look: string, [x, y]: readonly [number, number], size: number) => <path key={key} class={look} transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / PX})`} d={ICONS[name]} />;
+/** Words on the map, in the middle of this point. */
+const words = (key: string, look: string, [x, y]: readonly [number, number], size: number, said: string | number) => <text key={key} class={look} x={x} y={y + size * 0.35} font-size={size} text-anchor="middle">{said}</text>;
 
 /** The map as it is now: each side's regions in its colour with what they are worth, its base with the towers that stand, what is marked or attacked. `onTake`: this player may choose one of `pick.from`. */
 export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes: Shapes | null; battle?: BattleView; label: string; onTake?: (region: number) => void; mine?: number; names?: (side: number) => string }) {
@@ -65,13 +68,14 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
       })}
       {choices.map((r) => <path key={`g${r}`} class={`edge ${land!.owners[r] === FREE ? "" : "aims"} ${r === mine ? "mine" : ""}`} d={regions[r]!.d} />)}
       {fresh.map((r) => <path key={`f${r}`} class="fresh" d={regions[r]!.d} />)}
-      {regions.map(({ at: [x, y], room }, r) => {
+      {regions.flatMap(({ at, room }, r) => {
         const owner = land?.owners[r] ?? FREE, marked = marker.get(r), base = land?.bases[r] ?? FREE;
-        if (base !== FREE) return <Base key={r} x={x} y={y} towers={land!.towers[base]!} shakes={hit?.region === r} name={names?.(base)} />;
-        if (owner !== FREE) return <text key={r} class="worth" x={x} y={y} font-size={Math.max(30, Math.min(44, room * 0.95))}>{land!.worth[r]}</text>;
-        return marked !== undefined && <g key={r} class={`marks ${teamLook(marked)}`}><Sign name="flag" look="mark" x={x} y={y} size={Math.max(44, Math.min(70, room * 1.5))} /></g>;
+        if (base !== FREE) return baseAt(r, at, land!.towers[base]!, hit?.region === r, names?.(base));
+        if (owner !== FREE) return words(`w${r}`, "worth", at, Math.max(30, Math.min(44, room * 0.95)), land!.worth[r]!);
+        const size = Math.max(44, Math.min(70, room * 1.5));
+        return marked === undefined ? [] : [sign(`m${r}`, "flag", "flagged-edge", at, size), sign(`n${r}`, "flag", `flagged ${teamLook(marked)}`, at, size)];
       })}
-      {target !== undefined && <Attack shapes={shapes} land={land!} from={aim!.side!} to={target} />}
+      {target !== undefined && attackOn(shapes, land!, aim!.side!, target)}
       {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
       {mine !== undefined && choices.includes(mine) && <path class="chosen" transform={`translate(${regions[mine]!.at[0] - 32} ${regions[mine]!.at[1] - 32}) scale(.25)`} d={ICONS.check} />}
     </svg>
@@ -79,25 +83,24 @@ export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes
 }
 
 const TOWER = 58; // how large each tower of a base is on the map, which is 1000 units long
-/** A base: its three towers, those that fell only as a trace of where they stood. */
-function Base({ x, y, towers, shakes, name }: { x: number; y: number; towers: number; shakes: boolean; name?: string }) {
-  const order = [1, 0, 2]; // the one in the middle is the last to fall
-  return (
-    <g class={`base ${shakes ? "hit" : ""}`}>
-      {[0, 1, 2].map((n) => <Sign key={n} name="turret" look={order.indexOf(n) < towers ? "stands" : "fallen"} x={x + (n - 1) * TOWER * 0.78} y={y + (n === 1 ? -7 : 2)} size={n === 1 ? TOWER * 1.16 : TOWER} />)}
-      {name && <text class="base-name" x={x} y={y + TOWER * 1.05}>{name}</text>}
-    </g>
-  );
+/** A base: its three towers, those that fell only as a trace of where they stood. The one in the middle is the last. */
+function baseAt(r: number, [x, y]: readonly [number, number], towers: number, hit: boolean, name?: string) {
+  const all = [[0, 1], [2, 2], [1, 0]].map(([n, before]) => ({ n: n!, stands: towers > before!, at: [x + (n! - 1) * TOWER * 0.78, y + (n === 1 ? -7 : 2)] as const, size: n === 1 ? TOWER * 1.16 : TOWER })), under = [x, y + TOWER * 1.05] as const;
+  return [
+    ...all.filter(({ stands }) => stands).map(({ n, at, size }) => sign(`h${r}-${n}`, "turret", "tower-edge", at, size)),
+    ...all.map(({ n, stands, at, size }) => sign(`t${r}-${n}`, "turret", stands ? `tower ${hit ? "hit" : ""}` : "tower-gone", at, size)),
+    ...(name ? [words(`e${r}`, "base-edge", under, 27, name), words(`b${r}`, "base-name", under, 27, name)] : []),
+  ];
 }
 
 /** From the closest region of whoever attacks, over the map into the one that they want. */
-function Attack({ shapes: { regions }, land, from, to }: { shapes: Shapes; land: Land; from: number; to: number }) {
+function attackOn({ regions }: Shapes, land: Land, from: number, to: number) {
   const [x, y] = regions[to]!.at, own = land.owners.flatMap((owner, r) => (owner === from ? [regions[r]!.at] : [])), far = ([a, b]: [number, number]) => Math.hypot(a - x, b - y);
-  if (!own.length) return null;
+  if (!own.length) return [];
   const [a, b] = own.reduce((one, other) => (far(other) < far(one) ? other : one)), bend = 0.22, mid = [(a + x) / 2 + (y - b) * bend, (b + y) / 2 - Math.abs(x - a) * bend];
   const way = Math.atan2(y - mid[1]!, x - mid[0]!), back = 34, tip = [x - Math.cos(way) * 6, y - Math.sin(way) * 6], wing = (by: number) => `${tip[0]! - Math.cos(way + by) * back} ${tip[1]! - Math.sin(way + by) * back}`;
-  const d = `M${a} ${b}Q${mid[0]} ${mid[1]} ${tip[0]! - Math.cos(way) * 16} ${tip[1]! - Math.sin(way) * 16}`;
-  return <g class={`attack ${teamLook(from)}`}><path class="way edge-of" d={d} pathLength={1} /><path class="way" d={d} pathLength={1} /><path class="tip" d={`M${tip[0]} ${tip[1]}L${wing(0.55)}L${wing(-0.55)}Z`} /></g>;
+  const d = `M${a} ${b}Q${mid[0]} ${mid[1]} ${tip[0]! - Math.cos(way) * 16} ${tip[1]! - Math.sin(way) * 16}`, side = teamLook(from);
+  return [<path key="way-edge" class="way-edge" d={d} pathLength={1} />, <path key="way" class={`way ${side}`} d={d} pathLength={1} />, <path key="tip" class={`tip ${side}`} d={`M${tip[0]} ${tip[1]}L${wing(0.55)}L${wing(-0.55)}Z`} />];
 }
 
 /** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". */
@@ -126,7 +129,7 @@ function SideCard({ view, team: { n, score, size, gained }, me, out, leads, turn
     <li class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${turn ? "turn-now" : ""} ${out ? "is-out" : ""}`} aria-current={me?.team === n || undefined}>
       {leads && <span class="leads"><Icon name="crown" /><span class="spoken">{t.leads}</span></span>}
       <b>{num(shown)}</b>
-      <span><strong>{isBot(view, n) && <Icon name="robot" />}{sideName(view, n, me)}</strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
+      <span><strong>{isBot(view, n) && <Icon name="robot" />}<span>{sideName(view, n, me)}</span></strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
       {out ? <small class="fell">{t.hasFallen}</small> : towers !== undefined && <span class="towers" role="img" aria-label={`${t.theTowers}: ${towers}`}>{[1, 2, 3].map((one) => <Icon key={one} name="turret" look={one <= towers ? "" : "gone"} />)}</span>}
       {gained !== 0 && view.phase === "map" && <em key={view.since} class={`gain ${gained < 0 ? "loss" : ""}`}>{gained > 0 ? "+" : "−"}{num(Math.abs(gained))}</em>}
     </li>
@@ -212,7 +215,7 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
     say({ t: "take", region });
   };
   const { title, hint } = mapSays(view, shapes, me), [news] = battle.news ?? [], bad = news && news.of === me.team && news.side !== me.team && ["attack", "took", "tower", "fell"].includes(news.what), good = news && news.side === me.team && ["took", "won", "held", "tower", "fell", "rebuilt", "decided"].includes(news.what) && (news.what !== "held" || view.teams!.some((team) => team.n === me.team && team.gained));
-  useEffect(() => void (bad && !document.hidden && navigator.vibrate?.(news!.what === "attack" ? 60 : [40, 50, 40])), [view.since]);
+  useEffect(() => void (bad && feelHit(news!.what !== "attack")), [view.since]);
   return (
     <main class={`map-scene ${chooses ? "my-turn" : bad ? "under-attack" : good ? "good-news" : ""}`}>
       <div class="map-says" role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>

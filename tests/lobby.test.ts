@@ -39,7 +39,10 @@ let rooms: Map<string, Kept>, meeting: Kept, running: Map<Kept, any>;
 /** An object of the site, started when it is first needed. */
 const awake = (Kind: any, kept: Kept) => running.get(kept) ?? (running.set(kept, new Kind(kept.ctx, env)), running.get(kept));
 const one = (kinds: Map<string, Kept>, name: string) => kinds.get(name) ?? (kinds.set(name, new Kept()), kinds.get(name)!);
+/** A database with nothing in it, whatever is asked: a battle then has only its quiz's own questions. */
+const empty: any = new Proxy(() => empty, { get: (_, name) => (name === "then" ? (done: (rows: unknown[]) => void) => done([]) : empty), apply: () => empty });
 const env = {
+  DB: empty,
   BETTER_AUTH_SECRET: "a secret of these tests",
   ROOMS: { idFromName: (code: string) => code, get: (code: string) => awake(GameRoom, one(rooms, code)) },
   ONLINE: { idFromName: () => "all", get: () => awake(Online, meeting) },
@@ -80,6 +83,7 @@ const line = (room: Kept, seat: unknown): Phone => {
 /** Somebody comes and waits in the quiz's lobby, or in that for a country's map. */
 const comes = async (name: string, { battle, shown }: { battle?: "RO" | "PT"; shown?: boolean } = {}) => {
   const code = await env.ONLINE.get().enter("quiz", battle ? long : quiz, "http://here", battle);
+  await Promise.all(rooms.get(code)!.told); // what was brought for a battle is in, before the room sleeps
   const room = rooms.get(code)!;
   await says(room, line(room, { role: "player", id: null, host: false }), { t: "join", name, shown });
   return room;
@@ -336,7 +340,7 @@ test("on a map too, nobody is told the name of whoever did not agree to be seen"
   clean();
   const many = await comes("Hidden Hanna", { battle: "RO" });
   for (const name of ["Ruth", "Boaz", "Noah", "Eva", "Dan"]) await comes(name, { battle: "RO", shown: true });
-  await pass(many, 1000_000);
+  await pass(many, 45 * 60_000); // nobody answers or chooses anything: even so it is over well within an hour
   const views = (many.sockets[1] as Phone).views;
   expect(views.at(-1)).toMatchObject({ phase: "podium" });
   expect(JSON.stringify(views)).toContain("Boaz");

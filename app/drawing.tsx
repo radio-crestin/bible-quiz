@@ -3,7 +3,7 @@
 import { type ReactElement, type ReactNode, memo, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
-import Svg, { Circle, G, Path, Rect } from "react-native-svg";
+import Svg, { Circle, G, Path, Rect, Text } from "react-native-svg";
 import { Where, attrsOf, boxOf, curve, happened, heard, spacedIn, tagOf, useNode } from "./elements";
 import { flat } from "./flat";
 import { type Handle, Matrix } from "./handle";
@@ -11,7 +11,7 @@ import { type Node, type Paint, type Way, nodeOf } from "./look";
 import { holds, middleOf } from "./outline";
 
 type Props = Record<string, any>;
-const LINES: Record<string, any> = { path: Path, rect: Rect, circle: Circle, g: G };
+const LINES: Record<string, any> = { path: Path, rect: Rect, circle: Circle, g: G, text: Text };
 const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|data-|role|tag|children|style|tabIndex|on[A-Z])/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));
 /** What an icon is made of: no style sheet says anything about it. */
 const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
@@ -43,9 +43,10 @@ interface Layer { sign: string; what: ReactNode[]; moves?: Props }
 
 const shown = ({ key, tag, props, node }: Piece, paint: Paint = {}, opacity = Number(node.look.box.opacity ?? 1)): ReactNode => {
   const Line = LINES[tag];
-  return Line && <Line key={key} {...camel(props)} {...node.look.paint} {...paint} opacity={opacity}>{props.children ? lines(props.children) : null}</Line>;
+  const { fontFamily, fontWeight } = node.look.text, words = Line === Text; // on a map: what a region is worth, in the letters that the style sheets ask for
+  return Line && <Line key={key} {...camel(props)} {...node.look.paint} {...paint} {...(words && { fontFamily, fontWeight })} opacity={opacity}>{words ? String(props.children) : props.children ? lines(props.children) : null}</Line>;
 };
-const signOf = ({ key, props, node }: Piece, more: unknown = "") => `${key} ${JSON.stringify(node.look.paint)} ${node.look.box.opacity ?? ""} ${props.transform ?? ""} ${props.d?.length} ${JSON.stringify(more)}`;
+const signOf = ({ key, props, node }: Piece, more: unknown = "") => `${key} ${JSON.stringify(node.look.paint)} ${node.look.box.opacity ?? ""} ${props.transform ?? ""} ${props.d?.length ?? `${props.x} ${props.children}`} ${JSON.stringify(more)}`;
 /** How much a movement has of something at a moment of it, between what it has at some: in even steps. */
 const between = (all: [at: number, is: number][], at: number) => { const after = all.findIndex(([one]) => one >= at), [b, y] = all[after < 0 ? all.length - 1 : after]!, [a, x] = all[Math.max(0, after - 1)]!; return b === a ? y : x + ((y - x) * (at - a)) / (b - a); };
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
