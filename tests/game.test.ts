@@ -257,16 +257,9 @@ describe("a question that says no time", () => {
 });
 
 describe("the leaderboard", () => {
-  test("not set: about every ten questions, evenly, at least once, and never after the last one", () => {
-    expect([2, 3, 5, 8, 10, 12, 20, 25, 30].map((n) => leaderboardsAfter(n))).toEqual([[1], [2], [3], [4], [5], [6], [10], [8, 17], [10, 20]]);
-    for (let n = 2; n <= 100; n++) {
-      const after = [0, ...leaderboardsAfter(n), n];
-      const parts = after.slice(1).map((at, i) => at - after[i]!);
-      expect(after.length).toBeGreaterThan(2);
-      if (n >= 15) for (const part of parts) expect(part).toBeWithin(7, 14); // about ten
-      expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1); // evenly: a short game's is in its middle
-    }
-    expect([leaderboardsAfter(0), leaderboardsAfter(1)]).toEqual([[], []]);
+  test("not set: after the first, the second and the third question, then after every third, and never after the last one", () => {
+    expect(leaderboardsAfter(15)).toEqual([1, 2, 3, 6, 9, 12]);
+    expect([0, 1, 2, 3, 4, 6, 7, 10].map((n) => leaderboardsAfter(n))).toEqual([[], [], [1], [1, 2], [1, 2, 3], [1, 2, 3], [1, 2, 3, 6], [1, 2, 3, 6, 9]]);
   });
 
   test("set: after each that many questions, or only at the end", () => {
@@ -293,9 +286,9 @@ describe("the leaderboard", () => {
   const twelve = Array.from({ length: 12 }, () => ask());
 
   test("comes in a game as often as was set, counting its questions alone, and the podium still ends it", () => {
-    expect(played(start(twelve))).toEqual([5]);
+    expect(played(start(twelve))).toEqual([0, 1, 2, 5, 8]);
     const slides: Slide[] = [{ type: "info", text: t("Welcome"), body: t("") }, ...twelve, { type: "info", text: t("The end"), body: t("") }];
-    for (const [every, after] of [[undefined, [6]], [5, [5, 10]], [12, []], [0, []]] as const) {
+    for (const [every, after] of [[undefined, [1, 2, 3, 6, 9]], [5, [5, 10]], [12, []], [0, []]] as const) {
       const game = start(slides);
       game.setLeaderboard(every);
       expect(played(game)).toEqual([...after]);

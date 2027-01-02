@@ -396,7 +396,7 @@ const WORDS = {
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
   leaderboard: ["Arată clasamentul", "Show the leaderboard"],
-  leaderboardUsual: ["Automat: cam la 10 întrebări", "Automatic: about every 10"],
+  leaderboardUsual: ["Automat: primele 3, apoi din 3 în 3", "Automatic: the first 3, then every 3"],
   leaderboardEach: ["După fiecare întrebare", "After every question"],
   leaderboardEnd: ["Doar la sfârșit", "Only at the end"],
   icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],
@@ -562,7 +562,7 @@ export const leaderboardIn = (after: number[]) => {
   const ro = lang.value === "ro", last = after.at(-1);
   if (!last) return ro ? "În acest concurs: doar la sfârșit, cu podiumul." : "In this quiz: only at the end, with the podium.";
   if (after.length === 1) return ro ? `În acest concurs: după întrebarea ${last}, apoi la sfârșit.` : `In this quiz: after question ${last}, then at the end.`;
-  const list = after.length > 5 ? `${after.slice(0, 3).join(", ")} … ${last}` : `${after.slice(0, -1).join(", ")} ${ro ? "și" : "and"} ${last}`;
+  const list = after.length > 5 ? `${after.slice(0, 4).join(", ")} … ${last}` : `${after.slice(0, -1).join(", ")} ${ro ? "și" : "and"} ${last}`;
   return ro ? `În acest concurs: după întrebările ${list}, apoi la sfârșit.` : `In this quiz: after questions ${list}, then at the end.`;
 };
 export const streak = (n: number) => (lang.value === "ro" ? `${counted(n, "rightAnswer")} la rând` : `${n} right in a row`);
