@@ -138,10 +138,11 @@ test("on the first page no card of the fan reaches the button, on any screen, an
     const free = (fan.height as number) - reach + Number(band.rowGap ?? band.gap) + Number(play.marginTop);
     expect({ width, height, free: free >= 12 }).toEqual({ width, height, free: true });
   }
-  expect(css).toContain("@media (hover: hover) { .fan li:hover { z-index: 9; }");
-  // It only slides to its side: nothing else about it changes, and no other card moves for it.
-  const pointed = [...css.matchAll(/([^{}]*\.fan[^{}]*:hover[^{}]*)\{([^{}]*)\}/g)].map(([, who, what]) => [who!.trim(), what!.trim()]);
-  expect(pointed).toEqual([[".fan li:hover", "z-index: 9;"], [".fan li:hover a", expect.stringMatching(/^transform: translateX\(clamp\([^;]*\)\);$/)]]);
+  // Only the card pointed at moves: it swings out to its side, comes before the others out there, and ends where it was.
+  const pointed = [...css.matchAll(/([^{}]*\.fan[^{}]*(?::hover|\.swings)[^{}]*)\{/g)].map(([, who]) => who!.trim());
+  expect(pointed).toEqual([".fan li:hover", ".fan li.swings:not(:hover)", ".fan li.swings a"]);
+  expect(css).toMatch(/\.fan li:hover \{ z-index: 10; transition: z-index 0s \.\d+s; \}/);
+  expect(css).toMatch(/@keyframes swing \{ 0% \{ transform: none;.* 100% \{ transform: none; \} \}/);
   // It opens from a closed deck, and no card waits for its turn: the phone can draw one that waits where it ends.
   const world = made(css), [first, end] = [-2, 2].map((k) => (last(world, ["div", "home-band"], ["ul", "fan"], ["li", "", {}, { "--k": k, "--far": 2 }]).box.ways as Way[])[0]!), leans = (way: Way) => parseFloat((way.frames["0%"]!.transform as { rotate?: string }[])[1]!.rotate!);
   expect([first!.wait, end!.wait]).toEqual([0, 0]);
