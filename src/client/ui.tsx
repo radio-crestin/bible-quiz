@@ -3,8 +3,8 @@ import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { encode } from "uqr";
 import { pageOf } from "../shared/address";
-import { NAME_MOST, funnyName } from "../shared/names";
-import type { View } from "../shared/protocol";
+import { NAME_MOST, funnyName, partsOfSigned, signed } from "../shared/names";
+import { type View, isRobot } from "../shared/protocol";
 import { LEAD_MS, leaderboardsAfter } from "../shared/score";
 import { type Text, pick } from "../shared/text";
 import { me } from "./api";
@@ -19,7 +19,15 @@ import { counted, everyFew, lang, leaderboardIn, num, pageTitle, t } from "./wor
 import { whole } from "./words-look";
 
 export { LanguageButton, type IconName };
-export const Icon = ({ name, look = "" }: { name: IconName; look?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={ICONS[name]} /></svg>;
+export const Icon = ({ name, look = "", label }: { name: IconName; look?: string; label?: string }) => <svg class={`icon ${look}`.trim()} viewBox="0 0 256 256" fill="currentColor" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": "true" })}><path d={ICONS[name]} /></svg>;
+export const RobotSign = () => <Icon name="robot" label={t.robot} />;
+/**
+ * A sentence as it is, with the sign of a robot right beside each robot's name in it (`signed` in shared/names.ts). No component of its own:
+ * the app draws words only where the element around them sees them.
+ */
+export const signs = (text: string) => partsOfSigned(text).map((part, i) => (i % 2 ? <span key={i} class="signed"><RobotSign />{part}</span> : part));
+/** A player's name, and whether it is a robot's. */
+export const called = ({ id, name }: { id: string; name: string }) => signs(isRobot({ id }) ? signed(name) : name);
 
 /** Where someone types their name, and beside it a button that makes up a funny one, another at each press. The words for it are the page's own: `<label for="name">`. */
 export function NameField({ name, onName, wrong }: { name: string; onName: (name: string) => void; wrong?: string }) {
@@ -66,13 +74,12 @@ export const sizeOf = (text: Text, steps: number[]) => {
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-/** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
+/** The site's three places, and a fourth for its owner. A person's quizzes are in their account. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(quiz\/.*|quizzes.*|play)?$/ },
   { to: "/top", icon: "cup", name: "tabTop", of: /^\/top(\/|$)/ },
-  { to: "/panel", icon: "pencil", name: "panel", of: /^\/(panel|make)/ },
   { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
-  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login|results)$/ },
+  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login|results|panel.*|make.*)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
 /** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
@@ -81,7 +88,7 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
   const inGame = at.startsWith("/host/") || /^\/\d{6}$/.test(at);
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
-    const [news, what] = to === "/panel" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
+    const [news, what] = to === "/account" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
     return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
   };
   return (

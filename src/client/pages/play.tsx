@@ -134,7 +134,7 @@ export function Play({ code }: { code: string }) {
       {onMap && <Mine view={view} me={onMap} action={picks ? (me!.leads ? null : undefined) : alone ? <GoOn view={view} say={game.say} label={view.index < 0 ? t.mapStart : undefined} /> : hold}><TeamTag view={view} n={onMap.team!} /></Mine>}
       {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <>{!(alone && steps) && hold}{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag view={view} n={me.team} />}</Mine>}
       {reports.window}
-      <Reading view={view} say={!alone && passOf(code, "host") ? game.say : undefined} live={link === "live"} />
+      <Reading view={view} say={!alone && view.way !== "online" && (me?.leads || passOf(code, "host")) ? game.say : undefined} live={link === "live"} busy={reports.open || leaving} />
     </div>
   );
 }

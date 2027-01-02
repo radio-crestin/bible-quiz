@@ -76,6 +76,8 @@ export function useReports(code: string, view: View | null, gone: boolean) {
   return {
     /** Whether the game waits: somebody who plays alone is writing now. */
     holds: waits && ((about !== null && !late) || listing),
+    /** Whether its window is open. */
+    open: (about !== null && !late) || listing,
     /** Whether there is anything to report once the game is closed. */
     some: Boolean(all?.length),
     /** At the top, while a question is on the screen. With another report begun and not sent it has a dot and, once this question is answered, asks which of them. */

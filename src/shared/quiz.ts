@@ -76,7 +76,7 @@ export const quizSchema = z.strictObject({
     .default(true)
     .describe("true: after Start the game moves on by itself, from each question to its answer and the next slide. false: after each answer whoever leads the game presses to go on. Each question keeps its own time either way. Online every game moves on by itself"),
   leaderboardEvery: z.number().int().min(0).max(LIMITS.slides).optional()
-    .describe("After how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Left out: about every 10 questions, and once in the middle of a shorter quiz"),
+    .describe("After how many questions the leaderboard is shown: 1 after each, 5 after every fifth, 0 only at the end. Left out: after each of the first 3 questions, then after every 3"),
   icons: z.boolean().optional().describe("true: each option also carries a small icon (a flame, a fish, a star, a leaf), for people who can't tell its colour. Left out: none"),
   warmUp: z.strictObject({ on: z.boolean().default(true), questions: z.array(warmUpQuestion).max(LIMITS.warmUp).default([]) }).optional()
     .describe("Questions that people may play on their own phones while they wait in the lobby, for no points; they stop when the game starts. With none written here, some of the site's own are drawn at random. on: false, and this quiz has no warm-up. Leave it out unless they ask; write its questions in full, with no media, and never ones that are in the quiz"),

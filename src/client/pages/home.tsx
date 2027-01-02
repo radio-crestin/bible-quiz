@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { homeTitle, inList } from "../../shared/listed";
+import { homeTitle } from "../../shared/listed";
 import { isEbibliaSite } from "../../shared/limits";
 import { type Text, pick } from "../../shared/text";
 import { wakeAlone } from "../alone";
 import { Failed, call, hosted, loadSource, me, source } from "../api";
-import { Logo, Picture } from "../art";
+import { Picture } from "../art";
 import { OwnGame } from "../create";
 import { InstallButton, InstallOffer } from "../install";
 import { dropGame, dropPass, leaveOut, leftGames, passes } from "../live";
@@ -22,14 +22,23 @@ const CARDS: [subject: string, name: Text][] = [
   ["topics-miracles-of-jesus", { ro: "Minunile Domnului Isus", en: "Miracles of Jesus" }],
   ["people-goliath", { ro: "David și Goliat", en: "David and Goliath" }], ["people-solomon", { ro: "Solomon", en: "Solomon" }], ["people-daniel", { ro: "Daniel", en: "Daniel" }],
 ];
-const Cards = () => (
-  <ul class="fan" aria-label={t.pickOne}>
+const PICTURES_MS = 900;
+/** They open as in a hand (home.css), once their pictures are there, or after a moment without them. */
+function Cards() {
+  const [held, setHeld] = useState(typeof Image !== "undefined");
+  useEffect(() => {
+    if (!held) return;
+    const open = () => setHeld(false), late = setTimeout(open, PICTURES_MS);
+    void Promise.all(CARDS.map(([subject]) => { const picture = new Image(); picture.src = pictureOf(`rc-${subject}-1`)!; return picture.decode?.().catch(() => {}); })).then(open);
+    return () => clearTimeout(late);
+  }, []);
+  return <ul class={held ? "fan held" : "fan"} aria-label={t.pickOne}>
     {CARDS.map(([subject, name], i) => {
       const id = `rc-${subject}-1`, off = i - (CARDS.length - 1) / 2; // how far from the middle
       return <li key={id} style={{ "--k": off, "--far": Math.abs(off) }}><a href={`/quiz/${id}`} aria-label={pick(name, lang.value)}><Picture src={pictureOf(id)!} /><b>{pick(name, lang.value)}</b></a></li>;
     })}
-  </ul>
-);
+  </ul>;
+}
 
 /** One thing to do: start a game. Under it, a game of one's own; a friend's code is typed behind a button in the bar at the top, and the list of quizzes is a page further. */
 export function Home() {
@@ -53,9 +62,8 @@ export function Home() {
         </div>
       </main>
       {!isEbibliaSite(location.host) && <footer class="band home-foot">
-        <div class="foot-top"><div><Logo /></div><InstallButton /></div>
-        <p class="foot-links"><a class="link" href="/quizzes">{inList("all", "name", lang.value)}</a><a class="link" href="/assistants">{t.withAssistant}</a><a class="link" href="/privacy">{t.privacy}</a></p>
-        <p class="foot-last"><a class="link" href="/terms">{t.terms}</a><OpenSource /></p>
+        <div class="foot-links"><a class="link" href="/quizzes">{t.footQuizzes}</a><a class="link" href="/assistants" title={t.withAssistant}>{t.footAssistants}</a><InstallButton /></div>
+        <div class="foot-links"><a class="link" href="/privacy" title={t.privacy}>{t.footPrivacy}</a><a class="link" href="/terms" title={t.terms}>{t.footTerms}</a><OpenSource /></div>
       </footer>}
       <InstallOffer />
     </>
@@ -79,7 +87,7 @@ function Crowd() {
 function OpenSource() {
   const url = useStore(source);
   useEffect(() => void loadSource(), []);
-  return url && <a class="link code-link" href={url} target="_blank" rel="noopener noreferrer"><Icon name="github" />{t.openSource}</a>;
+  return url && <a class="link" href={url} title={t.openSource} target="_blank" rel="noopener noreferrer"><Icon name="github" />GitHub</a>;
 }
 
 /** Of the account's games, those opened on another device that this one doesn't know yet, and was not told to leave out. */

@@ -99,6 +99,20 @@ describe("the sides", () => {
   });
 });
 
+test("a robot that is called as the person who comes gets another name, on the map too", () => {
+  for (const which of [0, 1]) {
+    const game = make();
+    people(game, "ana");
+    game.next("lobby", -1, 0);
+    const name = [...game.players.values()].filter(isRobot)[which]!.name;
+    people(game, name);
+    const now = Object.values(told(game, "ana").teamNames!), left = [...game.players.values()].filter(isRobot);
+    expect([now.filter((one) => one === name).length, new Set(now).size, left.length, now.includes(left[0]!.name)]).toEqual([1, 3, 1, true]);
+    const { robots } = battle(told(game, "ana"));
+    expect(robots!.map((n) => told(game, "ana").teamNames![n])).toEqual([left[0]!.name]); // and no person has the sign of one
+  }
+});
+
 describe("after a question", () => {
   test("the best one chooses a region beside theirs, and it is theirs at once", () => {
     const game = make();

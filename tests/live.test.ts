@@ -891,10 +891,10 @@ test.concurrent("the page's tools for assistants do the same as the panel", asyn
 
 describe("a whole hall behind one address", () => {
   test("its pages ask for everything by the site's own way, which Cloudflare's limit on /api/ does not count", async () => {
-    // Only `call` and `useLive` ask, and both by that way. The file of someone's own data is a link that one person presses.
+    // Only `call` and `useLive` ask, and both by that way. The file of someone's own data is a link that one person presses. An address counts under any attribute's name: a component may take its link as `to`.
     const asks: string[] = [];
     for (const file of new Bun.Glob("src/client/**/*.{ts,tsx}").scanSync())
-      for (const [line] of (await Bun.file(file).text()).matchAll(/^.*(\bfetch\(|new WebSocket\(|sendBeacon\(|new EventSource\(|(href|action|src)=[{"`]+\/(api|-)\/).*$/gm)) asks.push(`${file.replace("src/client/", "")}: ${line.trim()}`);
+      for (const [line] of (await Bun.file(file).text()).matchAll(/^.*(\bfetch\(|new WebSocket\(|sendBeacon\(|new EventSource\(|[\w-]+=[{"`]+\/(api|-)\/).*$/gm)) asks.push(`${file.replace("src/client/", "")}: ${line.trim()}`);
     expect(asks.filter((line) => !/ownWay\(|fetch\((SOUNDS\[|"\/")/.test(line))).toEqual([expect.stringMatching(/^pages\/me\.tsx: .*\/api\/me\/data/)]);
     expect(["/api/site", "/api/games/123456/ws", "/x/api/site"].map(ownWay)).toEqual(["/-/site", "/-/games/123456/ws", "/x/api/site"]);
   });
@@ -977,36 +977,87 @@ describe("the language of a game", () => {
   });
 });
 
-test("the verse that the host opens is on the big screen alone, from the answer on, until they close it, leave the page or go on", async () => {
-  const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
-  const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" }), player = await Seat.player(code);
-  const place = { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } as never, shows = (on: boolean) => screen.until((s) => Boolean(s.view?.verse) === on);
-  host.say({ t: "auto", on: true });
-  host.next();
-  await host.phase("ready", 0);
-  host.say({ t: "read", place }); // too early: it may tell the answer
-  host.next();
-  await player.phase("open", 0);
-  await Bun.sleep(Math.max(0, player.view!.opensAt - Date.now() + 20));
-  player.answer(0);
-  await screen.phase("reveal", 0);
-  expect(screen.heard.join("")).not.toContain('"verse"');
-  player.say({ t: "read", place }); // not theirs to show
-  screen.say({ t: "read", place });
-  host.say({ t: "read", place: { book: 99 } } as never);
-  host.say({ t: "read", place });
-  await shows(true);
-  expect(screen.view!.verse).toEqual(place);
-  await host.until((s) => s.view?.auto === false); // it waits
-  host.say({ t: "read", place: null });
-  await shows(false);
-  await host.until((s) => s.view?.auto === true);
-  host.say({ t: "read", place });
-  await shows(true);
-  host.leave(); // their page is gone, and nobody could close it
-  await player.until((s) => s.view!.phase !== "reveal", 12_000);
-  await shows(false);
-  for (const seat of [host, screen]) expect(seat.heard.filter((m) => m.includes('"verse"')).length > 0).toBe(seat === screen);
-  expect(player.heard.join("")).not.toContain('"verse"');
-  for (const seat of [screen, player]) seat.leave();
+describe("the Bible verse that whoever leads opens", () => {
+  const place = { book: 42, chapter: 3, verses: [[[3, 16], [3, 16]]] } as never, shows = (seats: Seat[], on: boolean) => Promise.all(seats.map((seat) => seat.until((s) => Boolean(s.view?.verse) === on)));
+  const answered = async (players: Seat[]) => {
+    await Promise.all(players.map((s) => s.phase("open", 0)));
+    await Bun.sleep(Math.max(0, players[0]!.view!.opensAt - Date.now() + 20));
+    for (const player of players) player.answer(0);
+  };
+
+  test("is with everyone who plays and on the big screen, from the answer on, until they close it, leave the page or go on; the game waits for it", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY })).body;
+    const host = await Seat.open(code, { role: "host", token }), screen = await Seat.open(code, { role: "screen" }), player = await Seat.player(code), nameless = await Seat.open(code, { role: "player" });
+    host.say({ t: "auto", on: true });
+    host.next();
+    await host.phase("ready", 0);
+    host.say({ t: "read", place }); // too early: it may tell the answer
+    host.next();
+    await answered([player]);
+    await screen.phase("reveal", 0);
+    for (const seat of [screen, player]) expect(seat.heard.join("")).not.toContain('"verse"');
+    player.say({ t: "read", place }); // not theirs to show
+    screen.say({ t: "read", place });
+    host.say({ t: "read", place: { book: 99 } } as never);
+    host.say({ t: "read", place });
+    await shows([screen, player, host], true);
+    for (const seat of [screen, player]) expect(seat.view!.verse).toEqual(place);
+    await host.until((s) => s.view?.auto === false); // it waits
+    player.say({ t: "read", place: null }); // nor to close
+    host.say({ t: "read", place: null });
+    await shows([screen, player], false);
+    await host.until((s) => s.view?.auto === true);
+    host.say({ t: "read", place });
+    await shows([screen, player], true);
+    const late = await Seat.player(code); // came while it is open
+    expect(late.view!.verse).toEqual(place);
+    host.leave(); // their page is gone, and nobody could close it
+    await player.until((s) => s.view!.phase !== "reveal", 12_000);
+    await shows([screen, player], false);
+    expect(nameless.heard.join("")).not.toContain('"verse"');
+    for (const seat of [screen, player, late, nameless]) seat.leave();
+  });
+
+  test("among friends, with no big screen, is on each phone and holds the game until it is closed, on any device of theirs; a friend opens nothing for the others", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    const opener = await Seat.player(code, { host: token }), friend = await Seat.player(code), other = await Seat.open(code, { role: "host", token });
+    await opener.until((s) => s.view?.players === 2);
+    other.say({ t: "auto", on: true });
+    await other.until((s) => s.view?.auto === true);
+    opener.next();
+    await answered([opener, friend]);
+    await Promise.all([opener, friend].map((s) => s.phase("reveal", 0)));
+    friend.say({ t: "read", place });
+    const [since, goesOn] = [friend.view!.since, friend.view!.movesAt!];
+    opener.say({ t: "read", place });
+    await shows([opener, friend, other], true);
+    expect(friend.heard.filter((m) => m.includes('"verse"') && !JSON.parse(m).held)).toEqual([]); // told in the same word as the wait
+    await Bun.sleep(Math.max(0, goesOn - Date.now()) + 1500);
+    expect([friend.view!.phase, friend.view!.since, friend.view!.held]).toEqual(["reveal", since, true]);
+    friend.say({ t: "read", place: null });
+    other.say({ t: "read", place: null });
+    await shows([opener, friend, other], false);
+    expect([friend.view!.held, friend.view!.movesAt! > Date.now()]).toEqual([false, true]);
+    await friend.until((s) => s.view!.index === 1 || s.view!.phase !== "reveal", 10_000);
+    for (const seat of [opener, friend, other]) seat.leave();
+  }, 60_000);
+
+  test("once whoever opened the game is gone, is that of the friend who leads in their place; and nobody waits for one who went away with it open", async () => {
+    const { code, token } = (await new Person().send("POST", "/api/games", { quizId: READY, friends: true })).body;
+    const opener = await Seat.player(code, { host: token }), leader = await Seat.player(code), friend = await Seat.player(code);
+    opener.say({ t: "auto", on: true });
+    await leader.until((s) => s.view?.players === 3);
+    opener.next();
+    await answered([opener, leader, friend]);
+    await Promise.all([leader, friend].map((s) => s.phase("reveal", 0)));
+    opener.leave();
+    await leader.until((s) => s.view!.me!.leads && s.view!.phase === "reveal"); // told at once, and not only with the next step
+    leader.say({ t: "read", place });
+    await shows([leader, friend], true);
+    expect(friend.view!.held).toBe(true);
+    leader.leave();
+    await friend.until((s) => s.view!.held === false && s.view!.movesAt! > 0);
+    await friend.until((s) => s.view!.phase !== "reveal", 12_000);
+    friend.leave();
+  }, 60_000);
 });

@@ -49,6 +49,15 @@ test("the name of whoever is away is the last to give way in a phone's lower bar
   expect(game).toMatch(/\.icon\.is-away \{ display: inline-block;/);
 });
 
+test("on the way into a game everything stands in the middle of the screen, as much free above as below, and a finger's last press leaves no answer looking chosen", async () => {
+  const [start, online, game, battle] = await Promise.all(["start", "online", "game", "battle"].map(css)) as [string, string, string, string];
+  expect(start).toMatch(/^\.way-in \{[^}]*align-content: center;[^}]*padding: \d+px \d+px; \}/m);
+  expect(game).toMatch(/^\.play-mid \{[^}]*justify-content: center;[^}]*padding: \d+px \d+px;/m);
+  expect(online).toMatch(/^\.wait \{[^}]*padding-block: \d+px/m);
+  for (const [, more] of [...start.matchAll(/\.way-in(?::has\([^)]*\))? \{([^}]*)\}/g), ...online.matchAll(/\.(?:wait|online-lobby)(?: > [^{]*)? \{([^}]*)\}/g)].slice(1)) expect(more).not.toMatch(/margin-top: auto|align-content: (start|end)|padding-(top|bottom): \d/);
+  for (const hover of [".pick:hover", ".countries li button:hover"]) expect(start + battle).toContain(`@media (hover: hover) { ${hover}`);
+});
+
 const ALL = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 /** A colour in OKLab, as eyes see it that mix up some of its parts as `m` says. */
 const seen = (hex: string, m = ALL) => {
@@ -165,6 +174,15 @@ test("the name, with or without the way back, leaves the language button its who
     const free = w - 2 * (small ? nearer : side) - (small ? closer : gap) - LANGUAGE - NAME * size;
     expect({ w, size: size > 14, free: free >= 0 }).toEqual({ w, size: true, free: true });
   }
+});
+
+test("on a phone every place in the lower bar keeps its picture, the owner's four too: only the bar at the top of a wider screen leaves them out", async () => {
+  const base = (await css("base")).replace(/\/\*[\s\S]*?\*\//g, ""), LOWER = 759; // the widest screen with the bar below
+  const blocks = [...base.matchAll(/(?:@media ([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\s*\})|([^{}@]+\{[^{}]*\})/g)].map(([, media, inside, alone]) => ({ media: media?.trim() ?? "", rules: inside ?? alone! }));
+  expect(blocks.some(({ media }) => media === `(max-width: ${LOWER}px)`)).toBe(true);
+  const hiding = blocks.flatMap(({ media, rules }) => [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, who, what]) => /\.menu\S* .*(\.icon|span)/.test(who!) && !who!.includes(".language") && /display: none/.test(what!)).map(([, who]) => ({ who: who!.trim(), from: Number(/min-width: (\d+)px/.exec(media)?.[1] ?? 0) })));
+  expect(hiding.length).toBeGreaterThan(0); // everybody's on a tablet
+  for (const { who, from } of hiding) expect({ who, above: from > LOWER }).toEqual({ who, above: true });
 });
 
 test("in a game the points stand at the left, in letters that grow with the phone, and leave the buttons their place: also as \"12 in a row\", with a place of two digits", async () => {
