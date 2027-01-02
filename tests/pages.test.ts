@@ -886,6 +886,46 @@ describe("in a game", () => {
     expect(await page.locator(".mine-foot .nth > :first-child").innerText()).toBe("3/3");
   }));
 
+  test("the verse that whoever leads opens comes up on a friend's phone, in the language of that phone, and closes with theirs; closed there before, it stays closed", () => visit(async (page) => {
+    const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
+    const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("Verses"), slides: [1, 2].map((n) => ({ type: "question", text: both(`Number ${n}?`), seconds: 60, reference: both("John 3:16"), options: [{ text: both("Yes"), correct: true }, { text: both("No") }] })) })).body.id;
+    const { code, token } = (await maker.send("POST", "/api/games", { quizId, friends: true })).body;
+    await page.goto(`${SITE}/`);
+    await page.evaluate(() => localStorage.setItem("bq:lang", "en")); // chosen here; whoever leads has Romanian
+    await page.goto(`${SITE}/${code}`);
+    await page.fill("#name", "Ruth");
+    await goIn(page);
+    await page.locator(".who-is-here").waitFor();
+    const leads = await Seat.player(code, { name: "Dan", host: token }), place = (verse: number) => ({ book: 42, chapter: 3, verses: [[[3, verse], [3, verse]]] }) as never;
+    leads.say({ t: "lang", lang: "ro" });
+    leads.say({ t: "auto", on: true });
+    leads.next();
+    const tile = page.locator("button.tile:not([disabled])").first(), dialog = page.locator("dialog");
+    await tile.waitFor({ timeout: 10_000 });
+    await Bun.sleep(Math.max(0, leads.view!.opensAt - Date.now() + 20));
+    leads.answer(0);
+    await tile.click();
+    await leads.phase("reveal", 0);
+    expect(await dialog.count()).toBe(0);
+    leads.say({ t: "read", place: place(16) });
+    await dialog.locator(".meant", { hasText: "For God so loved the world" }).waitFor();
+    expect([await dialog.locator("h2").innerText(), await dialog.locator(".next-in").innerText()]).toEqual(["John 3:16", "All see it. The game waits."]);
+    leads.say({ t: "read", place: null });
+    await dialog.waitFor({ state: "detached" });
+    leads.say({ t: "read", place: place(16) });
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog.waitFor({ state: "detached" });
+    expect([leads.view!.held, leads.view!.verse]).toEqual([true, place(16)]); // for the others it is still open
+    await page.locator(".turn-why .verse-key").click(); // and there again for whoever wants it
+    await dialog.locator("h2", { hasText: "John 3:16" }).waitFor();
+    leads.say({ t: "read", place: place(17) }); // another one is new to everyone
+    await dialog.locator("h2", { hasText: "John 3:17" }).waitFor();
+    leads.say({ t: "read", place: null });
+    await page.locator("button.tile:not([disabled])").first().waitFor({ timeout: 15_000 });
+    expect(await dialog.count()).toBe(0);
+    leads.leave();
+  }));
+
   test("a Bible reference over two chapters opens all its verses, and one that names no verse there is opens the chapter", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
     const quizId = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("Verses"), slides: [{ type: "question", text: both("First?"), seconds: 60, reference: both("John 3:36-4:2; Psalm 23:99"), options: [{ text: both("Yes"), correct: true }, { text: both("No") }] }] })).body.id;

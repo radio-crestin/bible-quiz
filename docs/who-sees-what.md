@@ -196,7 +196,8 @@ What each may say. "Leader" is the host or, among friends, whoever opened the ga
 | `create`, `ask`, `answerTo`, `enter`, `quit` | player |
 | `next`, `auto`, `leaderboard`, `again` | leader |
 | `warmAll`: in the lobby, everybody's phone to the warm-up, or back | leader |
-| `room`, `mute`, `hear`, `music`, `read`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `battle`, `move`, `end` | host |
+| `read`: with the answer, the Bible verse they have open, which everyone who plays and the big screens then see; never online | leader |
+| `room`, `mute`, `hear`, `music`, `lead`, `kick`, `teams`, `limit`, `teamNames`, `battle`, `move`, `end` | host |
 
 The host is whoever has a key of the game: the browser that opened it and, where it was opened by somebody signed in, every device that is signed in to the same account. All of them may do the same, and each is shown what the others do. A key goes with the sign-in it was given to: signed out there, or after a new password, it opens nothing, and what was open there leads nothing any more. A game opened without an account stays with its browser. A host who plays too sees on their other devices what a big screen shows, with no answers early.
 

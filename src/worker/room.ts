@@ -70,8 +70,8 @@ export class GameRoom extends LiveObject<Env> {
   private lent: { hash: string; from: string }[] = [];
   private after: After | null = null;
   private music: Tune | undefined;
-  /** What the host has open in the Bible, and at which slide. Their page says it again when it finds the line again. */
-  private verse: { place: Place; index: number } | null = null;
+  /** What whoever leads has open in the Bible, at which slide, and the page they opened it on, which says it again when it finds the line again. */
+  private verse: { place: Place; index: number; by: LiveSocket } | null = null;
   private seats = new Map<LiveSocket, Seat>();
   private screens = 0;
   /** The host's page and the big screens. */
@@ -549,7 +549,7 @@ export class GameRoom extends LiveObject<Env> {
         return;
       }
       case "read":
-        return void (seat.host && seat.role !== "screen" && (m.place === null || isPlace(m.place)) && this.showVerse(m.place, now));
+        return void ((seat.host || this.leads(seat)) && seat.role !== "screen" && !game.alone && game.state.way !== "online" && (m.place === null || isPlace(m.place)) && this.showVerse(m.place, now, ws));
       case "auto":
         if (!(seat.host || this.leads(seat)) || typeof m.on !== "boolean") return;
         game.setAuto(m.on, now, m.anew === true);
@@ -623,16 +623,16 @@ export class GameRoom extends LiveObject<Env> {
     }
   }
 
-  /** The big screens show the verse that the host has open, once everyone has seen the answer. */
-  private showVerse(place: Place | null, now: number) {
+  /** Everyone who plays, and the big screens, see the verse that whoever leads has open, once everyone has seen the answer. */
+  private showVerse(place: Place | null, now: number, by?: LiveSocket) {
     const game = this.game!, { phase, index } = game.state;
     if (phase !== "reveal" && phase !== "board") place = null;
     if (!place && !this.verse) return;
-    this.verse = place && { place, index };
+    this.verse = place && by ? { place, index, by } : null;
     const { held } = game.state;
-    game.showsVerse(place !== null, now);
+    game.showsVerse(this.verse !== null, now);
     if (game.state.held !== held) return this.changed(now); // everyone sees that the game waits
-    for (const [other, s] of this.seats) if (s.role === "screen") this.show(other, now);
+    this.tell(now);
   }
 
   /** The game's language is its host's: everyone who has chosen none sees it in this one. */
@@ -746,9 +746,9 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private leave(ws: LiveSocket) {
-    const seat = this.seats.get(ws);
+    const seat = this.seats.get(ws), led = Boolean(this.game && seat?.id && this.leads(seat));
     this.place(ws, null);
-    if (this.game?.state.reading && !this.hosted()) { // nobody is there to close it: it stays until the game goes on by itself
+    if (this.game?.state.reading && !this.hosted() && !(this.verse && this.seats.has(this.verse.by))) { // nobody is there to close it: it stays until the game goes on by itself
       this.game.showsVerse(false, Date.now());
       this.changed(Date.now());
     }
@@ -761,6 +761,7 @@ export class GameRoom extends LiveObject<Env> {
       this.game.pause(now);
       this.save();
     }
+    if (led) for (const [other, s] of this.seats) if (s.id && s.id === this.first) this.show(other, now); // whoever leads now hears so at once, and not only with the next step
     if (!this.allWatched(now)) this.crowd(now); // the others may have waited for them alone
   }
 
@@ -1013,7 +1014,7 @@ export class GameRoom extends LiveObject<Env> {
     }
     if (!this.mayPress(seat, game.state.phase)) view.next = null; // a screen opened from the link shows the game, and cannot lead it
     if (seat.role === "screen" || seat.host) view.music = this.music;
-    if (seat.role === "screen" && this.verse?.index === game.state.index && (view.phase === "reveal" || view.phase === "board")) view.verse = this.verse.place;
+    if ((seat.role !== "player" || seat.id) && this.verse?.index === game.state.index && (view.phase === "reveal" || view.phase === "board")) view.verse = this.verse.place;
     if (seat.role === "screen" || !seat.host) view.lang = game.state.lang;
     const { me, ...rest } = view;
     // Every phone is told the same but for its own part. Not so for whoever leads, and in teams, where each has some of its own.
