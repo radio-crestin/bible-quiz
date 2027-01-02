@@ -52,7 +52,7 @@ const BURST_MS = 5000;
 interface Seat { role: Role | null; id: string | null; host: boolean; from?: string; lang?: Lang; watched?: number } // `from`: the sign-in that a host's key was given to. `watched`: when the last video that is over there began
 
 /** What is left of a game that is over: enough to take its players' reports. No names. */
-interface After { quizId: string; way?: Way; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string> }
+interface After { quizId: string; way?: Way; slides: Slide[]; shown: number; apart?: boolean; secrets: Record<string, string>; watched?: string[] }
 
 /** A game that was going on when the site changed may still say its points in words. */
 const asNow = (s: Slide): Slide => (s.type === "question" && typeof s.points === "string" ? { ...s, points: POINTS_ONCE[s.points as keyof typeof POINTS_ONCE] } : s);
@@ -287,21 +287,21 @@ export class GameRoom extends LiveObject<Env> {
     return null;
   }
 
-  /** For what a player says of the game at its end, which the next one may have taken the place of by now: what they played, and a key that only their phone can make again. Null: nobody who played here. */
+  /** For what a player says of the game at its end, which the next one may have taken the place of by now: what they played, and a key that only their phone can make again. Null: nobody who played here. Who only watched is not asked and may not write: they can join, leave and join again without end, as somebody new each time. */
   async opinionOf(id: string, token: string): Promise<{ id: string; quizId: string; way: Way } | null> {
-    const from = this.seenBy(id, token).find((g) => g.shown >= 0);
+    const from = this.seenBy(id, token).find((g) => g.shown >= 0 && !g.watched);
     return from ? { id: this.mark(token, from.quizId, "opinion"), quizId: from.quizId, way: from.way ?? "online" } : null;
   }
 
   /** The games in this room that the player was in: the one being played, then the one before it. `asked`: the last slide they could answer or saw the answer of. */
-  private seenBy(id: string, token: string): (Pick<After, "quizId" | "way" | "slides" | "shown" | "apart"> & { asked: number })[] {
+  private seenBy(id: string, token: string): (Pick<After, "quizId" | "way" | "slides" | "shown" | "apart"> & { asked: number; watched?: boolean })[] {
     const games = [];
     const player = this.game?.players.get(id);
     if (this.game && player && matches(token, player.secret)) {
       const { state } = this.game;
-      games.push({ ...state, apart: !this.game.led, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown });
+      games.push({ ...state, apart: !this.game.led, quizId: state.quizId ?? "", asked: state.phase === "open" ? state.index : state.shown, watched: player.watches });
     }
-    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown });
+    if (this.after && Object.hasOwn(this.after.secrets, id) && matches(token, this.after.secrets[id]!)) games.push({ ...this.after, asked: this.after.shown, watched: this.after.watched?.includes(id) });
     return games;
   }
 
@@ -314,7 +314,7 @@ export class GameRoom extends LiveObject<Env> {
   private over(): After | null {
     const { state, players } = this.game!;
     if (!state.quizId || state.shown < 0 || !players.size) return this.after;
-    return { quizId: state.quizId, way: state.way, slides: state.slides, shown: state.shown, apart: !this.game!.led, secrets: Object.fromEntries([...players.values()].map((p) => [p.id, p.secret])) };
+    return { quizId: state.quizId, way: state.way, slides: state.slides, shown: state.shown, apart: !this.game!.led, secrets: Object.fromEntries([...players.values()].map((p) => [p.id, p.secret])), watched: [...players.values()].filter((p) => p.watches).map((p) => p.id) };
   }
 
   /** The same people play again, this quiz or another; what they saw in the last game can still be reported. */

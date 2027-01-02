@@ -95,7 +95,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `PUT /api/games/:code/quiz` | host | | The game's next quiz |
 | `POST /api/games/:code/shown` | player | The questions whose right answer they have seen | |
 | `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
-| `POST /api/games/:code/opinion` | player | | Keeps how the game seemed to them, and what would make it better, without who they are |
+| `POST /api/games/:code/opinion` | player | | Keeps how the game seemed to them, and what would make it better, without who they are. Who only watched that game may not |
 | `POST /api/games/:code/keep` | signed in | Whether their account has it now: a finished game that they played alone, as whoever has its player's key | Keeps it with their account |
 | `POST /api/games/:code/top` | signed in | | Puts a finished game, as whoever has its player's key, on the quiz's leaderboard: once, for one account, under the name that stood beside the words that say so. The points come from the game |
 | `GET /api/online` | anyone | The public quizzes where people wait to play, for which map, and how many | |

@@ -358,7 +358,7 @@ describe("what the owner sees", () => {
 });
 
 describe("what players say of the game at its end", () => {
-  test("both answers of a player are one, without who they are; only who was in the game may write, and only the owner reads it", async () => {
+  test("both answers of a player are one, without who they are; only who played the game may write, and only the owner reads it", async () => {
     const word = `Părere ${crypto.randomUUID()}`, made = (await ana.send("POST", "/api/quizzes", quiz(word, [ask("Una?")]))).body;
     const { code, token } = (await ana.send("POST", "/api/games", { quizId: made.id })).body;
     const [host, one, two] = await Promise.all([Seat.open(code, { role: "host", token }), Seat.player(code, { name: "Numele Meu" }), Seat.player(code)]);
@@ -372,14 +372,18 @@ describe("what players say of the game at its end", () => {
     one.answer(0);
     two.answer(1);
     await host.phase("reveal", 0);
+    const late = await Seat.player(code); // came by the code once it was on, as anybody can, again and again
+    expect(late.view!.me!.watches).toBe(true);
     host.say({ t: "end" });
     await host.phase("podium");
 
+    expect((await says(late, { liked: "Doar am privit" })).status).toBe(404);
     expect((await says(one, { liked: "  Mi-a plăcut\n mult " })).status).toBe(204);
     host.say({ t: "again" }); // the next game waits for nobody, and what they write meanwhile is still of the last one
     await host.phase("lobby");
     expect((await says(one, { better: "x".repeat(400) })).status).toBe(204);
     expect((await says(two, { better: "Mai multe imagini" })).status).toBe(204);
+    expect((await says(late, { better: "Nici după ce începe următorul" })).status).toBe(404);
     expect(await said()).toEqual([two, one].map((seat) => ({ id: expect.any(String), at: expect.any(Number), way: "hall", quizId: made.id, title: t(word), ...(seat === one ? { liked: "Mi-a plăcut mult", better: "x".repeat(300) } : { liked: null, better: "Mai multe imagini" }) })));
     expect([(await says(two, { liked: " \n " })).status, (await says(two, {})).status, (await says(two, { liked: "Nu" }, { token: "altul" })).status, (await says(two, { liked: "Nu" }, { id: one.joined!.id })).status]).toEqual([422, 422, 404, 404]);
     expect(await said()).toHaveLength(2);
