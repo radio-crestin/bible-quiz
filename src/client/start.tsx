@@ -33,11 +33,6 @@ const ASKS = 15; // questions in a random quiz; for a map the server says how ma
 const CHOSEN = "bq:parts";
 const chosenParts = (): Part[] | null => partsIn(localStorage.getItem(CHOSEN));
 
-/** How a game was played last in this browser: that answer stands out the next time. */
-const CHOICE = "bq:start";
-const lastWho = (): Who | null => JSON.parse(localStorage.getItem(CHOICE) ?? "{}").way ?? null;
-const keepWho = (way: Who) => localStorage.setItem(CHOICE, JSON.stringify({ way }));
-
 /** Which game somebody chose before they went to have a quiz made, or to pick one from the list, for their friends: there it is not asked again. */
 const MEANT = "bq:meant", MEANT_MS = 30 * 60_000;
 interface Meant { map: boolean; at: number }
@@ -99,18 +94,17 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   // Alone nobody types a name: whoever has one that never stood beside the words that it is shown on the leaderboard sees it so here, and from then on it is.
   const account = useStore(me), onTop = useOnTop(), named = quiz?.public && !isRandom(quiz.id) && account && onTop ? account.topName ?? account.name : "";
   const seen = () => named && !account!.topName && void call<{ name: string }>("POST", `/api/me/name?of=${account!.id}`, { name: named, top: true }).then(({ name }) => me.value?.id === account!.id && me.set({ ...me.value, topName: name }), () => {}); // the end of the game asks, then
-  const last = lastWho(), open = !quiz || quiz.public, battle = map ? country : undefined, id = quiz?.id ?? drawName({ count: ASKS, about: null, parts: parts ?? EVERY });
+  const open = !quiz || quiz.public, battle = map ? country : undefined, id = quiz?.id ?? drawName({ count: ASKS, about: null, parts: parts ?? EVERY });
   const here = lobbies.filter((l) => l.battle === battle && (quiz ? l.quizId === quiz.id : Boolean(drawOf(l.quizId)))).reduce((sum, l) => sum + l.waiting, 0);
   const start = (who: Who) => act(async () => {
-    keepWho(who);
     sessionStorage.removeItem(MEANT);
     if (who === "online") return playOnline(id, { battle });
     if (who === "alone") (wakeAlone(), map || seen());
     await startGame(id, { alone: who === "alone", apart: who === "friends", battle }).catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); });
   });
 
-  const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren, usual = false) => (
-    <button key={title} type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={taps(then)}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span><Icon name="next" /></button>
+  const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren) => (
+    <button key={title} type="button" class="pick" aria-disabled={busy || undefined} onClick={taps(then)}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span><Icon name="next" /></button>
   );
   const game = (its: boolean, picture: ComponentChildren, title: string, hint: string, off = false) => (
     <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
@@ -118,8 +112,8 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, change: t.whatChange, country: t.whichMap }[at];
   const about = !parts || parts.length === EVERY.length ? t.wholeBible : parts.length > 2 ? pick(partsTitle(parts), lang.value) : parts.map((part) => pick(partName(part), lang.value)).join(", ");
   const changes = at === "who" && (map || !quiz);
-  // Alone is the usual way to play a certain quiz, as its leaderboard says how that went; questions at random are played with others.
-  const alone = answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"), undefined, quiz ? last !== "friends" && !(last === "online" && open) : last === "alone");
+  // Alone comes first for a certain quiz, as its leaderboard says how that went; questions at random are played with others. No answer stands out: whoever plays presses one.
+  const alone = answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"));
   const body = (
     <div key={at} class="way-asks" aria-busy={busy}>
       {changes && (
@@ -136,14 +130,14 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
       </> : at === "parts" ? <Parts now={parts ?? EVERY} taps={taps} onDone={(some) => (localStorage.setItem(CHOSEN, some.join("")), setParts(some), toWho())} />
       : at === "who" ? <>
         {quiz && alone}
-        {open && answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), here > 0 && <em class="live">{counted(here, "waiting")}</em>, quiz ? last === "online" : last === "online" || !last)}
-        {answer("people", t.whoFriends, t.whoFriendsHint, () => (quiz ? void start("friends") : on("asks")), undefined, last === "friends")}
+        {open && answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), here > 0 && <em class="live">{counted(here, "waiting")}</em>)}
+        {answer("people", t.whoFriends, t.whoFriendsHint, () => (quiz ? void start("friends") : on("asks")))}
         {!quiz && alone}
         {named && !map && <p class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></p>}
       </> : at === "asks" ? <>
-        {answer("dice", t.asksMixed, t.asksMixedHint, () => void start("friends"), undefined, true)}
-        {answer("pencil", t.asksTheme, t.asksThemeHint, () => (keepWho("friends"), means(map), go("/make?describe")))}
-        {answer("list", t.asksList, t.asksListHint, () => (keepWho("friends"), means(map), go("/quizzes")))}
+        {answer("dice", t.asksMixed, t.asksMixedHint, () => void start("friends"))}
+        {answer("pencil", t.asksTheme, t.asksThemeHint, () => (means(map), go("/make?describe")))}
+        {answer("list", t.asksList, t.asksListHint, () => (means(map), go("/quizzes")))}
       </> : at === "change" ? <>
         {answer("map", countryName(country), t.changeMap, () => on("country"))}
         {answer("list", about, t.changeParts, () => on("parts"))}
