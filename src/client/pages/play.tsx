@@ -15,7 +15,7 @@ import { GoOn, Mine, Pause, Turn } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
 import { Score } from "../score";
-import { address, back, useHold } from "../route";
+import { address, goHome, useHold } from "../route";
 import { useStore } from "../store";
 import { TeamList, TeamStanding, TeamTag } from "../teams";
 import { GameOver, WayBack, Ask, Back, Icon, LanguageButton, LinkLost, Loading, NameField, Notice, Words, sizeOf } from "../ui";
@@ -55,11 +55,13 @@ export function Play({ code }: { code: string }) {
     history.replaceState(history.state, "", location.pathname);
   }, [invitation, here]);
 
-  // Waiting for others needs no question: going away is leaving (see useLive).
-  const inside = Boolean(view?.me) && view!.phase !== "podium" && view!.phase !== "lobby" && link !== "gone" && link !== "removed" && link !== "elsewhere";
+  // Whoever goes out of a game comes to the first page, also by the browser's own way back. Waiting for others needs no question: going away is leaving (see useLive).
+  const joined = Boolean(view?.me) && link !== "gone" && link !== "removed" && link !== "elsewhere", inside = joined && view!.phase !== "podium" && view!.phase !== "lobby";
   const [leaving, setLeaving] = useState(false);
   const leave = () => setLeaving(true);
-  useHold(inside && !leaving, leave);
+  const out = useRef(goHome);
+  out.current = inside ? leave : goHome;
+  useHold(joined && !leaving, () => out.current());
 
   // Whoever opened the game may just host it: once the room knows, they go to its controls, also where they chose it on another device of theirs.
   const hosting = useRef(false);
@@ -105,13 +107,13 @@ export function Play({ code }: { code: string }) {
       <Walls view={view} once />
       {view.teams && me && <Moved view={view} me={me} />}
       <header class={waiting ? "play-top" : "play-top on"}>
-        <Back onBack={inside ? leave : undefined} />
+        <Back onBack={joined ? out.current : undefined} />
         {me && (slide || onMap) && !ended ? <Score view={view} me={me} game={!alone && view.players > 1 && !view.battle ? game : undefined} /> : slide ? <span class="pill">{fill(t.placeOf, { n: view.index + 1, all: view.total })}</span> : !me && <Logo />}
         <span class="play-corner">{me && !alone && passOf(code, "host") && view.names && <HostButton view={view} say={game.say} live={link === "live"} />}{ended ? reports.buttonAfter : asked && reports.button}{me && view.sounds && <SoundButton alone />}<LanguageButton />{me && view.way === "online" && view.phase === "lobby" && <LobbySettings view={view} me={me} say={game.say} refused={game.refused} />}</span>
       </header>
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}
-      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart} <WayBack code={code} path={`/${code}`} /></p></Ask>}
+      {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), goHome())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart} <WayBack code={code} path={`/${code}`} /></p></Ask>}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} battle={view.battle?.country} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />

@@ -204,7 +204,7 @@ const WORDS = {
   boardNow: ["Clasamentul", "The leaderboard"],
   podiumNow: ["Podiumul", "The podium"],
   end: ["Încheie jocul", "End the game"],
-  endAsk: ["Închei jocul acum și arăți podiumul?", "End the game now and show the podium?"],
+  endAsk: ["Închei jocul acum? Ceilalți văd podiumul.", "End the game now? The others see the podium."],
   leave: ["Închide jocul", "Close the game"],
   playAgain: ["Joacă din nou", "Play again"],
   newRoom: ["Joc nou, cu alți jucători", "New game, with other players"],
