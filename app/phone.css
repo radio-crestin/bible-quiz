@@ -3,5 +3,3 @@
 :is(.top, .play-top):has(> .back) :is(.top-logo, .logo) img { display: none; } :is(.top, .play-top):has(> .back) { gap: 10px; } @media (max-width: 480px) { .top:has(> .back):has(.code-key) { gap: 7px; } }
 /* The language stands right beside the key for a code, which has taken the room before it. */
 .top:has(.code-key) .language { margin-left: 0; }
-/* Android's letters are a hair wider: the longest name below needs all of its place, or it breaks within a word. */
-.menu a { padding-inline: 0; } @media (max-width: 359px) { .menu a { font-size: .64rem; } }

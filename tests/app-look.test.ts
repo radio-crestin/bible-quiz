@@ -273,11 +273,11 @@ test("Android's letters are as large as the website's, not a dot larger", () => 
 });
 
 test("the longest name in the lower bar keeps to one word in its place, at every width of a phone", async () => {
-  const sheet = await sheetOf(), WORD = 6.55; // "Concursurile" in its letters' size, as an Android phone drew it
+  const sheet = await sheetOf(), WORD = 5.4; // "Clasament" in its letters' size, as an Android phone drew it
   for (let width = 320; width <= 440; width++) {
     const world = worldOf(sheet, { ...PHONE, width }), up: [string, string?][] = [["body", "stage"], ["header", "top"], ["nav", "menu"]], bar = last(world, ...up).box, place = last(world, ...up, ["div", "menu-track"], ["a"]);
     const sides = (box: Record<string, unknown>) => ["Left", "Right"].reduce((sum, side) => sum + Number(box[`padding${side}`] ?? box.paddingHorizontal ?? box.padding ?? 0), 0);
-    const room = (width - sides(bar)) / 4 - sides(place.box), word = WORD * (place.text.fontSize as number);
+    const room = (width - sides(bar)) / 4 - sides(place.box) /* the owner has four */, word = WORD * (place.text.fontSize as number);
     expect({ width, whole: word > 60 && word <= room }).toEqual({ width, whole: true });
   }
 });

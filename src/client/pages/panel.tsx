@@ -17,9 +17,16 @@ import { Login } from "./account";
 import { Nickname } from "./me";
 import { ReportedQuestions } from "./reports";
 
+/** An empty quiz of one's own, open to be written. */
+export const create = async () => go(`/panel/${(await quizzes.create(newQuiz())).id}`);
+/** The ways to make a quiz, always by the quizzes themselves. A file is brought in on the quiz's own page. */
+export function MakeWays({ onNew }: { onNew: () => void }) {
+  const ai = useAI();
+  return <div class="make-ways"><button type="button" class="btn" onClick={onNew}><Icon name="plus" />{t.newQuiz}</button><a class="btn quiet" href={ai ? "/make?describe" : "/make"}><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a></div>;
+}
 
 export function Panel() {
-  const who = useWho(), ai = useAI();
+  const who = useWho();
   const [list, setList] = useState<QuizCard[] | null>(null);
   const [failed, setFailed] = useState("");
   const [naming, setNaming] = useState(false);
@@ -61,15 +68,13 @@ export function Panel() {
   };
   const nameOf = (q: QuizCard) => pick(q.title, lang.value) || t.untitled;
   const publicOf = (q: QuizCard) => (q.shared && q.shared.standing !== "private" ? standing(q.shared) : t.shareQuiz);
-  const open = async (quiz: unknown) => go(`/panel/${(await quizzes.create(quiz)).id}`);
   const copy = async (q: QuizCard) => {
     const { quiz } = await quizzes.get(q.id);
     const add = (s: string, more: string) => (s ? `${s} ${more}`.slice(0, 80) : s);
     await quizzes.create({ ...quiz, title: { ro: add(quiz.title.ro, "(copie)"), en: add(quiz.title.en, "(copy)") } });
     await load();
   };
-  /** The ways to make a quiz, always by the quizzes themselves. A file is brought in on the quiz's own page. */
-  const ways = <div class="make-ways"><button type="button" class="btn" onClick={() => act(() => open(newQuiz()))}><Icon name="plus" />{t.newQuiz}</button><a class="btn quiet" href={ai ? "/make?describe" : "/make"}><Icon name={ai ? "spark" : "search"} />{ai ? t.makeDescribed : t.make}</a></div>;
+  const ways = <MakeWays onNew={() => void act(create)} />;
   return (
     <>
       <Page title={t.panel} look="panel">

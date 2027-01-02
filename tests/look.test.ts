@@ -167,12 +167,12 @@ test("the name, with or without the way back, leaves the language button its who
   }
 });
 
-test("on a phone every place in the lower bar keeps its picture, the owner's five too: only the bar at the top of a wider screen leaves them out", async () => {
+test("on a phone every place in the lower bar keeps its picture, the owner's four too: only the bar at the top of a wider screen leaves them out", async () => {
   const base = (await css("base")).replace(/\/\*[\s\S]*?\*\//g, ""), LOWER = 759; // the widest screen with the bar below
   const blocks = [...base.matchAll(/(?:@media ([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\s*\})|([^{}@]+\{[^{}]*\})/g)].map(([, media, inside, alone]) => ({ media: media?.trim() ?? "", rules: inside ?? alone! }));
   expect(blocks.some(({ media }) => media === `(max-width: ${LOWER}px)`)).toBe(true);
   const hiding = blocks.flatMap(({ media, rules }) => [...rules.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, who, what]) => /\.menu\S* .*(\.icon|span)/.test(who!) && !who!.includes(".language") && /display: none/.test(what!)).map(([, who]) => ({ who: who!.trim(), from: Number(/min-width: (\d+)px/.exec(media)?.[1] ?? 0) })));
-  expect(hiding.length).toBeGreaterThan(1); // everybody's on a tablet, and the owner's
+  expect(hiding.length).toBeGreaterThan(0); // everybody's on a tablet
   for (const { who, from } of hiding) expect({ who, above: from > LOWER }).toEqual({ who, above: true });
 });
 

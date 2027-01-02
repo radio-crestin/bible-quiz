@@ -66,13 +66,12 @@ export const sizeOf = (text: Text, steps: number[]) => {
 /** In the same corner of every page but the first. */
 export const Back = ({ onBack = back }: { onBack?: () => void }) => <button type="button" class="round back" aria-label={t.back} title={t.back} onClick={onBack}><Icon name="back" /></button>;
 
-/** The site's four places, and a fifth for its owner. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
+/** The site's three places, and a fourth for its owner. A person's quizzes are in their account. On a phone they are in reach of the thumb, along the lower edge; on a computer they are in the bar, the last one, the person's own, at its end. */
 const PLACES = [
   { to: "/", icon: "game", name: "tabPlay", of: /^\/(quiz\/.*|quizzes.*|play)?$/ },
   { to: "/top", icon: "cup", name: "tabTop", of: /^\/top(\/|$)/ },
-  { to: "/panel", icon: "pencil", name: "panel", of: /^\/(panel|make)/ },
   { to: "/admin", icon: "bars", name: "tabAdmin", of: /^\/admin/, owner: true },
-  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login|results)$/ },
+  { to: "/account", icon: "person", name: "tabAccount", of: /^\/(account|login|results|panel.*|make.*)$/ },
 ] as const satisfies { to: string; icon: IconName; name: string; of: RegExp; /** Only the site's owner has it. */ owner?: boolean }[];
 
 /** `corner`: beside the language. `last`: after it, at the very edge. `onBack`: what the way back does, where it is not the page before; from a game, which people leave on purpose, the name leads there too, and there are no other places to go. */
@@ -81,7 +80,7 @@ export function TopBar({ children, corner, last, onBack }: { children?: Componen
   const inGame = at.startsWith("/host/") || /^\/\d{6}$/.test(at);
   const places = PLACES.filter((p) => !("owner" in p) || who?.owner);
   const link = ({ to, icon, name, of }: (typeof PLACES)[number]) => {
-    const [news, what] = to === "/panel" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
+    const [news, what] = to === "/account" ? [who?.owner ? 0 : who?.reports, t.reports] : to === "/admin" ? [who?.owner ? (who.waiting ?? 0) + (who.doubts ?? 0) + who.reports : 0, t.forYou] : [];
     return <a key={to} href={to} aria-current={of.test(at) ? "page" : undefined}><span><Icon name={icon} />{Boolean(news) && <b class="count" title={`${what}: ${news}`}>{news}</b>}</span>{t[name]}</a>;
   };
   return (
