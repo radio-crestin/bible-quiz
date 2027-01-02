@@ -30,8 +30,8 @@ export const isRandom = (quizId: string) => isGeneral(quizId) || quizId.startsWi
 /** What a ready quiz is about, as its id says it: "people-david" for rc-people-david-3. */
 export const subjectIn = (quizId: string) => /^rc-(.+?)(?:-\d+)?$/.exec(quizId)?.[1] ?? null;
 
-/** "20 de întrebări la întâmplare": as a quiz's name. */
-export const drawTitle = (count: number, about: Text | null): Text => ({
-  ro: `${about ? `${about.ro}: ` : ""}${count} ${count >= 20 ? "de " : ""}întrebări la întâmplare`,
-  en: `${about ? `${about.en}: ` : ""}${count} random questions`,
+/** "20 de întrebări la întâmplare": as a quiz's name. `count`: null where there is no number of them, as in a battle for a map. */
+export const drawTitle = (count: number | null, about: Text | null): Text => ({
+  ro: count === null ? about?.ro ?? "Întrebări din toată Biblia" : `${about ? `${about.ro}: ` : ""}${count} ${count >= 20 ? "de " : ""}întrebări la întâmplare`,
+  en: count === null ? about?.en ?? "Questions from the whole Bible" : `${about ? `${about.en}: ` : ""}${count} random questions`,
 });

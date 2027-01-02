@@ -1,0 +1,356 @@
+# Questions whose answer is a number, for the battle for a map: whoever is closer wins. First those of the ready quizzes, by their ids: they are asked as they are there now, without their options.
+rc-2020-06-66
+rc-2021-01-53
+rc-2007-07-18
+rc-2007-10-19
+rc-2007-05-30
+rc-2007-05-8
+rc-2007-06-60
+rc-2007-06-61
+rc-2007-07-17
+rc-2007-07-22
+rc-2007-07-48
+rc-2007-07-60
+rc-2007-07-64
+rc-2007-07-66
+rc-2007-07-84
+rc-2007-07-85
+rc-2007-08-4
+rc-2007-08-44
+rc-2007-08-50
+rc-2007-08-53
+rc-2007-08-82
+rc-2007-09-19
+rc-2007-09-21
+rc-2007-09-25
+rc-2007-09-34
+rc-2007-09-39
+rc-2007-09-59
+rc-2007-09-67
+rc-2007-09-69
+rc-2007-09-77
+rc-2007-09-9
+rc-2007-10-14
+rc-2007-10-15
+rc-2007-10-31
+rc-2007-10-37
+rc-2007-10-54
+rc-2007-11-56
+rc-2007-11-72
+rc-2007-11-81
+rc-2007-11-89
+rc-2007-12-19
+rc-2007-12-31
+rc-2007-12-66
+rc-2008-01-1
+rc-2008-01-10
+rc-2008-01-25
+rc-2008-02-17
+rc-2008-04-82
+rc-2008-04-83
+rc-2008-08-21
+rc-2008-09-1
+rc-2008-09-17
+rc-2008-09-29
+rc-2008-09-32
+rc-2008-09-51
+rc-2008-11-1
+rc-2008-11-38
+rc-2008-11-77
+rc-2008-12-3
+rc-2009-01-43
+rc-2009-08-51
+rc-2010-01-19
+rc-2010-04-49
+rc-2010-08-33
+rc-2010-09-2
+rc-2010-09-62
+rc-2010-09-87
+rc-2010-11-31
+rc-2011-01-11
+rc-2011-01-53
+rc-2011-01-58
+rc-2011-01-64
+rc-2011-03-15
+rc-2011-03-45
+rc-2011-06-21
+rc-2011-09-16
+rc-2011-09-18
+rc-2011-09-44
+rc-2011-09-48
+rc-2012-04-24
+rc-2012-09-86
+rc-2012-11-56
+rc-2012-11-73
+rc-2013-02-47
+rc-2013-02-56
+rc-2013-02-67
+rc-2013-02-73
+rc-2013-02-76
+rc-2013-02-80
+rc-2013-03-71
+rc-2013-04-14
+rc-2013-04-23
+rc-2013-04-28
+rc-2013-04-41
+rc-2013-04-54
+rc-2013-04-57
+rc-2013-05-35
+rc-2013-05-90
+rc-2013-06-20
+rc-2013-06-32
+rc-2013-06-37
+rc-2013-06-4
+rc-2013-06-47
+rc-2013-06-73
+rc-2013-07-70
+rc-2013-07-92
+rc-2013-08-16
+rc-2013-08-23
+rc-2013-08-36
+rc-2013-08-51
+rc-2013-08-53
+rc-2013-09-2
+rc-2013-09-77
+rc-2013-09-89
+rc-2013-11-55
+rc-2013-12-53
+rc-2014-04-4
+rc-2014-04-67
+rc-2014-08-7
+rc-2014-08-72
+rc-2014-10-12
+rc-2014-10-73
+rc-2015-01-49
+rc-2015-02-1
+rc-2015-02-14
+rc-2015-02-27
+rc-2016-01-54
+rc-2016-07-11
+rc-2016-07-7
+rc-2016-07-71
+rc-2016-10-45
+rc-2016-11-25
+rc-2016-11-47
+rc-2016-12-1
+rc-2017-01-1
+rc-2017-03-29
+rc-2017-03-34
+rc-2017-03-59
+rc-2017-04-49
+rc-2017-05-16
+rc-2017-05-72
+rc-2017-06-44
+rc-2017-08-47
+rc-2017-09-1
+rc-2017-09-14
+rc-2017-09-2
+rc-2017-10-27
+rc-2017-10-41
+rc-2017-10-54
+rc-2017-10-65
+rc-2017-10-74
+rc-2018-02-34
+rc-2018-02-63
+rc-2018-06-6
+rc-2018-07-68
+rc-2018-09-40
+rc-2018-09-80
+rc-2018-10-34
+rc-2018-11-38
+rc-2018-11-9
+rc-2019-01-4
+rc-2019-06-14
+rc-2019-06-73
+rc-2019-08-61
+rc-2019-09-2
+rc-2019-09-31
+rc-2019-09-33
+rc-2019-10-19
+rc-2019-10-27
+rc-2019-10-36
+rc-2019-10-44
+rc-2019-10-57
+rc-2019-10-76
+rc-2019-10-79
+rc-2019-10-82
+rc-2019-10-90
+rc-2020-01-25
+rc-2020-02-29
+rc-2020-02-3
+rc-2020-02-4
+rc-2020-02-5
+rc-2020-02-55
+rc-2020-02-78
+rc-2020-05-13
+rc-2020-05-23
+rc-2020-05-25
+rc-2020-05-32
+rc-2020-05-4
+rc-2020-05-48
+rc-2020-05-52
+rc-2020-05-60
+rc-2020-05-66
+rc-2020-05-7
+rc-2020-06-44
+rc-2020-06-52
+rc-2020-09-17
+rc-2020-10-2
+rc-2020-10-52
+rc-2020-10-66
+rc-2021-02-41
+rc-2022-01-66
+rc-2022-01-79
+rc-2022-08-11
+rc-2026-08-24
+rc-2026-11-20
+# And the site's own: name, number, question in Romanian and in English, and its verse in both. Each was checked against content/bible/en.txt.
+ark-width	50	Câți coți lățime avea arca lui Noe?	How many cubits wide was Noah's ark?	Geneza 6:15	Genesis 6:15
+ark-height	30	Câți coți înălțime avea arca lui Noe?	How many cubits high was Noah's ark?	Geneza 6:15	Genesis 6:15
+flood-rain	40	Câte zile și câte nopți a plouat la potop?	For how many days and nights did it rain in the flood?	Geneza 7:12	Genesis 7:12
+seth-years	912	Câți ani a trăit Set?	How many years did Seth live?	Geneza 5:8	Genesis 5:8
+jared-years	962	Câți ani a trăit Iared?	How many years did Jared live?	Geneza 5:20	Genesis 5:20
+enoch-years	365	Câți ani avea Enoh când l-a luat Dumnezeu?	How old was Enoch when God took him?	Geneza 5:23-24	Genesis 5:23-24
+lamech-years	777	Câți ani a trăit Lameh, tatăl lui Noe?	How many years did Lamech, Noah's father, live?	Geneza 5:31	Genesis 5:31
+terah-years	205	Câți ani a trăit Terah, tatăl lui Avraam?	How many years did Terah, Abraham's father, live?	Geneza 11:32	Genesis 11:32
+sarah-years	127	Câți ani a trăit Sara?	How many years did Sarah live?	Geneza 23:1	Genesis 23:1
+sarah-isaac	90	Câți ani avea Sara când i S-a făgăduit lui Avraam că ea va naște un fiu?	How old was Sarah when Abraham was promised that she would have a son?	Geneza 17:17	Genesis 17:17
+abraham-years	175	Câți ani a trăit Avraam?	How many years did Abraham live?	Geneza 25:7	Genesis 25:7
+ishmael-years	137	Câți ani a trăit Ismael?	How many years did Ishmael live?	Geneza 25:17	Genesis 25:17
+jacob-years	147	Câți ani a trăit Iacov?	How many years did Jacob live?	Geneza 47:28	Genesis 47:28
+jacob-pharaoh	130	Câți ani avea Iacov când a stat înaintea lui Faraon?	How old was Jacob when he stood before Pharaoh?	Geneza 47:9	Genesis 47:9
+jacob-mourned	70	Câte zile l-au plâns egiptenii pe Iacov?	For how many days did the Egyptians mourn Jacob?	Geneza 50:3	Genesis 50:3
+joseph-dreams	17	Câți ani avea Iosif când păștea oile împreună cu frații lui?	How old was Joseph when he was tending the flock with his brothers?	Geneza 37:2	Genesis 37:2
+sodom-first	50	De la câți oameni drepți a pornit Avraam când s-a rugat pentru Sodoma?	With how many righteous people did Abraham begin when he pleaded for Sodom?	Geneza 18:24	Genesis 18:24
+good-years	7	Câți ani de belșug a vestit visul lui Faraon?	How many years of abundance did Pharaoh's dream foretell?	Geneza 41:29	Genesis 41:29
+in-egypt	430	Câți ani au locuit copiii lui Israel în Egipt?	How many years did the Israelites live in Egypt?	Exodul 12:40	Exodus 12:40
+out-of-egypt	600000	Cam câți bărbați, în afară de copii, au ieșit din Egipt cu Moise?	About how many men, besides children, left Egypt with Moses?	Exodul 12:37	Exodus 12:37
+elim-palms	70	Câți palmieri erau la Elim?	How many palm trees were there at Elim?	Exodul 15:27	Exodus 15:27
+sinai-days	40	Câte zile și câte nopți a stat Moise pe muntele Sinai când a primit tablele legii?	For how many days and nights was Moses on Mount Sinai when he received the tablets?	Exodul 24:18	Exodus 24:18
+spies	12	Câți oameni a trimis Moise să iscodească țara Canaanului?	How many men did Moses send to explore the land of Canaan?	Numeri 13:1-16	Numbers 13:1-16
+spies-days	40	Câte zile au iscodit țara Canaanului oamenii trimiși de Moise?	For how many days did Moses' men explore the land of Canaan?	Numeri 13:25	Numbers 13:25
+second-count	601730	Câți bărbați au fost la a doua numărătoare a poporului, în câmpia Moabului?	How many men were there at the second census of the people, on the plains of Moab?	Numeri 26:51	Numbers 26:51
+judah-count	74600	Câți bărbați avea seminția lui Iuda la prima numărătoare din pustiu?	How many men did the tribe of Judah have at the first census in the wilderness?	Numeri 1:27	Numbers 1:27
+peor-plague	24000	Câți oameni au murit de urgia venită după păcatul cu Baal-Peor?	How many people died in the plague after the sin with Baal of Peor?	Numeri 25:9	Numbers 25:9
+aaron-years	123	Câți ani avea Aaron când a murit?	How old was Aaron when he died?	Numeri 33:39	Numbers 33:39
+wilderness	40	Câți ani a rătăcit poporul Israel prin pustiu?	How many years did Israel wander in the wilderness?	Numeri 32:13	Numbers 32:13
+moses-years	120	Câți ani avea Moise când a murit?	How old was Moses when he died?	Deuteronomul 34:7	Deuteronomy 34:7
+moses-mourned	30	Câte zile l-au plâns copiii lui Israel pe Moise?	For how many days did the Israelites mourn Moses?	Deuteronomul 34:8	Deuteronomy 34:8
+jordan-stones	12	Câte pietre au luat copiii lui Israel din mijlocul Iordanului?	How many stones did the Israelites take from the middle of the Jordan?	Iosua 4:8	Joshua 4:8
+jericho-seventh	7	De câte ori au înconjurat Ierihonul în ziua a șaptea?	How many times did they march around Jericho on the seventh day?	Iosua 6:15	Joshua 6:15
+caleb-years	85	Câți ani avea Caleb când i-a cerut lui Iosua muntele său?	How old was Caleb when he asked Joshua for his hill country?	Iosua 14:10	Joshua 14:10
+ehud-rest	80	Câți ani a avut țara odihnă după biruința lui Ehud?	For how many years did the land have rest after Ehud's victory?	Judecătorii 3:30	Judges 3:30
+shamgar	600	Câți filisteni a ucis Șamgar cu un otig de plug?	How many Philistines did Shamgar strike down with an oxgoad?	Judecătorii 3:31	Judges 3:31
+samson-jawbone	1000	Câți oameni a ucis Samson cu o falcă de măgar?	How many men did Samson strike down with the jawbone of a donkey?	Judecătorii 15:15	Judges 15:15
+delilah-silver	1100	Câți sicli de argint i-a făgăduit Dalilei fiecare domnitor al filistenilor?	How many shekels of silver did each Philistine lord promise Delilah?	Judecătorii 16:5	Judges 16:5
+eli-years	98	Câți ani avea preotul Eli când a murit?	How old was Eli the priest when he died?	1 Samuel 4:15-18	1 Samuel 4:15-18
+goliath-armor	5000	Câți sicli de aramă cântărea platoșa lui Goliat?	How many shekels of bronze did Goliath's armor weigh?	1 Samuel 17:5	1 Samuel 17:5
+goliath-spear	600	Câți sicli de fier cântărea vârful suliței lui Goliat?	How many shekels of iron did the head of Goliath's spear weigh?	1 Samuel 17:7	1 Samuel 17:7
+goliath-days	40	Câte zile la rând a ieșit Goliat înaintea lui Israel?	For how many days did Goliath come out before Israel?	1 Samuel 17:16	1 Samuel 17:16
+david-stones	5	Câte pietre netede a ales David din pârâu?	How many smooth stones did David choose from the stream?	1 Samuel 17:40	1 Samuel 17:40
+david-brothers	8	Câți fii avea Isai, tatăl lui David?	How many sons did Jesse, David's father, have?	1 Samuel 17:12	1 Samuel 17:12
+david-king-age	30	Câți ani avea David când a ajuns împărat?	How old was David when he became king?	2 Samuel 5:4	2 Samuel 5:4
+mighty-men	37	Câți viteji ai lui David sunt numărați în lista din 2 Samuel?	How many mighty men of David are counted in the list in 2 Samuel?	2 Samuel 23:39	2 Samuel 23:39
+absalom-hair	200	Câți sicli cântărea părul lui Absalom când și-l tundea?	How many shekels did Absalom's hair weigh when he cut it?	2 Samuel 14:26	2 Samuel 14:26
+solomon-proverbs	3000	Câte pilde a rostit Solomon?	How many proverbs did Solomon speak?	1 Împărați 4:32	1 Kings 4:32
+temple-after	480	La câți ani după ieșirea din Egipt a început Solomon să zidească Templul?	How many years after the exodus from Egypt did Solomon begin to build the temple?	1 Împărați 6:1	1 Kings 6:1
+temple-length	60	Câți coți lungime avea Templul lui Solomon?	How many cubits long was Solomon's temple?	1 Împărați 6:2	1 Kings 6:2
+temple-years	7	În câți ani a zidit Solomon Templul?	In how many years did Solomon build the temple?	1 Împărați 6:38	1 Kings 6:38
+solomon-house	13	În câți ani și-a zidit Solomon casa?	In how many years did Solomon build his own palace?	1 Împărați 7:1	1 Kings 7:1
+solomon-wives	700	Câte neveste împărătese a avut Solomon?	How many wives of royal birth did Solomon have?	1 Împărați 11:3	1 Kings 11:3
+solomon-chariots	1400	Câte care de luptă avea Solomon?	How many chariots did Solomon have?	1 Împărați 10:26	1 Kings 10:26
+asa-reign	41	Câți ani a domnit Asa la Ierusalim?	How many years did Asa reign in Jerusalem?	1 Împărați 15:10	1 Kings 15:10
+obadiah-prophets	100	Câți proroci ai Domnului a ascuns Obadia în două peșteri?	How many prophets of the Lord did Obadiah hide in two caves?	1 Împărați 18:4	1 Kings 18:4
+baal-prophets	450	Câți proroci ai lui Baal erau pe muntele Carmel?	How many prophets of Baal were there on Mount Carmel?	1 Împărați 18:22	1 Kings 18:22
+jehoshaphat-reign	25	Câți ani a domnit Iosafat la Ierusalim?	How many years did Jehoshaphat reign in Jerusalem?	1 Împărați 22:42	1 Kings 22:42
+naaman	7	De câte ori s-a cufundat Naaman în Iordan?	How many times did Naaman dip himself in the Jordan?	2 Împărați 5:14	2 Kings 5:14
+jehu-reign	28	Câți ani a domnit Iehu peste Israel, la Samaria?	How many years did Jehu reign over Israel in Samaria?	2 Împărați 10:36	2 Kings 10:36
+joash-age	7	Câți ani avea Ioas când a ajuns împărat al lui Iuda?	How old was Joash when he became king of Judah?	2 Împărați 11:21	2 Kings 11:21
+hezekiah-reign	29	Câți ani a domnit Ezechia la Ierusalim?	How many years did Hezekiah reign in Jerusalem?	2 Împărați 18:2	2 Kings 18:2
+hezekiah-years	15	Cu câți ani i-a lungit Dumnezeu viața lui Ezechia?	How many years did God add to Hezekiah's life?	2 Împărați 20:6	2 Kings 20:6
+assyrians	185000	Câți oameni a ucis îngerul Domnului în tabăra asirienilor?	How many men did the angel of the Lord strike down in the Assyrian camp?	2 Împărați 19:35	2 Kings 19:35
+manasseh-reign	55	Câți ani a domnit Manase la Ierusalim?	How many years did Manasseh reign in Jerusalem?	2 Împărați 21:1	2 Kings 21:1
+josiah-reign	31	Câți ani a domnit Iosia la Ierusalim?	How many years did Josiah reign in Jerusalem?	2 Împărați 22:1	2 Kings 22:1
+uzziah-reign	52	Câți ani a domnit Ozia la Ierusalim?	How many years did Uzziah reign in Jerusalem?	2 Cronici 26:3	2 Chronicles 26:3
+temple-singers	4000	Câți leviți erau rânduiți de David să-L laude pe Domnul cu instrumente?	How many Levites did David appoint to praise the Lord with instruments?	1 Cronici 23:5	1 Chronicles 23:5
+wall-days	52	În câte zile a fost isprăvit zidul Ierusalimului pe vremea lui Neemia?	In how many days was the wall of Jerusalem finished in Nehemiah's time?	Neemia 6:15	Nehemiah 6:15
+feast-days	180	Câte zile și-a arătat Ahașveroș bogăția înaintea domnitorilor săi?	For how many days did Ahasuerus display his riches to his nobles?	Estera 1:4	Esther 1:4
+haman-gallows	50	Câți coți înălțime avea spânzurătoarea pregătită de Haman?	How many cubits high were the gallows that Haman prepared?	Estera 5:14	Esther 5:14
+esther-fast	3	Câte zile le-a cerut Estera iudeilor să postească pentru ea?	For how many days did Esther ask the Jews to fast for her?	Estera 4:16	Esther 4:16
+job-oxen	500	Câte perechi de boi avea Iov la început?	How many yoke of oxen did Job have at first?	Iov 1:3	Job 1:3
+job-donkeys	500	Câte măgărițe avea Iov la început?	How many female donkeys did Job have at first?	Iov 1:3	Job 1:3
+job-oxen-after	1000	Câte perechi de boi a avut Iov la sfârșit?	How many yoke of oxen did Job have in the end?	Iov 42:12	Job 42:12
+job-chapters	42	Câte capitole are cartea Iov?	How many chapters does the book of Job have?	Iov	Job
+job-sons	7	Câți fii avea Iov la începutul cărții?	How many sons did Job have at the beginning of the book?	Iov 1:2	Job 1:2
+life-years	70	Câți ani ține viața omului, după rugăciunea lui Moise din Psalmul 90?	How many years does a life last, as Moses prays in Psalm 90?	Psalmii 90:10	Psalms 90:10
+psalm-136	26	Câte versete are Psalmul 136?	How many verses does Psalm 136 have?	Psalmii 136	Psalms 136
+psalm-seven	7	De câte ori pe zi Îl lăuda pe Dumnezeu cel care a scris Psalmul 119?	How many times a day did the writer of Psalm 119 praise God?	Psalmii 119:164	Psalms 119:164
+psalm-books	5	În câte cărți sunt împărțiți Psalmii?	Into how many books is the book of Psalms divided?	Psalmii	Psalms
+righteous-falls	7	De câte ori cade cel neprihănit și se ridică iarăși, după Proverbe?	How many times does the righteous one fall and rise again, in Proverbs?	Proverbele 24:16	Proverbs 24:16
+wisdom-pillars	7	Câți stâlpi și-a tăiat înțelepciunea pentru casa ei?	How many pillars did wisdom carve out for her house?	Proverbele 9:1	Proverbs 9:1
+lord-hates	7	Câte lucruri Îi sunt urâte Domnului, după Proverbe 6?	How many things are detestable to the Lord in Proverbs 6?	Proverbele 6:16	Proverbs 6:16
+song-chapters	8	Câte capitole are Cântarea Cântărilor?	How many chapters does the Song of Songs have?	Cântarea Cântărilor	Song of Songs
+song-vineyard	1000	Câți sicli de argint aducea fiecare păzitor pentru roadele viei lui Solomon?	How many shekels of silver was each tenant to bring for the fruit of Solomon's vineyard?	Cântarea Cântărilor 8:11	Song of Songs 8:11
+isaiah-chapters	66	Câte capitole are cartea Isaia?	How many chapters does the book of Isaiah have?	Isaia	Isaiah
+isaiah-seraph	6	Câte aripi avea fiecare serafim din vedenia lui Isaia?	How many wings did each seraph have in Isaiah's vision?	Isaia 6:2	Isaiah 6:2
+jeremiah-chapters	52	Câte capitole are cartea Ieremia?	How many chapters does the book of Jeremiah have?	Ieremia	Jeremiah
+jeremiah-field	17	Câți sicli de argint a plătit Ieremia pentru ogorul din Anatot?	How many shekels of silver did Jeremiah pay for the field at Anathoth?	Ieremia 32:9	Jeremiah 32:9
+exile-years	70	Câți ani aveau să fie robi neamurile acestea împăratului Babilonului, după Ieremia?	For how many years were these nations to serve the king of Babylon, in Jeremiah's words?	Ieremia 25:11	Jeremiah 25:11
+lamentations	5	Câte capitole are cartea Plângerile lui Ieremia?	How many chapters does the book of Lamentations have?	Plângerile lui Ieremia	Lamentations
+ezekiel-wings	4	Câte aripi avea fiecare dintre făpturile vii văzute de Ezechiel?	How many wings did each living creature that Ezekiel saw have?	Ezechiel 1:6	Ezekiel 1:6
+gog-weapons	7	Câți ani vor arde oamenii armele lui Gog?	For how many years will people burn the weapons of Gog?	Ezechiel 39:9	Ezekiel 39:9
+statue-height	60	Câți coți înălțime avea chipul de aur al lui Nebucadnețar?	How many cubits high was Nebuchadnezzar's golden image?	Daniel 3:1	Daniel 3:1
+statue-width	6	Câți coți lățime avea chipul de aur al lui Nebucadnețar?	How many cubits wide was Nebuchadnezzar's golden image?	Daniel 3:1	Daniel 3:1
+furnace	7	De câte ori mai mult decât de obicei a fost încălzit cuptorul pentru prietenii lui Daniel?	How many times hotter than usual was the furnace heated for Daniel's friends?	Daniel 3:19	Daniel 3:19
+belshazzar	1000	Câți mai-mari a chemat Belșațar la ospățul său?	How many nobles did Belshazzar invite to his feast?	Daniel 5:1	Daniel 5:1
+daniel-decree	30	Pentru câte zile a fost oprită rugăciunea prin porunca lui Darius?	For how many days was prayer forbidden by Darius' decree?	Daniel 6:7	Daniel 6:7
+daniel-prayed	3	De câte ori pe zi se ruga Daniel?	How many times a day did Daniel pray?	Daniel 6:10	Daniel 6:10
+daniel-vegetables	10	Câte zile a cerut Daniel să fie încercați cu zarzavaturi și apă?	For how many days did Daniel ask to be tested with vegetables and water?	Daniel 1:12	Daniel 1:12
+daniel-weeks	70	Câte săptămâni au fost hotărâte asupra poporului în vedenia lui Daniel?	How many weeks were decreed for the people in Daniel's vision?	Daniel 9:24	Daniel 9:24
+nineveh-days	40	Peste câte zile avea să fie nimicită Ninive, după cuvintele lui Iona?	In how many days was Nineveh to be overturned, in Jonah's words?	Iona 3:4	Jonah 3:4
+nineveh-people	120000	Peste câți oameni, care nu știau să deosebească dreapta de stânga, erau în Ninive?	More than how many people who could not tell their right hand from their left were in Nineveh?	Iona 4:11	Jonah 4:11
+jonah-chapters	4	Câte capitole are cartea Iona?	How many chapters does the book of Jonah have?	Iona	Jonah
+zechariah-silver	30	Câți arginți a primit Zaharia ca plată?	How many pieces of silver did Zechariah receive as his wages?	Zaharia 11:12	Zechariah 11:12
+zechariah-chapters	14	Câte capitole are cartea Zaharia?	How many chapters does the book of Zechariah have?	Zaharia	Zechariah
+john-fish	153	Câți pești mari au prins ucenicii după învierea Domnului Isus?	How many large fish did the disciples catch after Jesus rose from the dead?	Ioan 21:11	John 21:11
+bethesda	38	De câți ani era bolnav omul de la scăldătoarea Betesda?	For how many years had the man at the pool of Bethesda been ill?	Ioan 5:5	John 5:5
+perfume	300	Cu câți lei se putea vinde mirul Mariei, după spusele lui Iuda?	For how many denarii could Mary's perfume have been sold, as Judas said?	Ioan 12:5	John 12:5
+john-chapters	21	Câte capitole are Evanghelia după Ioan?	How many chapters does the Gospel of John have?	Ioan	John
+luke-chapters	24	Câte capitole are Evanghelia după Luca?	How many chapters does the Gospel of Luke have?	Luca	Luke
+mark-chapters	16	Câte capitole are Evanghelia după Marcu?	How many chapters does the Gospel of Mark have?	Marcu	Mark
+jesus-age	30	Cam câți ani avea Domnul Isus când a început să-i învețe pe oameni?	About how old was Jesus when He began His ministry?	Luca 3:23	Luke 3:23
+jesus-temple	12	Câți ani avea Isus când a rămas în Templu, printre învățători?	How old was Jesus when He stayed in the temple among the teachers?	Luca 2:42	Luke 2:42
+bent-woman	18	De câți ani era gârbovă femeia vindecată în ziua Sabatului?	For how many years had the woman healed on the Sabbath been bent over?	Luca 13:11	Luke 13:11
+lost-sheep	100	Câte oi avea păstorul care a căutat oaia pierdută?	How many sheep did the shepherd who looked for the lost one have?	Luca 15:4	Luke 15:4
+lost-coin	10	Câte monede avea femeia care a căutat moneda pierdută?	How many coins did the woman who looked for the lost one have?	Luca 15:8	Luke 15:8
+lepers	10	Câți leproși L-au întâmpinat pe Isus într-un sat?	How many lepers met Jesus in a village?	Luca 17:12	Luke 17:12
+pigs	2000	Cam câți porci s-au aruncat în mare, în ținutul gadarenilor?	About how many pigs rushed into the sea in the region of the Gerasenes?	Marcu 5:13	Mark 5:13
+baskets-12	12	Câte coșuri pline s-au strâns după hrănirea celor cinci mii?	How many baskets were filled after the feeding of the five thousand?	Matei 14:20	Matthew 14:20
+four-thousand	4000	Câți bărbați au fost hrăniți cu șapte pâini și câțiva peștișori?	How many men were fed with seven loaves and a few small fish?	Matei 15:38	Matthew 15:38
+debt-big	10000	Câți talanți îi datora împăratului robul nemilostiv?	How many talents did the unmerciful servant owe the king?	Matei 18:24	Matthew 18:24
+debt-small	100	Câți lei îi datora celălalt rob robului nemilostiv?	How many denarii did the other servant owe the unmerciful one?	Matei 18:28	Matthew 18:28
+angels-legions	12	Mai mult de câte legiuni de îngeri putea cere Isus de la Tatăl?	More than how many legions of angels could Jesus have asked His Father for?	Matei 26:53	Matthew 26:53
+virgins	10	Câte fecioare au ieșit în întâmpinarea mirelui?	How many virgins went out to meet the bridegroom?	Matei 25:1	Matthew 25:1
+fasted	40	Câte zile și câte nopți a postit Isus în pustiu?	For how many days and nights did Jesus fast in the wilderness?	Matei 4:2	Matthew 4:2
+upper-room	120	Cam câți ucenici erau adunați când a fost ales Matia?	About how many disciples were gathered when Matthias was chosen?	Faptele Apostolilor 1:15	Acts 1:15
+pentecost	3000	Cam câte suflete s-au adăugat ucenicilor în ziua Cincizecimii?	About how many people were added to the disciples on the day of Pentecost?	Faptele Apostolilor 2:41	Acts 2:41
+believers	5000	La câți a ajuns numărul bărbaților care au crezut, după vindecarea ologului?	To how many did the number of men who believed grow after the lame man was healed?	Faptele Apostolilor 4:4	Acts 4:4
+seven-helpers	7	Câți bărbați au fost aleși să ajute la mese, în Ierusalim?	How many men were chosen to help at the tables in Jerusalem?	Faptele Apostolilor 6:3	Acts 6:3
+aeneas	8	De câți ani zăcea Enea în pat când a fost vindecat prin Petru?	For how many years had Aeneas been in bed when Peter healed him?	Faptele Apostolilor 9:33	Acts 9:33
+corinth-months	18	Câte luni a rămas Pavel în Corint să învețe Cuvântul lui Dumnezeu?	How many months did Paul stay in Corinth, teaching the word of God?	Faptele Apostolilor 18:11	Acts 18:11
+burned-books	50000	La câți arginți s-a ridicat prețul cărților arse în Efes?	How many pieces of silver were the books burned in Ephesus worth?	Faptele Apostolilor 19:19	Acts 19:19
+paul-soldiers	200	Câți ostași trebuiau să-l însoțească pe Pavel la Cezareea, pe lângă călăreți și sulițași?	How many soldiers were to take Paul to Caesarea, besides the horsemen and spearmen?	Faptele Apostolilor 23:23	Acts 23:23
+paul-horsemen	70	Câți călăreți trebuiau să-l însoțească pe Pavel la Cezareea?	How many horsemen were to take Paul to Caesarea?	Faptele Apostolilor 23:23	Acts 23:23
+malta-months	3	Câte luni a stat Pavel pe insula Malta?	How many months did Paul stay on the island of Malta?	Faptele Apostolilor 28:11	Acts 28:11
+romans-chapters	16	Câte capitole are epistola către Romani?	How many chapters does the letter to the Romans have?	Romani	Romans
+paul-lashes	5	De câte ori a primit Pavel de la iudei patruzeci de lovituri fără una?	How many times did Paul receive from the Jews the forty lashes minus one?	2 Corinteni 11:24	2 Corinthians 11:24
+paul-peter	15	Câte zile a rămas Pavel la Petru, în Ierusalim?	How many days did Paul stay with Peter in Jerusalem?	Galateni 1:18	Galatians 1:18
+paul-fourteen	14	După câți ani s-a suit Pavel din nou la Ierusalim, împreună cu Barnaba?	After how many years did Paul go up to Jerusalem again, with Barnabas?	Galateni 2:1	Galatians 2:1
+churches	7	Câtor biserici din Asia le-a scris Ioan în Apocalipsa?	To how many churches in Asia did John write in Revelation?	Apocalipsa 1:4	Revelation 1:4
+sealed	144000	Câți robi ai lui Dumnezeu au fost pecetluiți, din toate semințiile lui Israel?	How many servants of God were sealed, from all the tribes of Israel?	Apocalipsa 7:4	Revelation 7:4
+sealed-tribe	12000	Câți oameni au fost pecetluiți din fiecare seminție a lui Israel?	How many were sealed from each tribe of Israel?	Apocalipsa 7:5	Revelation 7:5
+locusts	5	Câte luni aveau să-i chinuiască lăcustele pe oameni?	For how many months were the locusts to torment people?	Apocalipsa 9:5	Revelation 9:5
+beast-number	666	Care este numărul fiarei?	What is the number of the beast?	Apocalipsa 13:18	Revelation 13:18
+thousand-years	1000	Câți ani va fi legat Satana?	For how many years will Satan be bound?	Apocalipsa 20:2	Revelation 20:2
+city-stadia	12000	Câte stadii lungime are cetatea sfântă, Ierusalimul cel nou?	How many stadia long is the holy city, the new Jerusalem?	Apocalipsa 21:16	Revelation 21:16
+city-wall	144	Câți coți are zidul Ierusalimului celui nou?	How many cubits does the wall of the new Jerusalem measure?	Apocalipsa 21:17	Revelation 21:17

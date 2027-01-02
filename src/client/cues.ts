@@ -153,9 +153,13 @@ export const cues = {
   },
   board: () => (one("board"), sound.duck(1, 0.4)),
   climb: () => void start("climb"),
-  /** In a battle: the map comes, and a region is won. */
+  /** In a battle: the map comes; a region is won, or lost; it is this player's turn; an attack; and a tower that falls, or the whole base. */
   map: () => (sound.duck(1.6), brief("board")),
   taken: () => void start("join"),
+  lost: () => (sound.duck(1.2, 0.2), brief("wrong")),
+  turn: () => void start("climb"),
+  attack: () => (sound.duck(1.8, 0.3), brief("second")),
+  falls: (base: boolean) => (sound.duck(base ? 4 : 1.8, 0.2), void start("boom2"), base && void start("boom4", { at: 0.35 }), base && void start("win", { at: 0.7 })),
   /** Drums that end in `seconds`, when a place shows. */
   roll(seconds: number) {
     quiet();

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type Country, LEAST_QUESTIONS } from "../../shared/battle";
+import type { Country } from "../../shared/battle";
 import { funnyName, nameOf } from "../../shared/names";
 import { partName } from "../../shared/parts";
 import { drawOf, isRandom } from "../../shared/random";
@@ -13,7 +13,7 @@ import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { guestKey, keepName, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
 import { shareGame, shareQuiz } from "../link";
-import { MapEnd, mapWon } from "../battle";
+import { Deeds, MapEnd, mapWon } from "../battle";
 import { endOf } from "../memory";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
@@ -255,7 +255,7 @@ const opened = (view: View, me: Me) => me.leads && passOf(view.code, "host") !==
 /** What to play next, for everyone who is there at the end. */
 export function Suggested({ view, me, say }: Pick<Props, "view" | "me" | "say">) {
   const leads = opened(view, me), moved = useMoved(view);
-  if (view.way === "online" || view.way === "alone") return <NextOnes quizId={view.quizId} onPick={(quiz) => (view.way === "online" ? playOnline(quiz.id, { replace: true, battle: quiz.questions < LEAST_QUESTIONS ? undefined : view.battle?.country }) : changeGame(view.code, quiz.id))} />;
+  if (view.way === "online" || view.way === "alone") return <NextOnes quizId={view.quizId} onPick={(quiz) => (view.way === "online" ? playOnline(quiz.id, { replace: true, battle: view.battle?.country }) : changeGame(view.code, quiz.id))} />;
   // Whoever opened the game takes everyone along; the others say what they would like.
   return (
     <>
@@ -320,7 +320,7 @@ export function End({ view, me, say, live }: Props & { live: boolean }) {
   if (signs && kept.who === null) return <Login stay lead={signs} onBack={() => setSigns("")} />;
   const map = view.battle?.land && mapWon(view, me), online = view.way === "online" && me.rating ? howItWent(me.score, me.rating) : null;
   return (
-    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />}>
+    <Finish view={view} me={online ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : online?.won ? online.says : teamEnd(view, me)} says={map && (map.won || !online) ? map.title : online?.says} alone={isSolo(view)} picture={map && <>{map.missed && <p class="near-miss pop">{map.missed}</p>}<MapEnd view={view} me={me} /></>} facts={map && me.team !== undefined ? <Deeds view={view} me={me} /> : undefined}>
       {view.way === "online" && <EndCard view={view} score={me.score} kept={kept} onSign={(ranked) => setSigns(ranked ? t.endSign : t.endSignKept)} />}
       {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
       {view.way === "online" ? (

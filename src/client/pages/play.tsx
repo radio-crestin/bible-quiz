@@ -9,9 +9,9 @@ import { Logo } from "../art";
 import { Watch, useSoon } from "../film";
 import { feelAnswer, feelMoved, feelView } from "../feel";
 import { type Live, passOf, serverNow, useAwake, isFrozen, useHeld, useLive } from "../live";
-import { MapScene } from "../battle";
+import { FightBar, MapScene, fightSays } from "../battle";
 import { rememberView } from "../memory";
-import { GoOn, Mine, Pause, Turn } from "../phone";
+import { GoOn, Mine, Pause, Turn, useTold } from "../phone";
 import { keepName, useName } from "../mine";
 import { useReports } from "../report";
 import { Score } from "../score";
@@ -98,6 +98,7 @@ export function Play({ code }: { code: string }) {
   const skips = me?.leads && view.phase === "watch" && (alone || !view.spread || (!view.movesAt && !view.stopped)); // its button needs the room of their place
   // Whoever leads and takes each step has the next one where the pause is in a game that moves by itself. Alone there is nothing to pause then.
   const onMap = me && view.phase === "map" && view.battle?.land ? me : null, picks = Boolean(onMap && view.battle!.pick); // the winners choose their region: nothing to press past them
+  const fights = asked && view.battle?.fight ? view.battle.fight : null, looksOn = fights && !fights.sides.includes(me!.team!);
   const steps = !view.held && !view.movesAt, hold = !me?.leads ? undefined : alone ? !(steps && closed) && <Pause view={view} say={game.say} /> : view.next ? <GoOn view={view} say={game.say} label={t.goNext} /> : <Pause view={view} say={game.say} words />;
   const waiting = !inside || view.phase === "lobby";
   return (
@@ -112,6 +113,7 @@ export function Play({ code }: { code: string }) {
       {!over && <LinkLost link={link} />}
       {me && link === "live" && <SoundWaits />}
       {leaving && <Ask question={t.leaveAsk} yes={t.leaveYes} no={t.leaveNo} onYes={() => (game.say({ t: "gone" }), back())} onClose={() => setLeaving(false)}><p>{alone ? t.leaveAlone : view?.way === "online" ? t.leaveOnline : t.leaveApart}</p></Ask>}
+      {fights && <Fighting view={view} me={me!} />}
       {!me && view.way === "online" ? (view.phase !== "lobby" || (game.refused && game.refused !== "taken") ? <NextLobby quizId={view.quizId!} battle={view.battle?.country} /> : <Entry view={view} game={game} />)
         : !me ? <NameForm title={view.title} game={game} invited={Boolean(invitation) && view.teamLimit !== undefined && view.phase === "lobby"} onHost={view.phase === "lobby" && passOf(code, "host") ? host : undefined} />
         : warm.on ? <WarmUp view={view} warm={warm} />
@@ -119,6 +121,7 @@ export function Play({ code }: { code: string }) {
         : ended ? <End view={view} me={me} say={game.say} live={link === "live"} />
         : onMap ? <MapScene view={view} me={onMap} say={game.say} live={link === "live"} />
         : slide && view.phase === "watch" ? <Watch view={view} say={game.say} />
+        : fights ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} watches={looksOn ? closed ? fightSays(view, me) : "" : undefined} standing={closed ? <Outcome says={fightSays(view, me)} /> : <></>} pause={alone ? <GoOn view={view} say={game.say} /> : hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
         : asked ? <Turn key={view.index} view={view} me={me} live={link === "live"} onAnswer={(choice) => (game.say({ t: "answer", index: view.index, choice }), feelAnswer(code, view.index))} {...(!alone && { ...scores(view, me), others: view.players > 1 ? game : undefined })} goOn={alone && <GoOn view={view} say={game.say} />} pause={hold} team={me.team !== undefined && <TeamTag view={view} n={me.team} />} />
         : slide?.type === "info" ? <Info slide={slide} />
         : (
@@ -131,7 +134,7 @@ export function Play({ code }: { code: string }) {
             {view.phase === "podium" && <Suggested view={view} me={me} say={game.say} />}
           </main>
         )}
-      {onMap && <Mine view={view} me={onMap} action={picks ? (me!.leads ? null : undefined) : alone ? <GoOn view={view} say={game.say} label={view.index < 0 ? t.mapStart : undefined} /> : hold}><TeamTag view={view} n={onMap.team!} /></Mine>}
+      {onMap && <Mine view={view} me={onMap} action={picks ? (me!.leads ? null : undefined) : alone ? <GoOn view={view} say={game.say} /> : hold}><TeamTag view={view} n={onMap.team!} /></Mine>}
       {me && slide && !asked && <Mine view={view} me={me} action={skips ? <SkipFilm view={view} say={game.say} /> : me.leads && view.phase === "watch" ? false : me.leads && slide.type === "info" ? <>{!(alone && steps) && hold}{alone && <GoOn view={view} say={game.say} />}</> : undefined}>{me.team !== undefined && <TeamTag view={view} n={me.team} />}</Mine>}
       {reports.window}
       <Reading view={view} say={!alone && passOf(code, "host") ? game.say : undefined} live={link === "live"} />
@@ -161,9 +164,13 @@ function Moved({ view, me }: { view: View; me: NonNullable<View["me"]> }) {
 /** For everyone at once: alone, or in one room, where whoever leads sees that it is enough. In different places each one has a way past it of their own. */
 const SkipFilm = ({ view, say }: { view: View; say: Live["say"] }) => <button type="button" class="btn go skip" aria-label={t.filmSkip} onClick={() => say({ t: "next", phase: view.phase, index: view.index })}><span class="long">{t.filmSkip}</span><span class="brief">{t.filmSkipBrief}</span><Icon name="next" /></button>;
 
+/** Over a question of a battle, who answers it; and with the answer, how they did. */
+const Fighting = ({ view, me }: { view: View; me: NonNullable<View["me"]> }) => <FightBar view={view} me={me} told={useTold(view)} />;
+/** And what that does to the map, which comes next. */
+const Outcome = ({ says }: { says: string }) => (says ? <p class="standing outcome pop"><b>{says}</b></p> : <></>);
+
 /** What stands beside the answer: the own place, or the team's; and the leaderboard, when it is time for it. */
 function scores(view: View, me: NonNullable<View["me"]>) {
-  if (view.battle) return { standing: <></>, after: undefined }; // the map comes next, and says it
   if (view.teams?.some((team) => team.members)) return { standing: <></>, after: <TeamList view={view} me={me} /> };
   return { standing: view.teams && <TeamStanding view={view} me={me} />, after: view.top && <Board view={view} me={me} always={view.phase === "board"} /> };
 }

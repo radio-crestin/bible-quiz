@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { type BattleView, COUNTRIES, type Country, FREE } from "../shared/battle";
+import { type BattleView, COUNTRIES, type Country, FREE, type Land } from "../shared/battle";
 import type { ToServer, View } from "../shared/protocol";
+import type { Team } from "../shared/teams";
 import { type Text, pick as inLang, plain } from "../shared/text";
+import { answerSaid } from "../shared/typed";
 import { countryName, useCountry } from "./country";
-import { useLeft } from "./live";
+import { ICONS, type IconName } from "./icons";
+import { serverNow, useLeft } from "./live";
 import { teamLook, teamName } from "./teams";
-import { Dialog, Icon, TimeBar } from "./ui";
+import { Dialog, Icon, TimeBar, useCount } from "./ui";
 import { counted, lang, num, t } from "./words";
+import { BATTLE } from "./words-battle";
 import { fill } from "./words-look";
 
 type Me = NonNullable<View["me"]>;
@@ -34,74 +38,177 @@ export function useShapes(country: Country | undefined): Shapes | null {
 }
 const regionName = (shapes: Shapes | null, region: number) => { const name = shapes?.regions[region]?.name ?? "…"; return typeof name === "string" ? name : inLang(name, lang.value); };
 
-const TURRET = "M216,216H200V115.31L211.31,104A15.86,15.86,0,0,0,216,92.69V48a16,16,0,0,0-16-16H180a8,8,0,0,0-8,8V64H148V40a8,8,0,0,0-8-8H116a8,8,0,0,0-8,8V64H84V40a8,8,0,0,0-8-8H56A16,16,0,0,0,40,48V92.69A15.86,15.86,0,0,0,44.69,104L56,115.31V216H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM112,168a16,16,0,0,1,32,0v48H112Z";
 const NEAR_PX = 70; // a finger that falls beside a region means the closest one
 const TOO_SOON_MS = 400; // a press that was still meant for what stood there before
+const PX = 256; // the side of an icon's own square
 
-/** The map with whose each region is. `gold`: those that may be chosen now, `mine`: the one that is; `fresh`: those just won. */
-export function LandMap({ shapes, owners, castles, gold = [], mine, fresh = [], label, onTake }: { shapes: Shapes | null; owners?: readonly number[]; castles?: readonly number[]; gold?: readonly number[]; mine?: number; fresh?: readonly number[]; label: string; onTake?: (region: number) => void }) {
+/** An icon on the map, its middle at this point. */
+const Sign = ({ name, x, y, size, look }: { name: IconName; x: number; y: number; size: number; look: string }) => <path class={look} transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / PX})`} d={ICONS[name]} />;
+
+/** The map as it is now: each side's regions in its colour with what they are worth, its base with the towers that stand, what is marked or attacked. `onTake`: this player may choose one of `pick.from`. */
+export function LandMap({ shapes, battle, label, onTake, mine, names }: { shapes: Shapes | null; battle?: BattleView; label: string; onTake?: (region: number) => void; mine?: number; names?: (side: number) => string }) {
   const svg = useRef<SVGSVGElement>(null);
   if (!shapes) return <div class="land-map waits" />;
-  const { w, h, regions } = shapes;
+  const { w, h, regions } = shapes, { land, marks = {}, news = [], fight } = battle ?? {}, from = battle?.pick?.from ?? [], choices = onTake ? from : [];
   const tap = (e: MouseEvent) => {
-    if (!onTake || !gold.length) return;
+    if (!onTake || !choices.length) return;
     const on = Number((e.target as Element).getAttribute("data-r") ?? -1);
-    if (gold.includes(on)) return onTake(on);
+    if (choices.includes(on)) return onTake(on);
     const screen = svg.current!.getScreenCTM()!, { x, y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(screen.inverse());
     const far = (r: number) => Math.hypot(regions[r]!.at[0] - x, regions[r]!.at[1] - y) * screen.a - regions[r]!.room * screen.a;
-    const closest = gold.reduce((a, b) => (far(b) < far(a) ? b : a));
+    const closest = choices.reduce((a, b) => (far(b) < far(a) ? b : a));
     if (far(closest) < NEAR_PX) onTake(closest);
   };
   const keys = (r: number) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") (e.preventDefault(), onTake!(r)); };
+  const marker = new Map(Object.entries(marks).map(([side, r]) => [r, Number(side)]));
+  const fresh = news.flatMap(({ what, region }) => (region !== undefined && ["base", "won", "took", "fell", "rebuilt"].includes(what) ? [region] : [])), hit = news.find(({ what }) => what === "tower" || what === "held");
+  const aim = news.find(({ what }) => what === "attack"), target = aim && aim.side !== aim.of ? aim.region : undefined;
   return (
-    <svg ref={svg} class={`land-map ${gold.length ? "picks" : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
+    <svg ref={svg} class={`land-map ${choices.length ? "picks" : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
       <g class="under" transform="translate(0 14)">{regions.map(({ d }, r) => <path key={r} d={d} />)}</g>
       {regions.map(({ d }, r) => {
-        const owner = owners?.[r] ?? FREE, free = gold.includes(r);
-        return <path key={r} data-r={r} d={d} class={`region ${owner === FREE ? "" : teamLook(owner)} ${free ? "gold" : ""}`} {...(free && onTake && { role: "button", tabIndex: 0, "aria-label": regionName(shapes, r), "aria-pressed": r === mine, onKeyDown: keys(r) })} />;
+        const owner = land?.owners[r] ?? FREE, free = choices.includes(r), marked = marker.get(r), side = owner === FREE ? marked : owner;
+        return <path key={r} data-r={r} d={d} class={`region ${side === undefined ? "" : teamLook(side)} ${owner === FREE && marked !== undefined ? "marked" : ""} ${free ? (owner === FREE ? "gold" : "aim") : ""}`} {...(free && { role: "button", tabIndex: 0, "aria-label": regionName(shapes, r), "aria-pressed": r === mine, onKeyDown: keys(r) })} />;
       })}
-      {gold.map((r) => <path key={`g${r}`} class={`edge ${r === mine ? "mine" : ""}`} d={regions[r]!.d} />)}
+      {choices.map((r) => <path key={`g${r}`} class={`edge ${land!.owners[r] === FREE ? "" : "aims"} ${r === mine ? "mine" : ""}`} d={regions[r]!.d} />)}
       {fresh.map((r) => <path key={`f${r}`} class="fresh" d={regions[r]!.d} />)}
-      {castles?.map((side, r) => { if (side === FREE) return null; const { at: [x, y], room } = regions[r]!, size = Math.max(34, Math.min(64, room * 1.5)); return <path key={`c${r}`} class="castle" transform={`translate(${x - size / 2} ${y - size / 2}) scale(${size / 256})`} d={TURRET} />; })}
-      {mine !== undefined && gold.includes(mine) && <path class="chosen" transform={`translate(${regions[mine]!.at[0] - 32} ${regions[mine]!.at[1] - 32}) scale(.25)`} d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z" />}
+      {regions.map(({ at: [x, y], room }, r) => {
+        const owner = land?.owners[r] ?? FREE, marked = marker.get(r), base = land?.bases[r] ?? FREE;
+        if (base !== FREE) return <Base key={r} x={x} y={y} towers={land!.towers[base]!} shakes={hit?.region === r} name={names?.(base)} />;
+        if (owner !== FREE) return <text key={r} class="worth" x={x} y={y} font-size={Math.max(30, Math.min(44, room * 0.95))}>{land!.worth[r]}</text>;
+        return marked !== undefined && <g key={r} class={teamLook(marked)}><Sign name="flag" look="mark" x={x} y={y} size={Math.max(44, Math.min(70, room * 1.5))} /></g>;
+      })}
+      {target !== undefined && <Attack shapes={shapes} land={land!} from={aim!.side!} to={target} />}
+      {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
+      {mine !== undefined && choices.includes(mine) && <path class="chosen" transform={`translate(${regions[mine]!.at[0] - 32} ${regions[mine]!.at[1] - 32}) scale(.25)`} d={ICONS.check} />}
     </svg>
   );
 }
 
+const TOWER = 50; // how large each tower of a base is on the map, which is 1000 units long
+/** A base: its three towers, those that fell only as a trace of where they stood. */
+function Base({ x, y, towers, shakes, name }: { x: number; y: number; towers: number; shakes: boolean; name?: string }) {
+  const order = [1, 0, 2]; // the one in the middle is the last to fall
+  return (
+    <g class={`base ${shakes ? "hit" : ""}`}>
+      {[0, 1, 2].map((n) => <Sign key={n} name="turret" look={order.indexOf(n) < towers ? "stands" : "fallen"} x={x + (n - 1) * TOWER * 0.74} y={y + (n === 1 ? -6 : 2)} size={n === 1 ? TOWER * 1.16 : TOWER} />)}
+      {name && <text class="base-name" x={x} y={y + TOWER * 1.05}>{name}</text>}
+    </g>
+  );
+}
+
+/** From the closest region of whoever attacks, over the map into the one that they want. */
+function Attack({ shapes: { regions }, land, from, to }: { shapes: Shapes; land: Land; from: number; to: number }) {
+  const [x, y] = regions[to]!.at, own = land.owners.flatMap((owner, r) => (owner === from ? [regions[r]!.at] : [])), far = ([a, b]: [number, number]) => Math.hypot(a - x, b - y);
+  if (!own.length) return null;
+  const [a, b] = own.reduce((one, other) => (far(other) < far(one) ? other : one)), bend = 0.22, mid = [(a + x) / 2 + (y - b) * bend, (b + y) / 2 - Math.abs(x - a) * bend];
+  const way = Math.atan2(y - mid[1]!, x - mid[0]!), back = 34, tip = [x - Math.cos(way) * 6, y - Math.sin(way) * 6], wing = (by: number) => `${tip[0]! - Math.cos(way + by) * back} ${tip[1]! - Math.sin(way + by) * back}`;
+  const d = `M${a} ${b}Q${mid[0]} ${mid[1]} ${tip[0]! - Math.cos(way) * 16} ${tip[1]! - Math.sin(way) * 16}`;
+  return <g class={`attack ${teamLook(from)}`}><path class="way edge-of" d={d} pathLength={1} /><path class="way" d={d} pathLength={1} /><path class="tip" d={`M${tip[0]} ${tip[1]}L${wing(0.55)}L${wing(-0.55)}Z`} /></g>;
+}
+
 /** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". */
 export const sideName = (view: View, n: number, me?: Me | null) => (me && (!me.name || !view.teamNames?.[n]) && view.battle?.alone && me.team === n ? t.you : teamName(view, n));
+/** A robot has its sign wherever it is named. */
+const isBot = (view: View, n: number) => Boolean(view.battle!.robots?.includes(n));
+/** Who has the most points now, or nobody, where two have as many. */
+function leaderOf(view: View): number | undefined {
+  const [first, second] = view.teams!.toSorted((a, b) => b.score - a.score);
+  return first && second && first.score > second.score ? first.n : undefined;
+}
 
-/** How many regions each side has, always in the same places. */
+/** The sides, always in the same places: their points and what just came or went, how many towers stand, who leads, and who is out. */
 export function Sides({ view, me }: { view: View; me?: Me | null }) {
-  const sides = view.teams!.toSorted((a, b) => a.n - b.n), most = Math.max(...sides.map((side) => side.score));
+  const sides = view.teams!.toSorted((a, b) => a.n - b.n), { land, out = [], pick, fight, turns, stage } = view.battle!, leader = stage === "base" ? undefined : leaderOf(view);
+  const now = pick?.side ?? (fight?.from !== undefined ? fight.from : turns?.all[turns.round]?.[turns.turn]), mark = view.phase === "map" && now !== undefined && !(fight && fight.from === undefined);
   return (
     <ol class={`sides of-${sides.length}`}>
-      {sides.map(({ n, score, size }) => (
-        <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${score === most ? "ahead" : ""}`} aria-current={me?.team === n || undefined}>
-          {view.battle!.robots?.includes(n) && <Icon name="robot" />}<b key={score}>{num(score)}</b><span><strong>{sideName(view, n, me)}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
+      {sides.map((team) => <SideCard key={team.n} view={view} team={team} me={me} out={out.includes(team.n)} leads={leader === team.n} turn={mark && now === team.n} towers={land!.bases.includes(team.n) ? land!.towers[team.n]! : undefined} />)}
+    </ol>
+  );
+}
+function SideCard({ view, team: { n, score, size, gained }, me, out, leads, turn, towers }: { view: View; team: Team; me?: Me | null; out: boolean; leads: boolean; turn: boolean; towers?: number }) {
+  const shown = useCount(score, score - gained, 700, 250), { alone } = view.battle!;
+  return (
+    <li class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${turn ? "turn-now" : ""} ${out ? "is-out" : ""}`} aria-current={me?.team === n || undefined}>
+      {leads && <span class="leads"><Icon name="crown" /><span class="spoken">{t.leads}</span></span>}
+      {isBot(view, n) && <Icon name="robot" />}
+      <b>{num(shown)}</b>
+      <span><strong>{sideName(view, n, me)}</strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
+      {out ? <small class="fell">{t.hasFallen}</small> : towers !== undefined && <span class="towers" role="img" aria-label={`${t.theTowers}: ${towers}`}>{[1, 2, 3].map((one) => <Icon key={one} name="turret" look={one <= towers ? "" : "gone"} />)}</span>}
+      {gained !== 0 && view.phase === "map" && <em key={view.since} class={`gain ${gained < 0 ? "loss" : ""}`}>{gained > 0 ? "+" : "−"}{num(Math.abs(gained))}</em>}
+    </li>
+  );
+}
+
+/** Whose turn it was, is and will be, round by round, each as a pennant in its colour. In the last round it goes by the points, so nobody knows it yet. */
+export function Turns({ view }: { view: View }) {
+  const { turns, stage, out = [] } = view.battle!;
+  if (!turns || (stage !== "war" && stage !== "claim")) return null;
+  const sides = view.teams!.length;
+  return (
+    <ol class="turns-row" aria-label={t.whoseTurn}>
+      {turns.all.map((all, round) => (
+        <li key={round} class={round < turns.round ? "past" : round === turns.round ? "now" : ""}>
+          {(all.length ? all : Array.from({ length: sides - out.length }, () => undefined)).map((side, i) => <i key={i} class={`${side === undefined ? "unknown" : teamLook(side)} ${side !== undefined && out.includes(side) ? "gone" : ""} ${round === turns.round && i === Math.min(turns.turn, all.length - 1) && !view.battle!.news?.some(({ what }) => what === "war") ? "at" : ""}`} />)}
         </li>
       ))}
     </ol>
   );
 }
 
+/** What is said to this player's side: to one person, or to all of a team. */
+const toMe = (view: View, key: BattleWord) => { const team = `${key}Team`; return !view.battle!.alone && team in BATTLE ? t[team as BattleWord] : t[key]; };
+type BattleWord = keyof typeof BATTLE;
+
 /** What the map says now, to this player or, without one, to a whole room. */
 export function mapSays(view: View, shapes: Shapes | null, me?: Me | null): { title: string; hint?: string } {
-  const { pick, took = [], secret, alone } = view.battle!, taken = took.at(-1);
-  const who = (n: number) => sideName(view, n, me), own = (n?: number) => me !== null && me !== undefined && n === me.team;
-  if (view.index < 0) return { title: t.battle, hint: t.battleHint };
-  if (pick?.from) return { title: secret ? (pick.left > 1 ? t.takeTwo : t.takeLast) : t.takeOne, hint: secret ? t.takeLastHint : alone ? t.takeOneHint : t.takeTeamHint };
-  if (secret && !own(taken?.side)) return { title: t.secretTwo, hint: t.secretHint };
-  if (pick?.side !== undefined) return { title: fill(t.takes, { who: who(pick.side) }) };
-  if (!taken) return { title: t.noneTook, hint: t.noneTookHint };
-  const region = secret ? took.map((one) => regionName(shapes, one.region)).join(" + ") : regionName(shapes, taken.region), from = !secret && taken.from !== FREE ? who(taken.from) : null;
-  const said = own(taken.side) ? (alone ? [t.youTook, t.youTookFrom] : [t.weTook, t.weTookFrom]) : [t.tookIt, !own(taken.from) ? t.tookFrom : alone ? t.tookYours : t.tookOurs];
-  return { title: fill(from ? said[1]! : said[0]!, { who: who(taken.side), region, from: from ?? "" }), hint: secret ? t.takeLastHint : undefined };
+  const { pick, news = [], stage, revenge, fight, land } = view.battle!, mine = me?.team, own = (n?: number) => mine !== undefined && n === mine;
+  const who = (n?: number) => (n === undefined ? "" : sideName(view, n, me)), region = (r?: number) => (r === undefined ? "" : regionName(shapes, r)), to = (key: BattleWord) => toMe(view, key);
+  const left = (side: number) => fill(t.towersLeft, { n: land!.towers[side]! });
+  if (pick) {
+    if (!own(pick.side)) {
+      const out = mine !== undefined && view.battle!.out?.includes(mine);
+      if (stage === "war") return { title: fill(t.attacksSoon, { who: who(pick.side) }), hint: mine !== undefined && !out ? to("attacksSoonHint") : undefined };
+      return { title: fill(stage === "base" ? t.picksBase : t.takes, { who: who(pick.side) }) };
+    }
+    if (stage === "base") return { title: to("pickBase"), hint: t.pickBaseHint };
+    if (stage === "claim") return { title: to("pickFree"), hint: to("pickFreeHint") };
+    if (stage === "share") return { title: to("pickClose"), hint: to("pickCloseHint") };
+    return { title: to("attackWhom"), hint: revenge ? fill(to("revenge"), { who: who(revenge.side), region: region(revenge.region) }) : pick.from?.some((r) => land!.owners[r] === mine) ? to("rebuildHint") : t.attackHint };
+  }
+  const first = news.find((one) => own(one.side)) ?? news[0];
+  if (!first) return stage === "base" ? { title: t.mapEmpty, hint: t.mapEmptyHint } : { title: t.questionComes };
+  const { what, side, of } = first, names = { who: who(side), region: region(first.region) };
+  const isBase = land!.bases[first.region ?? -1] === of;
+  switch (what) {
+    case "base": return { title: fill(own(side) ? to("gotBase") : t.putBase, names) };
+    case "marked": return { title: fill(own(side) ? to("youMarked") : t.marked, names) };
+    case "won": return { title: fill(own(side) ? to("youTook") : t.tookIt, names), hint: news.filter((one) => one !== first).map((one) => fill(t.tookToo, { who: who(one.side), region: region(one.region) })).join(" · ") || undefined };
+    case "none": return { title: t.noneTook, hint: t.noneTookHint };
+    case "war": return { title: t.warBegins, hint: t.warBeginsHint };
+    case "last": return { title: t.lastRound, hint: t.lastRoundHint };
+    case "attack":
+      if (side === of) return { title: own(side) ? to("youBuild") : fill(t.builds, names), hint: t.buildHint };
+      if (own(of)) return { title: fill(to(isBase ? "attacksBase" : "attacksYou"), names), hint: isBase ? left(of!) : fill(to("attacksYouHint"), names) };
+      return { title: fill(own(side) ? to(isBase ? "youAttackBase" : "youAttack") : isBase ? t.attacksTheirs : t.attacks, names), hint: [fill(t.defends, { who: who(of) }), isBase && left(of!)].filter(Boolean).join(" ") };
+    case "took": return { title: fill(own(side) ? to("youTook") : own(of) ? to("lost") : t.tookIt, names), hint: own(of) ? to("lostHint") : undefined };
+    case "held": {
+      const gained = view.teams!.find((team) => team.n === side)!.gained;
+      return gained ? { title: own(side) ? to(isBaseOf(land!, first.region, side) ? "youHeldBase" : "youHeld") : fill(t.held, names) } : { title: t.noneTook, hint: t.heldHint };
+    }
+    case "tower": return { title: fill(own(side) ? to("youFelled") : own(of) ? to("felledYours") : t.felled, names), hint: `${left(of!)}. ${t.goesOn}` };
+    case "fell": return own(side) ? { title: to("youConquered"), hint: to("youConqueredHint") } : own(of) ? { title: to("yourBaseFell"), hint: fill(to("yourBaseFellHint"), names) } : { title: fill(t.conquered, names), hint: fill(t.conqueredHint, { who: who(of) }) };
+    case "rebuilt": return { title: t.rebuilt };
+    case "decided": return { title: fill(t.decided, names) };
+  }
+  return { title: fight ? t.questionComes : t.battle };
 }
+const isBaseOf = (land: Land, region?: number, side?: number) => region !== undefined && land.bases[region] === side;
 
-/** On a phone: the map before the first question and after each. The winners of the question choose their region here. */
+/** On a phone: the map, whenever something happens on it. Whoever's turn it is chooses their region here. */
 export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m: ToServer) => void; live: boolean }) {
-  const battle = view.battle!, { land, pick, took } = battle, shapes = useShapes(battle.country), chooses = Boolean(pick?.from);
+  const battle = view.battle!, { pick } = battle, shapes = useShapes(battle.country), chooses = Boolean(pick?.from);
   const [sent, setSent] = useState<{ since: number; region: number } | null>(null), came = useRef([0, 0]);
   useEffect(() => void (!live && setSent(null)), [live]); // the line fell before the server had it
   if (came.current[0] !== pick?.since) came.current = [pick?.since ?? 0, Date.now()];
@@ -112,30 +219,76 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
     setSent({ since: pick!.since, region });
     say({ t: "take", region });
   };
-  const { title, hint } = mapSays(view, shapes, me);
+  const { title, hint } = mapSays(view, shapes, me), [news] = battle.news ?? [], bad = news && news.of === me.team && news.side !== me.team && ["attack", "took", "tower", "fell"].includes(news.what), good = news && news.side === me.team && ["took", "won", "held", "tower", "fell", "rebuilt", "decided"].includes(news.what) && (news.what !== "held" || view.teams!.some((team) => team.n === me.team && team.gained));
+  useEffect(() => void (bad && !document.hidden && navigator.vibrate?.(news!.what === "attack" ? 60 : [40, 50, 40])), [view.since]);
   return (
-    <main class="map-scene">
+    <main class={`map-scene ${chooses ? "my-turn" : bad ? "under-attack" : good ? "good-news" : ""}`}>
       <div class="map-says" role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>
-      <div class="map-time">{chooses && <TimeBar way="goes" since={pick!.since} until={pick!.until}><b class={left <= 3 ? "beat" : ""}>{left}</b></TimeBar>}</div>
-      <LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} gold={pick?.from} mine={mine} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} onTake={chooses ? take : undefined} />
+      <div class="map-time">{chooses ? <TimeBar way="goes" since={pick!.since} until={pick!.until}><b class={left <= 3 ? "beat" : ""}>{left}</b></TimeBar> : <Turns view={view} />}</div>
+      <LandMap shapes={shapes} battle={battle} mine={mine} label={t.mapOf} onTake={chooses ? take : undefined} />
       <Sides view={view} me={me} />
     </main>
   );
 }
 
-/** Which sides won the map, and what is said of it. */
-export function mapWon(view: View, me?: Me | null): { title: string; won: boolean } {
-  const first = view.teams!.filter((team) => team.rank === 1), [one] = first, own = first.some((team) => me !== null && me !== undefined && team.n === me.team);
-  if (first.length > 1) return { title: t.mapTied, won: own };
-  return { title: own ? (view.battle!.alone ? t.youWonMap : t.weWonMap) : fill(t.wonMap, { who: sideName(view, one!.n, me) }), won: own };
+/** Once the answer is told: what it means for whoever had it, and for those who looked on. */
+export function fightSays(view: View, me?: Me | null): string {
+  const { why, from, to, base, result = [] } = view.battle!.fight!, won = result.filter((one) => one.won).map((one) => one.side), mine = me?.team, own = mine !== undefined && won.includes(mine);
+  const in_ = mine !== undefined && view.battle!.fight!.sides.includes(mine);
+  if (why === "claim") return own ? toMe(view, "regionYours") : in_ ? t.regionFree : won.length ? "" : t.noneTook;
+  if (why === "share" || why === "decide") return own ? toMe(view, "youClosest") : won.length ? fill(t.closest, { who: sideName(view, won[0]!, me) }) : t.noneTook;
+  if (why === "rebuild") return won.length ? t.towerUp : t.towerDown;
+  if (from !== undefined && won.includes(from)) return base ? t.towerFalls : t.attackWon;
+  return to !== undefined && won.includes(to) ? t.attackHeld : why === "duel" && result.every((one) => one.right > 0) ? t.goesToNumber : t.noneTook;
 }
 
-/** The end of a battle. Until the winner is told, as it was before the last question; then what that one brought turns to its colour. */
-export function MapEnd({ view, me, told }: { view: View; me?: Me | null; told: boolean }) {
-  const { country, land, took = [] } = view.battle!, shapes = useShapes(country), owners = [...land!.owners];
-  if (!told) for (const { region, from } of took.toReversed()) owners[region] = from;
-  const before = told ? view : { ...view, teams: view.teams!.map((team) => ({ ...team, score: owners.filter((owner) => owner === team.n).length })) };
-  return <div class="map-end"><LandMap shapes={shapes} owners={owners} castles={land!.castles} fresh={told ? took.map((one) => one.region) : []} label={t.mapOf} /><Sides view={before} me={me} /></div>;
+/** Over a question of a battle: for whom it is, and in an attack who attacks whom. Whoever has answered is ticked at once, so the others feel it; once it is over, how each did. `told`: it may be said now. */
+export function FightBar({ view, me, told }: { view: View; me?: Me | null; told: boolean }) {
+  const fight = view.battle?.fight;
+  useLeft(fight?.done?.length ? Math.max(...fight.done.map(({ at }) => at)) : 0);
+  if (!fight) return null;
+  const { why, sides, from, to, base, done = [], result = [] } = fight, land = view.battle!.land!, duel = from !== undefined && to !== undefined && from !== to, number = Boolean(view.slide?.typed === "number");
+  const about = why === "claim" ? t.claimAsk : why === "share" ? t.shareAsk : why === "tie" ? t.tieAsk : why === "rebuild" ? t.rebuildAsk : why === "decide" ? t.decideAsk : "";
+  const one = (n: number) => {
+    const how = told ? result.find((some) => some.side === n) : undefined, quick = !told && view.phase === "open" && done.some(({ side, at }) => side === n && at <= serverNow());
+    const size = view.teams!.find((team) => team.n === n)?.size ?? 1;
+    return (
+      <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how ? "lost" : ""} ${quick ? "quick" : ""}`}>
+        {isBot(view, n) && <Icon name="robot" />}<strong>{sideName(view, n, me)}</strong>
+        {base && n === to && <span class="towers" role="img" aria-label={`${t.theTowers}: ${land.towers[n]}`}>{[1, 2, 3].map((tower) => <Icon key={tower} name="turret" look={tower <= land.towers[n]! ? "" : "gone"} />)}</span>}
+        {quick && <i class="pop ready"><Icon name="check" /><span class="spoken">{t.hasAnswered}</span></i>}
+        {how && (number ? <b class="pop">{how.said === undefined ? "–" : answerSaid("number", { ro: how.said, en: how.said }, lang.value)}{how.ms !== undefined && <small>{seconds(how.ms)}</small>}</b>
+          : size > 1 ? <b class="pop">{Math.round(how.right * 100)}%</b> : <i class={`pop ${how.right ? "knew" : "missed"}`}><Icon name={how.right ? "check" : "close"} /><span class="spoken">{how.right ? t.right : t.wrong}</span></i>)}
+      </li>
+    );
+  };
+  return (
+    <div class={`fight ${duel ? "duel" : ""} ${number ? "numbers" : ""}`}>
+      <ol class={`of-${sides.length}`}>{duel ? <>{one(from)}<li class="versus" aria-hidden="true"><Icon name="sword" /></li>{one(to)}</> : sides.map(one)}</ol>
+      {about && <p>{about}</p>}
+    </div>
+  );
+}
+const seconds = (ms: number) => `${(ms / 1000).toLocaleString(lang.value === "ro" ? "ro-RO" : "en-GB", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+
+/** Which sides won the map, and what is said of it. Whoever came close hears how little was missing. */
+export function mapWon(view: View, me?: Me | null): { title: string; won: boolean; missed?: string } {
+  const first = view.teams!.filter((team) => team.rank === 1), [one] = first, own = first.some((team) => me !== null && me !== undefined && team.n === me.team), mine = view.teams!.find((team) => team.n === me?.team);
+  if (first.length > 1) return { title: t.mapTied, won: own };
+  const short = mine && !own && !view.battle!.out?.includes(mine.n) ? one!.score - mine.score : 0;
+  return { title: own ? (view.battle!.alone ? t.youWonMap : t.weWonMap) : fill(t.wonMap, { who: sideName(view, one!.n, me) }), won: own, ...(short > 0 && short <= CLOSE && { missed: fill(toMe(view, "missedBy"), { n: counted(short, "point") }) }) };
+}
+const CLOSE = 600; // points: one more region, taken from whoever won, would have been enough
+
+/** The end of a battle: the map as it is, and what each side has. */
+export function MapEnd({ view, me }: { view: View; me?: Me | null }) {
+  const battle = view.battle!, shapes = useShapes(battle.country);
+  return <div class="map-end"><LandMap shapes={shapes} battle={battle} label={t.mapOf} /><Sides view={view} me={me} /></div>;
+}
+/** What this player's side did in it. */
+export function Deeds({ view, me }: { view: View; me: Me }) {
+  const { took, held, towers } = view.battle!.deeds![me.team!]!;
+  return <dl class="facts deeds">{([[took, t.deedsTook], [held, t.deedsHeld], [towers, t.deedsTowers], [me.hits, t.deedsRight]] as const).map(([n, what]) => <div key={what} class="pop"><dd>{num(n)}</dd><dt>{what}</dt></div>)}</dl>;
 }
 
 /** Every country that has a map: the one they are likely to mean first, then all of them by their names, and the world. */
@@ -154,12 +307,12 @@ export function CountryList({ now, onPick }: { now: Country; onPick: (country: C
   );
 }
 
-/** Before the start: which map they play for, and the way to another one. `more`: whoever runs the game may play for points instead. */
-export function BattleChoice({ battle, enough, say }: { battle?: BattleView; enough: boolean; say: (m: ToServer) => void }) {
+/** Before the start: which map they play for, and the way to another one. */
+export function BattleChoice({ battle, say }: { battle?: BattleView; say: (m: ToServer) => void }) {
   const [open, setOpen] = useState(false), near = useCountry();
   return (
     <>
-      <button type="button" class="switch" role="switch" aria-checked={Boolean(battle)} disabled={!enough} onClick={() => say({ t: "battle", country: battle ? null : near })}><i /><span><strong>{t.battle}</strong><small>{enough ? t.battleHint : t.battleFew}</small></span></button>
+      <button type="button" class="switch" role="switch" aria-checked={Boolean(battle)} onClick={() => say({ t: "battle", country: battle ? null : near })}><i /><span><strong>{t.battle}</strong><small>{t.battleHint}</small></span></button>
       {battle && <p class="of-country"><Icon name="map" /><b>{countryName(battle.country)}</b><button type="button" class="btn small quiet" onClick={() => setOpen(true)}>{t.change}</button></p>}
       {open && battle && <Dialog onClose={() => setOpen(false)} label={t.whichMap}><h2>{t.whichMap}</h2><CountryList now={battle.country} onPick={(country) => (say({ t: "battle", country }), setOpen(false))} /></Dialog>}
     </>

@@ -15,9 +15,8 @@ import { titled } from "../shared/listed";
 import { MADE } from "../shared/limits";
 import { MEDIA_ID } from "../shared/media";
 import { LIMITS, question, quizSchema } from "../shared/quiz";
-import { COUNTRIES, type Country, LEAST_QUESTIONS, asksFor } from "../shared/battle";
+import { COUNTRIES, type Country } from "../shared/battle";
 import { KNOWN, NEW, type Taste, isOurs } from "../shared/memory";
-import { NEAR } from "../shared/near";
 import { EVERY, type Part } from "../shared/parts";
 import { drawName, drawOf, isGeneral, isRandom } from "../shared/random";
 import { ORDERS } from "../shared/ranks";
@@ -474,11 +473,12 @@ const toPlay = async (c: Context<App>, viewer: Viewer | null, id: string, { tast
   const ours = slides.flatMap((s) => (s.type === "question" && s.id && isOurs(s.id) ? [s.id] : []));
   return { quizId: id, title: quiz.title, slides, ease: general?.ease ?? (await easeFor(DB, ours)), files, auto: quiz.autoAdvance, icons: quiz.icons, leaderboardEvery: quiz.leaderboardEvery, warmUp: await warmUpToPlay(DB, slides, quiz.warmUp) };
 };
-/** The same for a country's map, where there is one: questions drawn at random are then as many as it asks for, and a quiz with too few is refused. */
+/** So many questions are drawn at random for a battle as it opens: most end with less, and its room brings more where one lasts longer. */
+const FOR_BATTLE = 40;
+/** The same for a country's map, where there is one. Any quiz will do: whatever it has is asked first. */
 async function toBattle(c: Context<App>, viewer: Viewer | null, id: string, battle: Country | undefined, how: { taste?: Taste; byLink: boolean }): Promise<Played> {
-  const random = battle && drawOf(id), quiz = await toPlay(c, viewer, random ? drawName({ ...random, count: asksFor(NEAR[battle].length) }) : id, how);
-  if (battle && quiz.slides.filter((s) => s.type === "question").length < LEAST_QUESTIONS) throw new Refused("invalid", "too few questions for a map");
-  return quiz;
+  const random = battle && drawOf(id);
+  return toPlay(c, viewer, random ? drawName({ ...random, count: FOR_BATTLE }) : id, how);
 }
 /** Who opens a game, or gives it another quiz: only so often from one place, and for one account, as the largest quizzes are people's own. */
 async function opener(c: Context<App>) {

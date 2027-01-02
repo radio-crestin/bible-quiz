@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type Country, LEAST_QUESTIONS } from "../shared/battle";
+import { type Country, FREE, WORTH } from "../shared/battle";
 import { uncounted, wordIn } from "../shared/listed";
 import { EVERY, PARTS, type Part, partName, partsIn, partsTitle } from "../shared/parts";
 import { drawName, drawOf, isRandom } from "../shared/random";
@@ -56,25 +56,28 @@ const TOO_SOON_MS = 400;
 const SHAPES = ["M128 40 226 210H30z", "M128 24 232 128 128 232 24 128z", "M128 28a100 100 0 1 0 0 200 100 100 0 0 0 0-200z", "M40 40h176v176H40z"];
 /** What each game looks like. */
 const FourAnswers = () => <span class="four" aria-hidden="true">{TILES.map(({ name }, n) => <i key={name} class={name}><svg viewBox="0 0 256 256"><path d={SHAPES[n]} /></svg></i>)}</span>;
-/** A map on which a game is under way: everybody's part around a corner of it. */
+/** A map on which a battle is under way: everybody's base with land around it, and some of it still free. */
 function SomeMap({ country }: { country: Country }) {
   const shapes = useShapes(country);
   if (!shapes) return <LandMap shapes={null} label="" />;
-  const { w, h, regions } = shapes, corners = [[w, h * 0.7], [0, h * 0.7], [w / 2, 0]] as const, each = Math.max(1, Math.floor(regions.length / 4)), owners = regions.map(() => -1);
+  const { w, h, regions } = shapes, corners = [[w, h * 0.7], [0, h * 0.7], [w / 2, 0]] as const, each = Math.max(1, Math.floor(regions.length / 4)), owners = regions.map(() => FREE), bases = regions.map(() => FREE);
   for (let n = 0; n < each; n++) corners.forEach(([x, y], side) => {
     const free = owners.flatMap((owner, r) => (owner < 0 ? [r] : [])), far = (r: number) => Math.hypot(regions[r]!.at[0] - x, regions[r]!.at[1] - y);
-    if (free.length > 1) owners[free.reduce((a, b) => (far(b) < far(a) ? b : a))] = side;
+    if (free.length < 2) return;
+    const closest = free.reduce((a, b) => (far(b) < far(a) ? b : a));
+    owners[closest] = side;
+    if (!n) bases[closest] = side;
   });
-  return <LandMap shapes={shapes} owners={owners} label="" />;
+  return <LandMap shapes={shapes} battle={{ country, land: { owners, bases, worth: bases.map((base) => (base === FREE ? WORTH.claim : WORTH.base)), towers: [3, 3, 3] } }} label="" />;
 }
 
 /** The screens, one after another. `quiz`: one that was picked; none, and the questions are drawn at random. `onProblems`: its maker still has something to fill in. */
 function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProblems?: () => void) {
   const Heading = quiz ? "h3" : "h1"; // a quiz has its own name over it
   const { act, busy, failed } = useAct();
-  const [before] = useState(() => (quiz ? meant() : null)), few = quiz !== null && quiz.questions < LEAST_QUESTIONS;
+  const [before] = useState(() => (quiz ? meant() : null));
   const [asked, setAsked] = useState<Asked[]>(before ? ["game", "who"] : ["game"]), at = asked.at(-1)!;
-  const [map, setMap] = useState(before ? before.map && !few : true), [parts, setParts] = useState(chosenParts);
+  const [map, setMap] = useState(before?.map ?? true), [parts, setParts] = useState(chosenParts);
   const country = useCountry(), lobbies = useLobbies(!quiz || quiz.public);
   const on = (next: Asked) => setAsked((all) => [...all, next]), leave = () => setAsked((all) => (all.length > 1 ? all.slice(0, -1) : all));
   /** From a change, back to who they play with, with no way back to the change. */
@@ -112,8 +115,8 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren, usual = false) => (
     <button key={title} type="button" class={`pick ${usual ? "usual" : ""}`} aria-disabled={busy || undefined} onClick={taps(then)}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span><Icon name="next" /></button>
   );
-  const game = (its: boolean, picture: ComponentChildren, title: string, hint: string, off = false) => (
-    <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
+  const game = (its: boolean, picture: ComponentChildren, title: string, hint: string) => (
+    <button key={title} type="button" class="pick of-game" onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
   );
   const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, change: t.whatChange, country: t.whichMap }[at];
   const about = !parts || parts.length === EVERY.length ? t.wholeBible : parts.length > 2 ? pick(partsTitle(parts), lang.value) : parts.map((part) => pick(partName(part), lang.value)).join(", ");
@@ -131,7 +134,7 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
       )}
       <Heading ref={heading} class="asks-now" tabIndex={-1}>{title}</Heading>
       {at === "game" ? <>
-        {game(true, <SomeMap country={country} />, t.battle, few ? t.battleFew : t.gameMapHint, few)}
+        {game(true, <SomeMap country={country} />, t.battle, t.gameMapHint)}
         {game(false, <FourAnswers />, t.gamePoints, t.gamePointsHint)}
       </> : at === "parts" ? <Parts now={parts ?? EVERY} taps={taps} onDone={(some) => (localStorage.setItem(CHOSEN, some.join("")), setParts(some), toWho())} />
       : at === "who" ? <>

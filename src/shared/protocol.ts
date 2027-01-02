@@ -7,7 +7,7 @@ import type { Lang, Text } from "./text";
 import type { Typed } from "./typed";
 import type { QuizCard } from "../worker/quizzes";
 
-/** `watch`: a video, before the time to answer it begins, or on a page of its own. `map`: in a battle, before the first question and after each. */
+/** `watch`: a video, before the time to answer it begins, or on a page of its own. `map`: in a battle, whenever something happens on its map. */
 export type Phase = "lobby" | "watch" | "ready" | "open" | "reveal" | "board" | "map" | "info" | "podium";
 export type Role = "host" | "screen" | "player";
 /**
@@ -50,7 +50,7 @@ export interface SlideView {
 }
 
 /** `close`: a number near the right one, which earns a part of the points. */
-export interface Result { right: boolean; close?: boolean; answered: boolean; points: number; streak: number; behind: { name: string; gap: number } | null }
+export interface Result { right: boolean; close?: boolean; answered: boolean; points: number; /** In a battle: the question was for others. */ watched?: true; streak: number; behind: { name: string; gap: number } | null }
 
 /** Who looks at something else now, or has lost the line, while the game goes on: the last few by name, and how many there are besides. */
 export interface Paused { names: { id: string; name: string }[]; more: number }
@@ -73,8 +73,8 @@ export interface View {
   title: Text;
   phase: Phase;
   index: number; // the slide's number from 0, -1 in the lobby
-  total: number; // slides
-  questions: number; // and how many of them are questions
+  total: number; // slides; 0 in a battle, which asks for as long as it lasts
+  questions: number; // and how many of them are questions; 0 there too
   opensAt: number; // server time, ms
   closesAt: number;
   since: number; // when this phase began
@@ -103,7 +103,7 @@ export interface View {
   frozen?: number; // alone, while its player is away: when the clock stopped (server time)
   paused?: Paused; // with others, from the first question to the last: who is away
   boardNext?: boolean; // to a phone, with the answer: the leaderboard comes before the next question, or in a battle the map
-  battle?: BattleView; // a game for the regions of a map: its sides are `teams`, whose score is how many they have
+  battle?: BattleView; // a game for the regions of a map: its sides are `teams`, whose score is what they have
   screens?: number; // how many big screens show this game
   music?: Tune; // to a projector, and to every device of the host: what they chose for it
   verse?: Place; // to a projector, with the answer: what whoever opened the game has open in the Bible
