@@ -268,6 +268,9 @@ test("a sound that comes too late from the network is left out, or entered where
   context.currentTime += 1;
   cues.climb(); await settle(); // now it is here
   expect(sources.at(-1)!.buffer.name).toBe("climb");
+  // What happens on a battle's map may be a little late: a slow phone draws it late too. After that it belongs to nothing any more.
+  const later = async (by: number, cue: "tower" | "base") => { slow = 20; cues.onMap(cue); context.currentTime += by; await new Promise((r) => setTimeout(r, 60)); slow = 0; return sources.at(-1)!.buffer.name; };
+  expect([await later(0.8, "tower"), await later(1.3, "base")]).toEqual(["tower", "tower"]);
 });
 
 /** Lets the music's own timers, which look ahead by seconds, run at once: each moves the clock as far as it waited. */

@@ -50,11 +50,13 @@ const DRAWS = { shown, moving, standing: (key: string, transform: string, childr
 /** As the browser does it ("xMidYMid meet"): where a point of the drawing is in a place of this size, and how large the drawing is there. */
 const placed = (viewBox: string, [across, down]: readonly [number, number]) => { const [left = 0, top = 0, wide = 1, high = 1] = viewBox.split(/[\s,]+/).map(Number), by = Math.min(across / wide, down / high); return { by, at: (x: number, y: number): [number, number, number] => [(across - wide * by) / 2 + (x - left) * by, (down - high * by) / 2 + (y - top) * by, 0] }; };
 const OVER = { position: "absolute", inset: 0 } as const;
+type Size = readonly [across: number, down: number];
+const sizes = new Map<string, Size>(); // how large each map was last: what moves on it is there from its first moment, and not only once it has measured itself
 /** A tower that rises or falls: the phone turns its layer about its foot, and draws nothing anew. */
 function Footed({ viewBox, what, foot }: { viewBox: string; what: ReactNode[]; foot: NonNullable<Layer["foot"]> }) {
-  const [size, setSize] = useState<readonly [number, number] | null>(null);
+  const [size, setSize] = useState<Size | null>(sizes.get(viewBox) ?? null);
   const style = useMemo(() => { if (!size) return null; const { by, at } = placed(viewBox, size); return { ...boxOf({ box: { opacity: foot.rests, ways: [aboutFoot(foot.way, by * foot.by, foot.rests)] } } as unknown as Look), transformOrigin: at(foot.x, foot.y) }; }, [size, viewBox]);
-  return <Animated.View pointerEvents="none" onLayout={({ nativeEvent: { layout } }) => size === null && setSize([layout.width, layout.height])} style={[OVER, style]}>{style && <Svg viewBox={viewBox} width="100%" height="100%">{what}</Svg>}</Animated.View>;
+  return <Animated.View pointerEvents="none" onLayout={({ nativeEvent: { layout: { width, height } } }) => (size?.[0] !== width || size[1] !== height) && setSize([width, height])} style={[OVER, style]}>{style && <Svg viewBox={viewBox} width="100%" height="100%">{what}</Svg>}</Animated.View>;
 }
 const Round = Animated.createAnimatedComponent(Circle);
 /** A circle that grows within an outline: the colour that runs over what was won. */
@@ -96,7 +98,7 @@ function Painted({ parts, node, viewBox, style, native, me, ...props }: { parts:
   });
   const keys = listens ? found.filter(({ props }) => props.role === "button") : [];
   return (
-    <Pressable ref={native} accessible={!keys.length} {...heard("svg", props)} disabled={!props.onClick} onPress={({ nativeEvent }) => press(nativeEvent.pageX, nativeEvent.pageY)} style={style}>
+    <Pressable ref={native} accessible={!keys.length} {...heard("svg", props)} onLayout={({ nativeEvent: { layout: { width, height } } }) => void sizes.set(viewBox, [width, height])} disabled={!props.onClick} onPress={({ nativeEvent }) => press(nativeEvent.pageX, nativeEvent.pageY)} style={style}>
       {layersOf(found, DRAWS).map((layer, i) => <Laid key={layer.moves || layer.foot || layer.grows ? layer.sign : `still ${i}`} viewBox={viewBox} layer={layer} />)}
       {fading.map(({ n, ms, was }) => <Laid key={n} viewBox={viewBox} layer={{ sign: String(n), what: was.map(([piece, paint]) => shown(piece, paint)), moves: { opacity: 0, animationName: { from: { opacity: 1 }, to: { opacity: 0 } }, animationDuration: ms } }} />)}
       {keys.map(({ key, props }) => { const { x, y } = matrix().of(...middleOf(props.d)), its = matrix().of(0, 0), { x: left, y: top } = { x: x - its.x, y: y - its.y }; return <Pressable key={key} {...heard("path", props)} onPress={() => props.onKeyDown?.({ ...happened(null), key: "Enter" })} style={{ position: "absolute", left: left - 22, top: top - 22, width: 44, height: 44 }} />; })}

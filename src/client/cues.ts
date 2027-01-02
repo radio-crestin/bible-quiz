@@ -38,7 +38,7 @@ interface Voice { by?: "music" | "tension" | "effects"; /** `all`: also a stroke
 const voices = new Set<Voice>(); // all that is heard, or about to be
 const NEAR = 0.25; // the server's clock and this one agree to about this
 /** Plays one from second `from` of it, `at` seconds from now. One that must fit what is on the screen is entered late rather than played late; a short one that comes too late is left out. */
-function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects", comes, ebbs = 0 }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects"; /** how loud, next to its file, and how slowly it comes in */ comes?: { to: number; in: number }; /** how slowly it goes once it was played for `long` */ ebbs?: number } = {}): Voice {
+function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects", comes, ebbs = 0, waits = 0.3 }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects"; /** how loud, next to its file, and how slowly it comes in */ comes?: { to: number; in: number }; /** how slowly it goes once it was played for `long` */ ebbs?: number; /** how late, in seconds, it may still come */ waits?: number } = {}): Voice {
   const { desk } = sound;
   if (!desk || !sound.awake) return { stop: () => {} };
   const { audio } = desk, due = audio.currentTime + at, tune = typeof cue === "object", out = audio.createGain();
@@ -48,7 +48,7 @@ function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0,
     if (tune) files.delete(`tunes/${cue.tune}`); // a minute of music takes 20 MB here, and comes from the browser's own store the next time
     if (!file || over) return void voices.delete(voice);
     const late = Math.max(0, audio.currentTime - due);
-    if (late > (fits ? (long ?? Infinity) : 0.3)) return void voices.delete(voice);
+    if (late > (fits ? (long ?? Infinity) : waits)) return void voices.delete(voice);
     source = audio.createBufferSource();
     source.buffer = file;
     source.onended = () => voices.delete(voice);
@@ -164,7 +164,7 @@ export const cues = {
   onMap(cue: (typeof BATTLE)[number], { as = 1, at = 0 }: { as?: number; at?: number } = {}) {
     if (!at) quiet();
     sound.duck(at + (cue === "base" ? 4.2 : 1.9), 0.25);
-    held.push(start(cue, { at, ...(as !== 1 && { comes: { to: as, in: 0 } }) }));
+    held.push(start(cue, { at, waits: 1 /* a slow phone is as late with the map itself */, ...(as !== 1 && { comes: { to: as, in: 0 } }) }));
   },
   /** Drums that end in `seconds`, when a place shows. */
   roll(seconds: number) {
