@@ -19,7 +19,7 @@ import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
 import { Scores } from "../place";
 import { Invite, Late, WaitingNow, playOnline, useAct } from "../online";
-import { Dialog, Icon, IsAway, Loading, NameField, NameOnTop, PlayOrHost, QR, Words, joinAddress, spaced } from "../ui";
+import { Dialog, Icon, IsAway, Loading, NameField, NameOnTop, PlayOrHost, QR, RobotSign, Words, joinAddress, spaced } from "../ui";
 import { TeamChoice, TeamDoor, TeamList, TeamPeople, teamEnd } from "../teams";
 import { WarmAll } from "../warm-up";
 import { counted, lang, num, t } from "../words";
@@ -252,7 +252,7 @@ function People({ view, me }: { view: View; me: Me }) {
       <p><b>{counted(names.length + unnamed + moreNames, view.way === "online" ? "player" : "here")}</b></p>
       <ul>
         <li class="me">{me.name}{me.ready && <Tick />}</li>
-        {others.map((p) => <li key={p.id}>{isRobot(p) && <Icon name="robot" />}{p.name}{!p.here && !isRobot(p) ? <IsAway /> : p.ready && <Tick />}</li>)}
+        {others.map((p) => <li key={p.id}>{isRobot(p) && <RobotSign />}{p.name}{!p.here && !isRobot(p) ? <IsAway /> : p.ready && <Tick />}</li>)}
         {moreNames > 0 && <li>+{num(moreNames)}</li>}
         {hidden > 0 && <li>+{counted(hidden, "unnamed")}</li>}
       </ul>

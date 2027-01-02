@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type BattleView, COUNTRIES, type Country, FREE } from "../shared/battle";
+import { signed } from "../shared/names";
 import type { ToServer, View } from "../shared/protocol";
 import { pick as inLang, plain } from "../shared/text";
 import { countryName, useCountry } from "./country";
 import { type Shapes, shapesOf } from "./lands";
 import { useLeft } from "./live";
 import { teamLook, teamName } from "./teams";
-import { Dialog, Icon, TimeBar } from "./ui";
+import { Dialog, Icon, signs, TimeBar } from "./ui";
 import { counted, lang, num, t } from "./words";
 import { fill } from "./words-look";
 
@@ -61,8 +62,8 @@ export function LandMap({ shapes, owners, castles, gold = [], mine, fresh = [], 
   );
 }
 
-/** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". */
-export const sideName = (view: View, n: number, me?: Me | null) => (me && (!me.name || !view.teamNames?.[n]) && view.battle?.alone && me.team === n ? t.you : teamName(view, n));
+/** Whoever plays alone has no name of their own, and who hides theirs is called by a colour: to themselves both are "you". A robot's name has its sign, which `signs` draws. */
+export const sideName = (view: View, n: number, me?: Me | null) => (me && (!me.name || !view.teamNames?.[n]) && view.battle?.alone && me.team === n ? t.you : view.battle?.robots?.includes(n) ? signed(teamName(view, n)) : teamName(view, n));
 
 /** How many regions each side has, always in the same places. */
 export function Sides({ view, me }: { view: View; me?: Me | null }) {
@@ -71,7 +72,7 @@ export function Sides({ view, me }: { view: View; me?: Me | null }) {
     <ol class={`sides of-${sides.length}`}>
       {sides.map(({ n, score, size }) => (
         <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${score === most ? "ahead" : ""}`} aria-current={me?.team === n || undefined}>
-          {view.battle!.robots?.includes(n) && <Icon name="robot" />}<b key={score}>{num(score)}</b><span><strong>{sideName(view, n, me)}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
+          <b key={score}>{num(score)}</b><span><strong>{signs(sideName(view, n, me))}</strong>{!view.battle!.alone && !me && <small>{counted(size, "player")}</small>}</span>
         </li>
       ))}
     </ol>
@@ -108,7 +109,7 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
   const { title, hint } = mapSays(view, shapes, me);
   return (
     <main class="map-scene">
-      <div class="map-says" role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>
+      <div class="map-says" role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{signs(title)}</h1>{hint && <p>{hint}</p>}</div>
       <div class="map-time">{chooses && <TimeBar way="goes" since={pick!.since} until={pick!.until}><b class={left <= 3 ? "beat" : ""}>{left}</b></TimeBar>}</div>
       <LandMap shapes={shapes} owners={land!.owners} castles={land!.castles} gold={pick?.from} mine={mine} fresh={pick ? [] : took?.map((one) => one.region)} label={t.mapOf} onTake={chooses ? take : undefined} />
       <Sides view={view} me={me} />

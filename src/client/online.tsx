@@ -10,7 +10,7 @@ import { countryName } from "./country";
 import { tasteOnline } from "./memory";
 import { go } from "./route";
 import { tell } from "./steps";
-import { Icon, Medal, Words } from "./ui";
+import { Icon, Medal, RobotSign, Words } from "./ui";
 import { counted, t } from "./words";
 
 const EVERY_MS = 10_000;
@@ -118,7 +118,7 @@ export function CopyLink({ text, label = t.copyLink, said = t.copied, look = "bt
 export function Row({ place, id, name, me, note, children }: { place: number; id?: string; name: string; me?: boolean; note?: ComponentChildren; children: ComponentChildren }) {
   return (
     <li class={`${place === 1 ? "first" : ""} ${me ? "me" : ""}`} aria-current={me || undefined}>
-      <Medal place={place} />{id && isRobot({ id }) && <Icon name="robot" />}
+      <Medal place={place} />{id && isRobot({ id }) && <RobotSign />}
       <strong>{name}{note && <small>{note}</small>}</strong><b>{children}</b>
     </li>
   );
