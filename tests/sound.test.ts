@@ -470,6 +470,25 @@ test("alone every sound is the calmer one, from the first question to the end; w
   expect(sources.map((s) => s.buffer.name)).toEqual(["question"]);
 });
 
+test("a battle has sounds of its own: land won, land lost, an attack, a tower and a base that fall; what others do among themselves is quieter, and with the sound off there is none", () => playsAlone(async (show) => {
+  const files = readdirSync("src/client/sounds"); let since = 1;
+  const at = (what: string, side: number, of?: number) => [{ what, side, of, region: 4 }], map = (news: object[], more: object = {}) => aloneAt("map", 3, { way: "online", since: since++, movesAt: 0, teams: [0, 1, 2].map((n) => ({ n, gained: 100 })), me: { score: 0, team: 0 }, battle: { land: {}, news }, ...more });
+  wakeAlone(); await settle();
+  await show(aloneAt("reveal", 3, { way: "online", me: { score: 0, team: 0 } }));
+  const hears = async (news: object[], more?: object) => { const from = gains.length; sources.length = 0; await show(map(news, more)); return sources.filter((s) => !/-\d$/.test(s.buffer.name)).map((s) => [s.buffer.name, s.at > context.currentTime + 1 ? "after it" : "at once", gains.slice(from).some((g) => g.gain.value < 1 && g.gain.value > 0) ? "quieter" : "in full"]); };
+  for (const [news, heard] of [
+    [at("attack", 1, 0), [["charge", "at once", "in full"]]], [at("took", 0, 1), [["land", "at once", "in full"]]], [at("won", 0), [["land", "at once", "in full"]]], [at("took", 1, 0), [["land-lost", "at once", "in full"]]],
+    [at("tower", 0, 1), [["tower", "at once", "in full"]]], [at("fell", 0, 1), [["base", "at once", "in full"]]], [at("fell", 1, 0), [["base", "at once", "in full"], ["land-lost", "after it", "in full"]]],
+    [at("rebuilt", 0), [["built", "at once", "in full"]]], [at("held", 0, 1), [["holds", "at once", "in full"]]],
+    [at("took", 1, 2), [["land", "at once", "quieter"]]], [at("tower", 1, 2), [["tower", "at once", "quieter"]]],
+    [[...at("won", 2), ...at("won", 0)], [["land", "at once", "in full"]]], // their own, whoever is told first
+  ] as const) expect([news, await hears(news as object[])]).toEqual([news, heard] as never);
+  for (const name of ["land", "land-lost", "charge", "tower", "base", "built", "holds"]) expect(files).toContain(`${name}.mp3`), expect(files).toContain(`alone-${name}.mp3`);
+  setLone({ off: true });
+  expect(await hears(at("tower", 0, 1))).toEqual([]);
+  setLone({ off: false });
+}));
+
 test("alone, nothing is heard with the sound off, behind another tab, or once they left; back again, the tension ends with the time as before", () => playsAlone(async (show) => {
   touch(); await settle();
   await show(aloneAt("open", 0, { closesAt: 20_000 }));

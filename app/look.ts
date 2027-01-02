@@ -9,7 +9,7 @@ export interface Screen { width: number; height: number; top: number; right: num
 type Style = Record<string, any>;
 type Mode = "block" | "flex" | "grid" | "contents";
 /** Of a part of a drawing. */
-export interface Paint { fill?: string; stroke?: string; strokeWidth?: number; strokeLinejoin?: string; strokeLinecap?: string; opacity?: number }
+export interface Paint { fill?: string; stroke?: string; strokeWidth?: number; strokeLinejoin?: string; strokeLinecap?: string; opacity?: number; /** How large a circle is. */ r?: number }
 export interface Look {
   /** Of the part itself, and of the letters in it. */
   box: Style; text: Style;
@@ -397,6 +397,7 @@ class Reading {
       case "-webkit-line-clamp": this.look.lines = Number(value) || undefined; return;
       // A part of a drawing.
       case "fill": case "stroke": (this.look.paint ??= {})[name] = value; return;
+      case "r": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).r = px; return; }
       case "stroke-width": { const px = this.px(value); if (typeof px === "number") (this.look.paint ??= {}).strokeWidth = px; return; }
       case "stroke-linejoin": case "stroke-linecap": (this.look.paint ??= {})[camel(name) as "strokeLinejoin"] = value; return;
       case "mask": { const far = /^radial-gradient\(circle at 50% 104%, .*#0000 (calc\(.+\))\)$/.exec(value), px = far && this.px(far[1]!); if (typeof px === "number") this.look.rays = (px * 260) / 114; return; } // their light is gone at 114 hundredths, in a picture of 260

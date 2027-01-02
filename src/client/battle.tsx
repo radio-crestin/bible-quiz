@@ -1,15 +1,17 @@
-import { useEffect, useRef, useState } from "preact/hooks";
-import { type BattleView, COUNTRIES, type Country, FREE, type Land } from "../shared/battle";
+import type { ComponentChildren } from "preact";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
+import { type BattleView, COUNTRIES, type Country, FREE, type Land, type News } from "../shared/battle";
 import type { ToServer, View } from "../shared/protocol";
 import type { Team } from "../shared/teams";
 import { pick as inLang, plain } from "../shared/text";
 import { answerSaid } from "../shared/typed";
 import { countryName, useCountry } from "./country";
-import { feelHit } from "./feel";
 import { ICONS, type IconName } from "./icons";
 import { type Shapes, shapesOf } from "./lands";
 import { serverNow, useLeft } from "./live";
+import { ringsOf } from "./outline";
 import { teamLook, teamName } from "./teams";
+import { CHIP, DUST, FOOT, PLACES, Towers, WIDE, rimOf, towerOf } from "./towers";
 import { Dialog, Icon, TimeBar, useCount } from "./ui";
 import { counted, lang, num, t } from "./words";
 import { BATTLE } from "./words-battle";
@@ -41,9 +43,26 @@ const sign = (key: string, name: IconName, look: string, [x, y]: readonly [numbe
 /** Words on the map, in the middle of this point. */
 const words = (key: string, look: string, [x, y]: readonly [number, number], size: number, said: string | number) => <text key={key} class={look} x={x} y={y + size * 0.35} font-size={size} text-anchor="middle">{said}</text>;
 
-/** The map as it is now: each side's regions in its colour with what they are worth, its base with the towers that stand, what is marked or attacked. `onTake`: this player may choose one of `pick.from`. */
+/** How each region looked when a battle was seen last, also under a question, where there is no map: so that what changed meanwhile can be seen changing. */
+const seen = { looks: [] as string[], was: [] as string[], news: "", n: 0 };
+/** What changed with the news that is told now: how the regions looked before. Null: nothing did. */
+export function changeOf({ stage, land, marks = {}, news = [] }: Pick<BattleView, "stage" | "land" | "marks" | "news">): { n: number; was: string[] } | null {
+  if (!stage || !land) return null;
+  const marker = new Map(Object.entries(marks).map(([side, r]) => [r, Number(side)]));
+  const looks = land.owners.map((owner, r) => (owner !== FREE ? teamLook(owner) : marker.has(r) ? `${teamLook(marker.get(r)!)} marked` : "")), told = JSON.stringify(news);
+  if (looks.join() !== seen.looks.join()) Object.assign(seen, { was: seen.looks.length === looks.length ? seen.looks : looks, looks, news: told, n: seen.n + 1 });
+  return news.length && told === seen.news && seen.was.join() !== looks.join() ? { n: seen.n, was: seen.was } : null;
+}
+
+/** A colour that runs over some regions, in a circle that grows from a point until it has filled them: from where they were attacked, or from the middle. */
+function pourOver({ regions }: Shapes, all: number[], from: readonly [number, number], outside: boolean) {
+  const far = all.flatMap((r) => ringsOf(regions[r]!.d).flat()).map(([x, y]) => Math.hypot(x - from[0], y - from[1])), to = Math.ceil(Math.max(...far)) + 4;
+  return { at: from, from: outside ? Math.floor(Math.min(...far)) - 4 : 0, to };
+}
+
+/** The map as it is now: each side's regions in its colour with what they are worth, its base with the towers that stand, what is marked or attacked. What has just changed hands fills with its new colour. `onTake`: this player may choose one of `pick.from`. */
 export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shapes | null; battle?: BattleView; label: string; onTake?: (region: number) => void; mine?: number }) {
-  const svg = useRef<SVGSVGElement>(null);
+  const svg = useRef<SVGSVGElement>(null), id = useId(), change = battle ? changeOf(battle) : null;
   if (!shapes) return <div class="land-map waits" />;
   const { w, h, regions } = shapes, { land, marks = {}, news = [], fight } = battle ?? {}, from = battle?.pick?.from ?? [], choices = onTake ? from : [];
   const tap = (e: MouseEvent) => {
@@ -57,42 +76,73 @@ export function LandMap({ shapes, battle, label, onTake, mine }: { shapes: Shape
   };
   const keys = (r: number) => (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") (e.preventDefault(), onTake!(r)); };
   const marker = new Map(Object.entries(marks).map(([side, r]) => [r, Number(side)]));
-  const fresh = news.flatMap(({ what, region }) => (region !== undefined && ["base", "won", "took", "fell", "rebuilt"].includes(what) ? [region] : [])), hit = news.find(({ what }) => what === "tower" || what === "held");
-  const aim = news.find(({ what }) => what === "attack"), target = aim && aim.side !== aim.of ? aim.region : undefined;
+  const lookOf = (r: number) => { const owner = land?.owners[r] ?? FREE; return owner !== FREE ? teamLook(owner) : marker.has(r) ? `${teamLook(marker.get(r)!)} marked` : ""; };
+  const about = (what: News["what"]) => news.find((one) => one.what === what), fell = about("fell"), tower = about("tower"), held = about("held"), stands = about("base"), rebuilt = about("rebuilt");
+  const fresh = news.flatMap(({ what, region }) => (region !== undefined && ["base", "won", "took", "rebuilt"].includes(what) ? [region] : []));
+  const aim = about("attack"), target = aim && aim.side !== aim.of ? aim.region : undefined;
+  // What changed hands, each side's together: the land of a base that fell in one wave from there, any other from the region beside it that was theirs already.
+  const changed = change ? regions.flatMap((_, r) => (change.was[r] !== lookOf(r) ? [r] : [])) : [];
+  const pours = [...new Set(changed.map(lookOf))].map((look) => {
+    const all = changed.filter((r) => lookOf(r) === look), middle = regions[all[0]!]!.at, far = ([x, y]: readonly [number, number]) => Math.hypot(x - middle[0], y - middle[1]);
+    const near = look && !look.endsWith("marked") && !fell ? regions.flatMap(({ at }, r) => (change!.was[r] === look ? [at] : [])) : [];
+    return { look, all, ...pourOver(shapes, all, fell ? regions[fell.region!]!.at : near.length ? near.reduce((a, b) => (far(b) < far(a) ? b : a)) : middle, near.length > 0) };
+  });
+  const isNew = new Set(changed), n = change?.n ?? 0;
+  // A number steps aside from a base that would cover it, as far as its own region reaches.
+  const castles = (land?.bases ?? []).flatMap((base, r) => (base === FREE ? [] : [{ at: regions[r]!.at, wide: castleWide(shapes, r) }]));
+  const besideBases = (at: readonly [number, number]): readonly [number, number] => castles.reduce<readonly [number, number]>(([x, y], { at: [a, b], wide }) => {
+    const [dx, dy] = [x - a, y - (b - wide * 0.1)], [across, up] = [wide / 2 + 30, wide * 0.52 + 14], how = Math.hypot(dx / across, dy / up);
+    return how >= 1 || how === 0 ? [x, y] : [x + Math.max(-26, Math.min(26, dx / how - dx)), y + Math.max(-26, Math.min(26, dy / how - dy))];
+  }, at);
   return (
     <svg ref={svg} class={`land-map ${choices.length ? `picks ${teamLook(battle!.pick!.side)}` : ""}`} viewBox={`-14 -12 ${w + 28} ${h + 38}`} role={onTake ? "group" : "img"} aria-label={label} onClick={tap}>
+      {pours.map(({ look, all }, i) => <clipPath key={`clip${look}`} id={`${id}-${i}`}>{all.map((r) => <path key={r} d={regions[r]!.d} />)}</clipPath>)}
       {regions.map(({ d }, r) => <path key={`s${r}`} class="shore" d={d} />)}
       <g class="under" transform="translate(0 14)">{regions.map(({ d }, r) => <path key={r} d={d} />)}</g>
       {regions.map(({ d }, r) => {
-        const owner = land?.owners[r] ?? FREE, free = choices.includes(r), marked = marker.get(r), side = owner === FREE ? marked : owner;
-        return <path key={r} data-r={r} d={d} class={`region ${side === undefined ? "" : teamLook(side)} ${owner === FREE && marked !== undefined ? "marked" : ""} ${free ? (owner === FREE ? "may" : "aim") : ""}`} {...(free && { role: "button", tabIndex: 0, "aria-label": regionName(shapes, r), "aria-pressed": r === mine, onKeyDown: keys(r) })} />;
+        const look = lookOf(r), free = choices.includes(r);
+        return <path key={`${r} ${isNew.has(r) ? "fills" : look}`/* another one once it is filled, so that its old colour does not fade away a second time */} data-r={r} d={d} class={`region ${isNew.has(r) ? change!.was[r] : look} ${free ? (land!.owners[r] === FREE ? "may" : "aim") : ""}`} {...(free && { role: "button", tabIndex: 0, "aria-label": regionName(shapes, r), "aria-pressed": r === mine, onKeyDown: keys(r) })} />;
       })}
+      {pours.flatMap(({ look, at: [cx, cy], from, to }, i) => ["pour", "front"].map((part) => <circle key={`${part}${n}${look}`} class={`${part} ${look} ${fell ? "wave" : ""}`} cx={cx} cy={cy} r={to} style={{ "--from": `${from}px` }} clip-path={`url(#${id}-${i})`} />))}
+      {changed.map((r) => <path key={`b${r}`} class="border" d={regions[r]!.d} />)}
       {choices.flatMap((r) => [<path key={`gu${r}`} class="ring-under" d={regions[r]!.d} />, <path key={`g${r}`} class={`edge ${land!.owners[r] === FREE ? "" : "aims"} ${r === mine ? "mine" : ""}`} d={regions[r]!.d} />])}
       {fresh.flatMap((r) => [<path key={`fu${r}`} class="ring-under" d={regions[r]!.d} />, <path key={`f${r}`} class="fresh" d={regions[r]!.d} />])}
       {target !== undefined && <path key="target-under" class="ring-under" d={regions[target]!.d} />}
       {target !== undefined && <path key="target" class={`target ${teamLook(aim!.side!)}`} d={regions[target]!.d} />}
+      {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
       {regions.flatMap(({ at, room }, r) => {
-        const owner = land?.owners[r] ?? FREE, marked = marker.get(r), base = land?.bases[r] ?? FREE;
-        if (base !== FREE) return baseAt(r, at, land!.towers[base]!, hit?.region === r);
-        if (owner !== FREE) return words(`w${r}`, `worth on-${owner}`, at, Math.max(30, Math.min(44, room * 0.95)), land!.worth[r]!);
+        const owner = land?.owners[r] ?? FREE, marked = marker.get(r);
+        if ((land?.bases[r] ?? FREE) !== FREE) return [];
+        if (owner !== FREE) return words(`w${r} ${land!.worth[r]}`, `worth on-${owner} ${fell && isNew.has(r) ? "late" : isNew.has(r) ? "new" : ""}`, besideBases(at), Math.max(27, Math.min(36, room * 0.78)), land!.worth[r]!);
         const size = Math.max(44, Math.min(70, room * 1.5));
         return marked === undefined ? [] : [sign(`m${r}`, "flag", "flagged-edge", at, size), sign(`n${r}`, "flag", `flagged ${teamLook(marked)}`, at, size)];
       })}
+      {(land?.bases ?? []).flatMap((base, r) => (base === FREE ? [] : castleAt(shapes, r, teamLook(base), land!.towers[base]!, tower?.region === r ? "falls" : stands?.region === r ? "stands" : rebuilt?.region === r ? "rises" : held?.region === r ? "holds" : "", n)))}
+      {fell && castleAt(shapes, fell.region!, teamLook(fell.of!), 0, "falls swept", n)}
       {target !== undefined && attackOn(shapes, land!, aim!.side!, target)}
-      {!aim && fight?.region !== undefined && fight.from !== fight.to && <path class="fresh" d={regions[fight.region]!.d} />}
       {mine !== undefined && choices.includes(mine) && <path class="chosen" transform={`translate(${regions[mine]!.at[0] - 32} ${regions[mine]!.at[1] - 32}) scale(.25)`} d={ICONS.check} />}
     </svg>
   );
 }
 
-const TOWER = 45; // how large each tower of a base is on the map, which is 1000 units long
-/** A base: its three towers, those that fell only as a trace of where they stood. The one in the middle is the last. */
-function baseAt(r: number, [x, y]: readonly [number, number], towers: number, hit: boolean) {
-  const all = [[0, 1], [2, 2], [1, 0]].map(([n, before]) => ({ n: n!, stands: towers > before!, at: [x + (n! - 1) * TOWER * 0.72, y + (n === 1 ? -4 : 2)] as const, size: n === 1 ? TOWER * 1.16 : TOWER }));
-  return [
-    <circle key={`c${r}`} class="base-seal" cx={x} cy={y} r={TOWER * 1.28} />,
-    ...all.map(({ n, stands, at, size }) => sign(`t${r}-${n}`, "turret", stands ? `tower ${hit ? "hit" : ""}` : "tower-gone", at, size)),
-  ];
+/** How wide a base is drawn on the map, which is 1000 units long: as large as leaves the regions beside it their numbers. */
+const castleWide = ({ regions }: Shapes, r: number) => { const [x, y] = regions[r]!.at; return Math.max(104, Math.min(148, 1.3 * Math.min(...regions.flatMap(({ at: [a, b] }, other) => (other === r ? [] : [Math.hypot(a - x, b - y)]))))); };
+/** Stones that fly as a tower falls: where to, in the tower's own measure. */
+const CHIPS = ["far-left", "left", "right", "far-right"] as const;
+/**
+ * A base with its three towers; of those that fell only their stones are left. `now`: one of them has just come down ("falls"), and it was the last one ("swept"), all have just been built ("stands"), one again ("rises"), or they have held out ("holds").
+ * Each part that moves is a group in another one that has its place, and moves about the foot of its tower: the app moves them in the same way.
+ */
+function castleAt(shapes: Shapes, r: number, look: string, towers: number, now: string, n: number) {
+  const [x, y] = shapes.regions[r]!.at, by = castleWide(shapes, r) / WIDE, swept = now.includes("swept") ? "swept" : "";
+  const put = (key: string, as: string, place: number, what: ComponentChildren, down = 0) => <g key={`${key} ${r} ${now ? n : ""}`} class="place" transform={`translate(${(x + place * by).toFixed(1)} ${(y + (FOOT + down) * by).toFixed(1)}) scale(${by.toFixed(3)})`}><g class={as}>{what}</g></g>;
+  const all = PLACES.map(({ x: place, last, great }, i) => ({ place, great, i, stands: towers > last, falls: now.startsWith("falls") && towers === last, moves: now === "stands" ? `rises in-${i}` : now === "rises" && towers - 1 === last ? "rises" : now === "holds" ? "holds" : "" }));
+  const layer = (part: string, of: typeof rimOf) => all.flatMap(({ place, great, i, stands, falls, moves }) => [
+    ...(stands ? [] : [put(`${part} ruin ${i}`, `ruin ${falls ? "comes" : ""} ${swept}`, place, of(great, false), great ? 5 : 0)]),
+    ...(stands || falls ? [put(`${part} ${i} ${stands}`, `tower ${look} ${falls ? `falls ${place < 0 ? "left" : "right"}` : moves}`, place, of(great, true), great ? 5 : 0)] : []),
+  ]);
+  const fall = all.find(({ falls }) => falls);
+  return [...layer("rim", rimOf), ...layer("tower", towerOf), ...(fall ? [...CHIPS.map((to) => put(`chip ${to}`, `chip ${to}`, fall.place, CHIP)), put("dust", "dust", fall.place, DUST, 6)] : [])];
 }
 
 /** From the closest region of whoever attacks, over the map into the one that they want. */
@@ -135,7 +185,7 @@ function SideCard({ view, team: { n, score, size, gained }, me, out, leads, turn
       {leads && <span class="leads"><Icon name="crown" /><span class="spoken">{t.leads}</span></span>}
       <b>{num(shown)}</b>
       <span><strong>{isBot(view, n) && <Icon name="robot" />}<span>{sideName(view, n, me)}</span></strong>{!alone && !me && <small>{counted(size, "player")}</small>}</span>
-      {out ? <small class="fell">{t.hasFallen}</small> : towers !== undefined && <span class="towers" role="img" aria-label={`${t.theTowers}: ${towers}`}>{[1, 2, 3].map((one) => <Icon key={one} name="turret" look={one <= towers ? "" : "gone"} />)}</span>}
+      {out ? <small class="fell">{t.hasFallen}</small> : towers !== undefined && <Towers left={towers} label={`${t.theTowers}: ${towers}`} />}
       {gained !== 0 && view.phase === "map" && <em key={view.since} class={`gain ${gained < 0 ? "loss" : ""}`}>{gained > 0 ? "+" : "−"}{num(Math.abs(gained))}</em>}
     </li>
   );
@@ -220,7 +270,6 @@ export function MapScene({ view, me, say, live }: { view: View; me: Me; say: (m:
     say({ t: "take", region });
   };
   const { title, hint } = mapSays(view, shapes, me), [news] = battle.news ?? [], bad = news && news.of === me.team && news.side !== me.team && ["attack", "took", "tower", "fell"].includes(news.what), good = news && news.side === me.team && ["took", "won", "held", "tower", "fell", "rebuilt", "decided"].includes(news.what) && (news.what !== "held" || view.teams!.some((team) => team.n === me.team && team.gained));
-  useEffect(() => void (bad && feelHit(news!.what !== "attack")), [view.since]);
   return (
     <main class={`map-scene ${chooses ? "my-turn" : bad ? "under-attack" : good ? "good-news" : ""}`}>
       <div class={`map-says ${bad ? teamLook(news!.side!) : ""}`} role="status"><h1 key={title} class={`pop ${title.length > 44 ? "long" : title.length > 26 ? "some" : ""}`}>{title}</h1>{hint && <p>{hint}</p>}</div>
@@ -245,6 +294,7 @@ export function fightSays(view: View, me?: Me | null): string {
 /** Over a question of a battle: for whom it is, and in an attack who attacks whom. Whoever has answered is ticked at once, so the others feel it; once it is over, how each did. `told`: it may be said now. */
 export function FightBar({ view, me, told }: { view: View; me?: Me | null; told: boolean }) {
   const fight = view.battle?.fight;
+  if (view.battle) changeOf(view.battle); // the map is seen again only after the question
   useLeft(fight?.done?.length ? Math.max(...fight.done.map(({ at }) => at)) : 0);
   if (!fight) return null;
   const { why, sides, from, to, base, done = [], result = [] } = fight, land = view.battle!.land!, duel = from !== undefined && to !== undefined && from !== to, number = Boolean(view.slide?.typed === "number");
@@ -255,7 +305,7 @@ export function FightBar({ view, me, told }: { view: View; me?: Me | null; told:
     return (
       <li key={n} class={`${teamLook(n)} ${me?.team === n ? "me" : ""} ${how?.won ? "won" : how && (!how.right || result.some((some) => some.won)) ? "beaten" : ""} ${quick ? "quick" : ""}`}>
         {isBot(view, n) && <Icon name="robot" />}<strong>{sideName(view, n, me)}</strong>
-        {base && n === to && <span class="towers" role="img" aria-label={`${t.theTowers}: ${land.towers[n]}`}>{[1, 2, 3].map((tower) => <Icon key={tower} name="turret" look={tower <= land.towers[n]! ? "" : "gone"} />)}</span>}
+        {base && n === to && <Towers left={land.towers[n]!} label={`${t.theTowers}: ${land.towers[n]}`} />}
         {quick && <i class="pop ready"><Icon name="check" /><span class="spoken">{t.hasAnswered}</span></i>}
         {how && (number ? <b class="pop">{how.said === undefined ? "–" : answerSaid("number", { ro: how.said, en: how.said }, lang.value)}{how.ms !== undefined && <small>{seconds(how.ms)}</small>}</b>
           : size > 1 ? <b class="pop">{Math.round(how.right * 100)}%</b> : <i class={`pop ${how.right ? "knew" : "missed"}`}><Icon name={how.right ? "check" : "close"} /><span class="spoken">{how.right ? t.right : t.wrong}</span></i>)}

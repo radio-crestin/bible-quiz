@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
 import { flat, nothingIn } from "../app/flat";
+import { aboutFoot } from "../app/foot";
 import { Matrix } from "../app/handle";
 import { evenly, linesOf } from "../app/measure";
 import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
@@ -230,6 +231,21 @@ test("the parts of a drawing have colours and lines of their own, which may move
   expect(ways("region gold").paint).toEqual([[1, { fill: "#ffd" }]]);
   expect(ways("fresh").paint).toEqual([[0, { strokeWidth: 60, opacity: 0 }]]);
   expect(last(world, ["svg", "map"], ["path", "fresh"]).paint).toEqual({ fill: "none", stroke: "#123" });
+});
+
+test("a tower moves about its foot as far as the map is large, and each moment of it says the same things in the same order", () => {
+  const world = made(".map { --c: #0af; } .tower { color: var(--c); } .falls { opacity: 0; animation: falls 1s linear; } @keyframes falls { from { opacity: 1; } 40% { opacity: 1; translate: -7px 4px; } to { opacity: 0; rotate: 16deg; scale: 1.1 .1; } } .holds { animation: holds .5s linear; } @keyframes holds { 50% { translate: 6px 0; } } .pour { --from: 30px; fill: var(--c); animation: pours 1s backwards; } @keyframes pours { from { r: var(--from); } }");
+  const wayOf = (named: string) => (last(world, ["svg", "map"], ["g", "place"], ["g", named]).box.ways as Way[])[0]!, still = { rotate: "0deg" }, as = { scaleX: 1 }, high = { scaleY: 1 };
+  expect(last(world, ["svg", "map"], ["g", "place"], ["g", "tower falls"]).text.color).toBe("#0af");
+  expect(aboutFoot(wayOf("falls"), 2, 0).frames).toEqual({
+    "0%": { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, still, as, high] },
+    "40%": { opacity: 1, transform: [{ translateX: -14 }, { translateY: 8 }, still, as, high] },
+    "100%": { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: "16deg" }, { scaleX: 1.1 }, { scaleY: 0.1 }] },
+  });
+  expect(Object.keys(aboutFoot(wayOf("holds"), 1, 1).frames)).toEqual(["0%", "50%", "100%"]); // it begins and ends where it stands
+  // And a circle that grows from where the style of it says.
+  const pour = nodeOf(nodeOf(null, world, "svg", "map"), world, "circle", "pour", undefined, { "--from": "12px" }).look;
+  expect((pour.box.ways as Way[])[0]!.paint).toEqual([[0, { r: 12 }]]);
 });
 
 test("two colours mixed are one, as shapes know no other, also where the colour moves", () => {

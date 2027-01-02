@@ -512,6 +512,8 @@ describe("before a game", () => {
       await page.locator(".land-map [role=button]").first().dispatchEvent("keydown", { key: "Enter" });
     };
     await chooses("Choose where your base stands!");
+    await page.locator(".map-says h1", { hasText: "Your base is in" }).waitFor();
+    expect([await page.locator(".land-map .pour").count(), await page.locator(".land-map .tower.rises").count() > 0, await page.locator(".sides .me .tower-sign:not(.gone)").count()]).toEqual([1, true, 3]); // its land fills with their colour, and its towers rise
     await chooses("Pick a free region!");
     await page.locator(".fight", { hasText: "Answer right to win your region" }).waitFor({ timeout: 30_000 });
     await page.locator(".turn h1", { hasText: "Who built the ark?" }).waitFor();

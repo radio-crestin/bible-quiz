@@ -77,8 +77,9 @@ export function BigScreen({ code }: { code: string }) {
   useEffect(() => {
     if (!heard) return;
     cues.prepare();
+    if (view?.battle) cues.arm();
     if (view?.phase === "open") cues.think((view.closesAt - serverNow()) / 1000);
-  }, [heard, view?.phase, view?.index]);
+  }, [heard, view?.phase, view?.index, Boolean(view?.battle)]);
   useEffect(() => cues.quiet, []);
   const band = useRef<ReturnType<typeof wallMusic> | null>(null);
   const on = Boolean(view) && (link === "live" || link === "lost");

@@ -6,7 +6,9 @@ import { type Kind, PART, lengthOf, next, take } from "./tunes";
 
 const CUES = ["join", "question", "answers", "last", "hold", "right", "board", "climb", "roll", "roll-long", "third", "second", "win", "boom1", "boom2", "boom3", "boom4"] as const;
 const ALONE = ["question", "answers", "last", "right", "wrong", "board", "win"] as const;
-export type Cue = (typeof CUES)[number] | (typeof ALONE)[number];
+/** What is heard on a battle's map, over all else: land that is won or lost, an attack, a tower or a whole base that falls, towers that are built, and a defence that held. Asked for only once a battle begins. */
+const BATTLE = ["land", "land-lost", "charge", "tower", "base", "built", "holds"] as const;
+export type Cue = (typeof CUES)[number] | (typeof ALONE)[number] | (typeof BATTLE)[number];
 /** Whether somebody plays alone in this window: each sound of theirs has a calmer one, `alone-` and its name, as long and with its strokes at the same moments. */
 let calm = false;
 const MORE = 0.25; // a tune's file begins with this much of nothing, so that no browser's cut of an mp3 is heard
@@ -22,7 +24,7 @@ const files = new Map<string, Promise<AudioBuffer | null>>();
 /** `cue`: one of the sounds, or a tune by its name. */
 function load(cue: Cue | { tune: string }): Promise<AudioBuffer | null> {
   const { audio } = sound.desk!;
-  const name = typeof cue === "object" ? `tunes/${cue.tune}` : `sounds/${calm && (ALONE as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue}`;
+  const name = typeof cue === "object" ? `tunes/${cue.tune}` : `sounds/${calm && ([...ALONE, ...BATTLE] as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue}`;
   let file = files.get(name);
   if (!file) {
     file = bufferOf(name, audio).catch(() => (files.delete(name), null)); // asked for again the next time
@@ -132,6 +134,8 @@ export const cues = {
     void load({ tune: next(thinking()) });
     (alone ? ALONE : CUES).forEach(load);
   },
+  /** And those of a battle. */
+  arm: () => void (sound.desk && BATTLE.forEach(load)),
   quiet,
   join: () => void start("join"),
   question: () => (one("question"), sound.duck(1.8, 0.35)),
@@ -153,13 +157,15 @@ export const cues = {
   },
   board: () => (one("board"), sound.duck(1, 0.4)),
   climb: () => void start("climb"),
-  /** In a battle: the map comes; a region is won, or lost; it is this player's turn; an attack; and a tower that falls, or the whole base. */
+  /** In a battle: the map comes, and it is this player's turn; then what happens on it, one after another. `as`: how loud, next to its file, as what others win among themselves is quieter. */
   map: () => (sound.duck(1.6), brief("board")),
-  taken: () => void start("join"),
-  lost: () => (sound.duck(1.2, 0.2), brief("wrong")),
   turn: () => void start("climb"),
-  attack: () => (sound.duck(1.8, 0.3), brief("second")),
-  falls: (base: boolean) => (sound.duck(base ? 4 : 1.8, 0.2), void start("boom2"), base && void start("boom4", { at: 0.35 }), base && void start("win", { at: 0.7 })),
+  marks: () => void start("join"),
+  onMap(cue: (typeof BATTLE)[number], { as = 1, at = 0 }: { as?: number; at?: number } = {}) {
+    if (!at) quiet();
+    sound.duck(at + (cue === "base" ? 4.2 : 1.9), 0.25);
+    held.push(start(cue, { at, ...(as !== 1 && { comes: { to: as, in: 0 } }) }));
+  },
   /** Drums that end in `seconds`, when a place shows. */
   roll(seconds: number) {
     quiet();

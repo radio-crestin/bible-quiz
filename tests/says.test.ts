@@ -6,7 +6,7 @@ const nothing = () => {};
 const played = { localStorage: { getItem: () => null, setItem: nothing, removeItem: nothing }, location: { pathname: "/", origin: "http://x", search: "" }, history: { state: null, replaceState: nothing, pushState: nothing }, document: { documentElement: {}, addEventListener: nothing, querySelector: () => ({}), title: "" }, addEventListener: nothing, matchMedia: () => ({ matches: false, addEventListener: nothing }), navigator: { languages: ["ro"], language: "ro", userAgent: "" } };
 const had = Object.keys(played).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
 for (const [name, value] of Object.entries(played)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { mapSays } = await import("../src/client/battle"), { comesAnew } = await import("../src/client/bible");
+const { changeOf, mapSays } = await import("../src/client/battle"), { comesAnew } = await import("../src/client/bible");
 afterAll(() => { for (const [name, was] of had) if (was) Object.defineProperty(globalThis, name, was); else Reflect.deleteProperty(globalThis, name); });
 
 const shapes = { w: 1, h: 1, regions: [{ name: "Alba și Sibiu", d: "", at: [0, 0], room: 1 }] } as never;
@@ -45,4 +45,20 @@ test("a long name of a region breaks after its dashes, and an open verse steps a
   expect(mapSays(seen, long, { name: "x", team: 1 } as never).title).toContain("Oklahoma–\u200aArkansas–\u200aLouisiana");
   const at = (phase: "map" | "reveal" | "ready", pick?: object) => comesAnew({ phase, battle: { ...seen.battle!, pick } as never });
   expect([at("map", { side: 0, since: 1, until: 2, from: [1] }), at("map", { side: 1, since: 1, until: 2 }), at("map"), at("reveal"), at("ready")]).toEqual([true, false, false, false, true]);
+});
+
+test("the map shows what changed since it was seen last, also while a question stood in its place, and only as long as it is told", () => {
+  const at = (owners: number[], news: News[] = [], marks = {}) => changeOf({ stage: "war", land: { owners, bases: owners.map(() => FREE), worth: [], towers: [3, 3] }, marks, news });
+  const took: News[] = [{ what: "took", side: 1, of: 0, region: 1 }];
+  expect(at([0, 0, 1])).toBeNull(); // a page that is opened finds the map as it is
+  expect(at([0, 0, 1], [{ what: "attack", side: 1, of: 0, region: 1 }])).toBeNull(); // nothing has changed hands yet
+  at([0, 0, 1]); // under the question
+  const change = at([0, 1, 1], took);
+  expect(change!.was).toEqual(["team-0", "team-0", "team-1"]);
+  expect(at([0, 1, 1], took)).toEqual(change); // the same moment told again begins nothing anew
+  expect(at([0, 1, 1])).toBeNull();
+  expect(at([0, 1, 1], [{ what: "held", side: 0, of: 1, region: 0 }])).toBeNull();
+  // Marked first, then won: from the pale colour into the full one.
+  at([FREE, 1], [], {}); at([FREE, 1], [{ what: "marked", side: 0, region: 0 }], { 0: 0 });
+  expect(at([0, 1], [{ what: "won", side: 0, region: 0 }])!.was[0]).toBe("team-0 marked");
 });

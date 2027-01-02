@@ -1,20 +1,21 @@
 /** @jsxImportSource react */
 /** Drawings: an icon, a sign, a QR code; and a map, whose parts have looks of their own in the style sheets, move, and are pressed. */
-import { type ReactElement, type ReactNode, memo, useContext, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { type ReactElement, type ReactNode, memo, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, View } from "react-native";
-import Animated from "react-native-reanimated";
-import Svg, { Circle, G, Path, Rect, Text } from "react-native-svg";
+import Animated, { Easing, useAnimatedProps, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
+import Svg, { Circle, ClipPath, Defs, G, Path, Rect, Text } from "react-native-svg";
 import { Where, attrsOf, boxOf, curve, happened, heard, spacedIn, tagOf, useNode } from "./elements";
 import { flat } from "./flat";
+import { aboutFoot } from "./foot";
 import { type Handle, Matrix } from "./handle";
-import { type Node, type Paint, type Way, nodeOf } from "./look";
+import { type Look, type Node, type Paint, type Way, nodeOf } from "./look";
 import { holds, middleOf } from "./outline";
 
 type Props = Record<string, any>;
 const LINES: Record<string, any> = { path: Path, rect: Rect, circle: Circle, g: G, text: Text };
 const camel = (props: Props) => Object.fromEntries(Object.entries(props).filter(([name]) => !/^(class|shape-rendering|aria-|data-|role|tag|children|style|tabIndex|on[A-Z])/.test(name)).map(([name, value]) => [name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase()), value]));
-/** What an icon is made of: no style sheet says anything about it. */
-const lines = (all: ReactNode): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)}>{props.children ? lines(props.children) : null}</Line>; });
+/** What an icon is made of: no style sheet says anything about it. `colour`: what "currentColor" is there, where the drawing around it does not say. */
+const lines = (all: ReactNode, colour?: string): ReactNode => flat(all).map((one, i) => { const its = tagOf(one), Line = its && LINES[its]; if (!Line) return null; const { props } = one as ReactElement<Props>; return <Line key={i} {...camel(props)} {...(colour && props.fill === "currentColor" && { fill: colour })}>{props.children ? lines(props.children, colour) : null}</Line>; });
 
 export function Drawing({ tag: _, children, ref, ...props }: Props) {
   const up = useContext(Where), { node, me } = useNode("svg", props), { look } = node, { viewBox } = props, { width: across, height: down, ...box } = look.box;
@@ -37,9 +38,9 @@ export function Drawing({ tag: _, children, ref, ...props }: Props) {
 }
 
 /** One part of a drawing with the look that the style sheets give it. */
-interface Piece { key: string; tag: string; props: Props; node: Node }
+interface Piece { key: string; tag: string; props: Props; node: Node; /** Of a group that only has a place: the one in it, which the style sheets dress and move about that place. */ inner?: { node: Node; children: ReactNode }; /** What it is cut off by. */ clip?: string[] }
 /** Parts that are drawn together; where they move, all in the same way: then the phone moves the layer, and draws nothing anew. */
-interface Layer { sign: string; what: ReactNode[]; moves?: Props }
+interface Layer { sign: string; what: ReactNode[]; moves?: Props; foot?: { x: number; y: number; by: number; way: Way; rests: number }; grows?: Piece }
 
 const shown = ({ key, tag, props, node }: Piece, paint: Paint = {}, opacity = Number(node.look.box.opacity ?? 1)): ReactNode => {
   const Line = LINES[tag];
@@ -59,9 +60,17 @@ function layersOf(all: Piece[]): Layer[] {
   const add = (piece: Piece, into: Layer, paint?: Paint) => { into.what.push(shown(piece, paint, into.moves ? 1 : undefined)); into.sign += signOf(piece, paint); };
   const still = () => { const last = out.at(-1); if (last && !last.moves) return last; out.push({ sign: "", what: [] }); return out.at(-1)!; };
   const lay = () => { out.push(...over.values()); over.clear(); };
+  const place = ({ key, props }: Piece, { node: { look, classes }, children }: NonNullable<Piece["inner"]>) => {
+    const [x = 0, y = 0, by = 1] = String(props.transform).match(/-?[\d.]+/g)?.map(Number) ?? [], [way] = (look.box.ways as Way[] | undefined) ?? [], rests = Number(look.box.opacity ?? 1), colour = look.text.color as string;
+    const what = <G key={key} transform={props.transform}>{lines(children, colour)}</G>;
+    if (way) out.push({ sign: key, what: [what], foot: { x, y, by, way, rests } });
+    else if (rests) { const last = still(); last.what.push(what); last.sign += `${key} ${classes.join(".")} ${colour} ${props.transform} `; }
+  };
   all.forEach((piece, i) => {
     const { look, classes } = piece.node, way = (look.box.ways as Way[] | undefined)?.find((one) => one.paint), own = Number(look.box.opacity ?? 1);
     if (i && classes[0] !== all[i - 1]!.node.classes[0]) lay();
+    if (piece.inner) return lay(), place(piece, piece.inner);
+    if (way?.paint!.some(([, { r }]) => r !== undefined)) return lay(), void out.push({ sign: piece.key, what: [], grows: piece });
     if (!way) return add(piece, still());
     const frames = way.paint!, ends = <T,>(has: (one: Paint) => T | undefined, usual: T): [number, T][] => STEPS.map((at) => [at, has(frames.find(([one]) => one === at)?.[1] ?? {})] as const).filter(([at, is]) => is !== undefined || at === 0 || at === 1).map(([at, is]) => [at, is ?? usual]);
     const opacity = ends((one) => one.opacity, own), comes = opacity.some(([, is]) => is !== own), named = classes.join(".");
@@ -76,14 +85,47 @@ function layersOf(all: Piece[]): Layer[] {
   lay();
   return out;
 }
-const Laid = memo(({ viewBox, layer: { what, moves } }: { viewBox: string; layer: Layer }) => {
+/** As the browser does it ("xMidYMid meet"): where a point of the drawing is in a place of this size, and how large the drawing is there. */
+const placed = (viewBox: string, [across, down]: readonly [number, number]) => { const [left = 0, top = 0, wide = 1, high = 1] = viewBox.split(/[\s,]+/).map(Number), by = Math.min(across / wide, down / high); return { by, at: (x: number, y: number): [number, number, number] => [(across - wide * by) / 2 + (x - left) * by, (down - high * by) / 2 + (y - top) * by, 0] }; };
+const OVER = { position: "absolute", inset: 0 } as const;
+/** A tower that rises or falls: the phone turns its layer about its foot, and draws nothing anew. */
+function Footed({ viewBox, what, foot }: { viewBox: string; what: ReactNode[]; foot: NonNullable<Layer["foot"]> }) {
+  const [size, setSize] = useState<readonly [number, number] | null>(null);
+  const style = useMemo(() => { if (!size) return null; const { by, at } = placed(viewBox, size); return { ...boxOf({ box: { opacity: foot.rests, ways: [aboutFoot(foot.way, by * foot.by, foot.rests)] } } as unknown as Look), transformOrigin: at(foot.x, foot.y) }; }, [size, viewBox]);
+  return <Animated.View pointerEvents="none" onLayout={({ nativeEvent: { layout } }) => size === null && setSize([layout.width, layout.height])} style={[OVER, style]}>{style && <Svg viewBox={viewBox} width="100%" height="100%">{what}</Svg>}</Animated.View>;
+}
+const Round = Animated.createAnimatedComponent(Circle);
+/** A circle that grows within an outline: the colour that runs over what was won. */
+function Growing({ viewBox, piece: { key, props, node, clip } }: { viewBox: string; piece: Piece }) {
+  const { ms, wait, ease, paint } = (node.look.box.ways as Way[])[0]!, from = paint!.find(([, has]) => has.r !== undefined)![1].r!, to = Number(props.r), rests = Number(node.look.box.opacity ?? 1);
+  const seen = [...paint!.flatMap(([at, has]) => (has.opacity === undefined ? [] : [[at, has.opacity]])), [1, rests]] as [number, number][], even = useSharedValue(0), eased = useSharedValue(0);
+  useEffect(() => {
+    const [a = 0.25, b = 0.1, c = 0.25, d = 1] = ease.match(/-?(?:\d+\.?\d*|\.\d+)/g)?.map(Number) ?? [];
+    even.value = withDelay(wait, withTiming(1, { duration: ms, easing: Easing.linear }));
+    eased.value = withDelay(wait, withTiming(1, { duration: ms, easing: Easing.bezier(a, b, c, d) }));
+  }, []);
+  const grown = useAnimatedProps(() => {
+    let after = seen.findIndex(([at]) => at >= even.value);
+    if (after < 0) after = seen.length - 1;
+    const [b, y] = seen[after]!, [a, x] = seen[Math.max(0, after - 1)]!;
+    return { r: from + (to - from) * eased.value, opacity: b === a ? y : x + ((y - x) * (even.value - a)) / (b - a) };
+  });
+  const { "clip-path": _, r: __, ...its } = props, id = `clip${key.replace(/\W/g, "")}`;
+  return <View pointerEvents="none" style={OVER}><Svg viewBox={viewBox} width="100%" height="100%">{clip && <Defs><ClipPath id={id}>{clip.map((d, i) => <Path key={i} d={d} />)}</ClipPath></Defs>}<Round {...camel(its)} {...(node.look.paint as Props)} {...(clip && { clipPath: `url(#${id})` })} animatedProps={grown} /></Svg></View>;
+}
+const Laid = memo(({ viewBox, layer: { what, moves, foot, grows } }: { viewBox: string; layer: Layer }) => {
+  if (foot) return <Footed viewBox={viewBox} what={what} foot={foot} />;
+  if (grows) return <Growing viewBox={viewBox} piece={grows} />;
   const its = <Svg viewBox={viewBox} width="100%" height="100%">{what}</Svg>;
   return moves ? <Animated.View pointerEvents="none" style={[{ position: "absolute", inset: 0 }, moves]}>{its}</Animated.View> : <View pointerEvents="none" style={{ position: "absolute", inset: 0 }}>{its}</View>;
 }, (a, b) => a.viewBox === b.viewBox && a.layer.sign === b.layer.sign);
 
 /** A drawing whose parts the style sheets dress. */
 function Painted({ parts, node, viewBox, style, native, me, ...props }: { parts: ReactElement<Props>[]; node: Node; viewBox: string; style: Props; native: (one: any) => void; me: Handle } & Props) {
-  const all = parts.filter((one) => LINES[tagOf(one)!]).map((one, i): Piece => { const tag = tagOf(one)!, { props } = one; return { key: String(one.key ?? i), tag, props, node: nodeOf(node, node.world, tag, props.class, attrsOf(tag, props, undefined, "", node.world)) }; });
+  const clips = new Map(parts.filter((one) => tagOf(one) === "clipPath").map(({ props }) => [props.id as string, (flat(props.children) as ReactElement<Props>[]).map((one) => one.props.d as string)]));
+  const all = parts.filter((one) => LINES[tagOf(one)!]).map((one, i): Piece => { const tag = tagOf(one)!, { props } = one; const its = nodeOf(node, node.world, tag, props.class, attrsOf(tag, props, undefined, "", node.world), props.style), [child] = tag === "g" ? (flat(props.children) as ReactElement<Props>[]) : [];
+    return { key: String(one.key ?? i), tag, props, node: its, ...(child && tagOf(child) === "g" && child.props.class && { inner: { node: nodeOf(its, node.world, "g", child.props.class), children: child.props.children } }), ...(props["clip-path"] && { clip: clips.get(/#(.+)\)/.exec(props["clip-path"])![1]!) }) };
+  });
   const found = all.filter(({ node: { look } }) => !look.hidden), fading = useFading(found), listens = useListener();
   const matrix = (): Matrix => me.does.matrix();
   const press = (me.does.press = (pageX: number, pageY: number) => {
@@ -93,7 +135,7 @@ function Painted({ parts, node, viewBox, style, native, me, ...props }: { parts:
   const keys = listens ? found.filter(({ props }) => props.role === "button") : [];
   return (
     <Pressable ref={native} accessible={!keys.length} {...heard("svg", props)} disabled={!props.onClick} onPress={({ nativeEvent }) => press(nativeEvent.pageX, nativeEvent.pageY)} style={style}>
-      {layersOf(found).map((layer, i) => <Laid key={layer.moves ? layer.sign : `still ${i}`} viewBox={viewBox} layer={layer} />)}
+      {layersOf(found).map((layer, i) => <Laid key={layer.moves || layer.foot || layer.grows ? layer.sign : `still ${i}`} viewBox={viewBox} layer={layer} />)}
       {fading.map(({ n, ms, was }) => <Laid key={n} viewBox={viewBox} layer={{ sign: String(n), what: was.map(([piece, paint]) => shown(piece, paint)), moves: { opacity: 0, animationName: { from: { opacity: 1 }, to: { opacity: 0 } }, animationDuration: ms } }} />)}
       {keys.map(({ key, props }) => { const { x, y } = matrix().of(...middleOf(props.d)), its = matrix().of(0, 0), { x: left, y: top } = { x: x - its.x, y: y - its.y }; return <Pressable key={key} {...heard("path", props)} onPress={() => props.onKeyDown?.({ ...happened(null), key: "Enter" })} style={{ position: "absolute", left: left - 22, top: top - 22, width: 44, height: 44 }} />; })}
     </Pressable>
