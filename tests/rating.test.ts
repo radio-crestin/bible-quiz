@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { EVERY, PARTS, common, partOf, partsIn, partsTitle } from "../src/shared/parts";
-import { drawName, drawOf } from "../src/shared/random";
-import { EASE, type Level, SURE, easeOf, hardness, levelOf } from "../src/shared/ranks";
+import { EVERY, PARTS, TESTAMENTS, common, partOf, partsIn, partsTitle, testamentOf } from "../src/shared/parts";
+import { drawName, drawOf, drawTitle } from "../src/shared/random";
+import { EASE, LEVELS, type Level, SURE, easeOf, hardness, levelOf, levelsIn, shared } from "../src/shared/ranks";
 import { type Rated, START, changes, robotRating } from "../src/shared/rating";
 import { secondsFor } from "../src/shared/reading";
 
@@ -61,6 +61,24 @@ describe("the parts of the Bible", () => {
     }
     for (const bad of ["random-15-of-", "random-15-of-kb", "random-15-of-bb", "random-15-of-bx", `random-15-of-${EVERY.join("")}`, "random-4-of-b", "random-51-of-b"]) expect([bad, drawOf(bad)]).toEqual([bad, null]);
     expect([common(["b", "j"], ["j", "c"]), common(["b"], ["c"]), partsIn("x"), partsIn([])]).toEqual([["j"], [], null, null]);
+  });
+  test("the two Testaments are all of the parts between them, each verse in its own, and only the whole of one has its name", () => {
+    expect([...TESTAMENTS.old, ...TESTAMENTS.new]).toEqual([...EVERY]);
+    const of = (ro: string) => (["old", "new"] as const).filter((one) => TESTAMENTS[one].includes(partOf({ ro, en: "" })!));
+    expect([of("Geneza 1:1"), of("Maleahi 4:6"), of("Matei 1:1"), of("Apocalipsa 22:21")]).toEqual([["old"], ["old"], ["new"], ["new"]]);
+    expect([partsTitle(TESTAMENTS.old).ro, partsTitle([...TESTAMENTS.new].reverse()).ro]).toEqual(["Vechiul Testament", "Noul Testament"]);
+    for (let bits = 0; bits < 64; bits++) { const parts = EVERY.filter((_, i) => bits & (1 << i)); expect(testamentOf(parts)).toBe(bits === 0b001111 ? "old" : bits === 0b110000 ? "new" : null); }
+  });
+  test("the difficulties chosen are in a game's name beside the parts, and a name without them is as it was", () => {
+    for (let hard = 1; hard < 8; hard++) for (const parts of [undefined, TESTAMENTS.new, EVERY.slice(0, 1)]) {
+      const levels = LEVELS.filter((_, i) => hard & (1 << i)), name = drawName({ count: 15, about: null, parts, levels: levels.toReversed() });
+      expect(drawOf(name)).toEqual({ count: 15, about: null, ...(parts && { parts }), ...(hard < 7 && { levels }) });
+      if (hard === 7) expect(name).toBe(drawName({ count: 15, about: null, parts }));
+    }
+    expect([drawName({ count: 15, about: null, parts: ["j", "k"], levels: [3, 1] }), drawName({ count: 15, about: "people", levels: [1] })]).toEqual(["random-15-of-kj-at-13", "random-15-people"]);
+    for (const bad of ["random-15-at-", "random-15-at-4", "random-15-at-31", "random-15-at-11", "random-15-at-123", "random-15-at-1-of-b", "random-15-of-b-at-", "random-15-of-bkwpjc-at-1", "random-15-of-bat-1", "random-4-at-1", "random-15-of-b--at-1", "random-15-people-at-1"]) expect([bad, drawOf(bad)]).toEqual([bad, bad === "random-15-people-at-1" ? { count: 15, about: "people-at-1" } : null]);
+    expect([levelsIn("31"), levelsIn([2]), levelsIn(""), levelsIn(null), levelsIn("4"), levelsIn("x"), shared([1, 2], [2, 3]), shared([1], [3])]).toEqual([[1, 3], [2], null, null, null, null, [2], []]);
+    expect([drawTitle(15, partsTitle(TESTAMENTS.new), [1, 3]).ro, drawTitle(20, null, [3]).en, drawTitle(20, null).ro]).toEqual(["Noul Testament: 15 întrebări ușoare și grele la întâmplare", "20 random hard questions", "20 de întrebări la întâmplare"]);
   });
 });
 

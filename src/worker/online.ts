@@ -4,6 +4,7 @@ import type { Country } from "../shared/battle";
 import { EVERY, common } from "../shared/parts";
 import type { Way } from "../shared/protocol";
 import { type Draw, drawName, drawOf } from "../shared/random";
+import { LEVELS, shared } from "../shared/ranks";
 import type { OpenLobby } from "../shared/results";
 import { notAsked } from "../shared/warm-up";
 import type { Played } from "./game";
@@ -25,7 +26,7 @@ const partsOf = (its: Draw | null) => (its && !its.about ? (its.parts ?? EVERY) 
 
 /**
  * Where people who play online meet: one place for the whole site. Whoever wants the same quiz waits together, each map apart; and whoever takes questions at random,
- * with those who chose the same parts of the Bible or, where nobody did, the most of them: the questions then come from what everybody there chose.
+ * with those who chose the same parts of the Bible and the same difficulties or, where nobody did, the most of them: the questions then come from what everybody there chose.
  */
 export class Online extends LiveObject<Env> {
   /** One after another: two who come at the same moment meet. */
@@ -59,14 +60,14 @@ export class Online extends LiveObject<Env> {
 
   /** The room for whoever wants this quiz; or the name of what they share with those who wait, where its questions are not among the `brought` yet. */
   private async finds(quizId: string, brought: Map<string, Named>, at: string, battle?: Country): Promise<{ code: string } | { needs: string }> {
-    const now = Date.now(), open = this.lobbies.filter((l) => l.battle === battle && !(l.again && l.again.until > now)), want = drawOf(quizId), mine = partsOf(want), own = brought.get(quizId)!;
+    const now = Date.now(), open = this.lobbies.filter((l) => l.battle === battle && !(l.again && l.again.until > now)), want = drawOf(quizId), mine = partsOf(want), hard = want?.levels ?? LEVELS, own = brought.get(quizId)!;
     const same = open.filter((l) => l.quizId === quizId), company = (l: Lobby) => l.waiting > 0 || now - l.came < COMING_MS;
     for (const lobby of same.filter(company)) if (await this.goes(lobby, own)) return lobby;
     // Nobody waits for the same: with whoever has the most in common. An empty lobby is no company.
     const near = mine ? open.flatMap((lobby) => {
-      const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [];
-      return both.length ? [{ lobby, both, name: drawName({ count: its!.count, about: null, parts: both }) }] : [];
-    }).sort((a, b) => b.both.length - a.both.length || b.lobby.waiting - a.lobby.waiting) : [];
+      const its = drawOf(lobby.quizId), parts = partsOf(its), both = parts && its!.count === want!.count && company(lobby) ? common(mine, parts) : [], levels = shared(hard, its?.levels ?? LEVELS);
+      return both.length && levels.length ? [{ lobby, both, levels, name: drawName({ count: its!.count, about: null, parts: both, levels }) }] : [];
+    }).sort((a, b) => b.both.length - a.both.length || b.levels.length - a.levels.length || b.lobby.waiting - a.lobby.waiting) : [];
     for (const { lobby, name } of near) {
       const stays = name === lobby.quizId; // all that they chose is wanted here too: they keep their questions
       if (!stays && !brought.has(name)) return { needs: name }; // what this one brought may hold what the others left out

@@ -1,6 +1,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { type Part, EVERY } from "../src/shared/parts";
 import { drawName } from "../src/shared/random";
+import type { Level } from "../src/shared/ranks";
 import { Online } from "../src/worker/online";
 import { Person, SITE, Seat, database, sql } from "./support";
 
@@ -51,6 +52,18 @@ local("whoever wants the same parts of the Bible waits together; else those who 
   expect(await wants(dan, 12, ["j", "p"])).toBe(mine);
   await Bun.sleep(1500); // what the second one brought would be written down by now
   expect(await partsOf(mine, 12)).toEqual(["j"]);
+});
+
+local("people meet by the difficulties too: what both chose is asked, and whoever shares none waits apart", async () => {
+  const count = 13, seats: Seat[] = [], [ana, dan, eva] = [new Person(), new Person(), new Person()], parts: Part[] = ["j", "c"];
+  const comes = async (who: Person, levels: Level[]) => { const { body } = await who.send("POST", "/api/online", { quizId: drawName({ count, about: null, parts, levels }) }); seats.push(await Seat.player(body.code, named())); await Bun.sleep(300); return body.code as string; };
+  const first = await comes(ana, [1, 2, 3]);
+  const other = await comes(dan, [3]);
+  expect(other).toBe(first); // whoever wants any of them plays the hard ones too
+  expect(seats[0]!.view!.title.en).toBe("The New Testament: 13 random hard questions");
+  const apart = await comes(eva, [1]);
+  expect(apart).not.toBe(first);
+  for (const s of seats) s.leave();
 });
 
 local("nobody waits for the questions that are drawn for somebody else, and they are drawn only where those of the lobby can't stay", async () => {
