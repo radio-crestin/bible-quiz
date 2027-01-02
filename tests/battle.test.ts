@@ -185,6 +185,14 @@ describe("free land", () => {
     expect(battle(told(game, "dan")).marks).toBeUndefined();
   });
 
+  test("what another one has marked already is nobody else's to choose, also beside their own base", () => {
+    const game = claims("ana", "dan"), { side } = its(game).pick!, other = 1 - side, { owners, bases } = its(game).land!, wanted = NEAR.RO[bases.indexOf(other)]!.find((r) => owners[r] === FREE)!;
+    its(game).pick!.from.push(wanted);
+    take(game, wanted);
+    until(game, () => its(game).pick?.side === other);
+    expect([its(game).pick!.from.length > 0, its(game).pick!.from.includes(wanted)]).toEqual([true, false]);
+  });
+
   test("what is left goes by a number: the closest takes two while much is left, and the second one; who was as close but faster comes first", () => {
     const game = claims("ana", "dan", "eva");
     until(game, () => its(game).stage === "share" && its(game).fight);
@@ -251,7 +259,9 @@ describe("the war", () => {
   });
 
   test("a base falls tower by tower, in one attack or in more; with the last one all its land goes over, and its side is out", () => {
-    const { game, attacker, whose, a, d, was } = duel(), base = take(game, beside(game, whose, true));
+    const { game, attacker, whose, a, d } = duel(), base = take(game, beside(game, whose, true));
+    its(game).bonus![whose] = 100; // for something that they kept before: it goes with the rest
+    const was = points(game);
     for (const towers of [2, 1]) {
       answer(game, { [a]: true });
       step(game);
@@ -296,8 +306,10 @@ describe("the war", () => {
 
   test("in the last round whoever has the most points begins, and everything on the map may be attacked", () => {
     const { game } = duel();
+    its(game).bonus = [100, 300, 200];
     until(game, () => its(game).news!.some(({ what }) => what === "last"));
     const order = its(game).turns!.at(-1)!, now = points(game);
+    expect(new Set(Object.values(now)).size).toBeGreaterThan(1); // or any order would do
     expect(order.map((side) => now[side])).toEqual(order.map((side) => now[side]!).sort((a, b) => b! - a!));
     until(game, () => its(game).pick);
     expect(its(game).pick!.from.length).toBeGreaterThanOrEqual(its(game).land!.owners.filter((owner) => owner !== order[0]).length);
@@ -377,7 +389,9 @@ describe("its questions", () => {
   });
 
   test("those of the quiz come first, then others; no page is told how many there are, nor what comes next", () => {
-    const game = begins(make("hall", { quiz: 3 }), "ana", "dan");
+    const game = make("hall", { quiz: 3 });
+    game.state.slides.splice(1, 0, ask("own-0")); // its maker has put one in twice
+    begins(game, "ana", "dan");
     for (let n = 0; n < 5; n++) { until(game, ({ state }) => state.phase === "open"); answer(game, { ana: true }); step(game); }
     expect(game.state.slides.slice(0, 3).map((s) => (s as Question).id)).toEqual(["own-0", "own-1", "own-2"]);
     for (const view of [told(game, "ana"), told(game, undefined, "screen"), told(game, undefined, "host")]) {
