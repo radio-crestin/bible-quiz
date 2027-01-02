@@ -25,7 +25,7 @@ export const RobotSign = () => <Icon name="robot" label={t.robot} />;
  * A sentence as it is, with the sign of a robot right beside each robot's name in it (`signed` in shared/names.ts). No component of its own:
  * the app draws words only where the element around them sees them.
  */
-export const signs = (text: string) => partsOfSigned(text).map((part, i) => (i % 2 ? <span key={i} class="signed"><RobotSign />{part}</span> : part));
+export const signs = (text: string) => partsOfSigned(text).map((part, i) => (i % 2 ? <span key={i} class="signed"><RobotSign />{`\u2060${part}`/* joined to its sign: the app breaks a line there else */}</span> : part));
 /** A player's name, and whether it is a robot's. */
 export const called = ({ id, name }: { id: string; name: string }) => signs(isRobot({ id }) ? signed(name) : name);
 
