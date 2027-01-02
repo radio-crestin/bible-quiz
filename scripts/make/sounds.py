@@ -132,8 +132,59 @@ n = [(i * .16, "harp", k, 56, 2) for i, k in enumerate([43, 50, 59, 62, 67, 71])
 n += [(1.5 + i * .14, "harp", k, 60, 2.6) for i, k in enumerate([38, 50, 57, 62, 66, 69, 74, 78])] + pad(1.5, 3.2, (38, 50, 57, 62, 66), 52) + pad(1.5, 3.2, (62, 66, 69), 40, "choir") + [(2.7 + i * .2, "celesta", k, 44, 1.6) for i, k in enumerate((78, 81, 86))]
 cues["alone-win"] = mild(hall(ramp(play(n, 5.2), [(0, 1), (3.8, 1), (5.2, 0)]), 3, .36, 1.6), 4200)
 
-LOUD = {"wrong": .1, "join": .07, "last": .1, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08}
-LOUD |= {f"alone-{name}": LOUD[name] * soft for name, soft in dict(question=.4, answers=.6, last=.6, right=.6, wrong=.65, board=.65, win=.55).items()}
+# A battle for a map. Each goes with what is seen: the land fills in a second, a tower shakes for 0.4 s and is down at 1 s, a fallen base is followed by one wave over all its land.
+def stones(long, many, first=0., low=300, high=2600):  # blocks that strike each other and the ground, thick at first and then here and there
+    n = int(long * R); x = np.zeros((n, 2))
+    for _ in range(many):
+        a = int((first + rng.beta(1.1, 3.2) * (long - first - .25)) * R); m = int(rng.uniform(.025, .11) * R); t = np.arange(m) / R; f = rng.uniform(low, high) ** .5 * low ** .5
+        c = sosfilt(butter(2, [f * .6, min(f * 2.2, 9000)], "band", fs=R, output="sos"), rng.standard_normal(m)) * np.exp(-t * rng.uniform(38, 90)) * rng.uniform(.25, 1); p = rng.uniform(.2, .8)
+        x[a: a + m, 0] += c * (1 - p); x[a: a + m, 1] += c * p
+    return x / np.abs(x).max()
+def rumble(long, top=170):  # the ground under them
+    n = int(long * R); return .62 * sosfilt(butter(3, top, "low", fs=R, output="sos"), rng.standard_normal((n, 2)), axis=0) * 9
+def crash(long, at, heavy):  # a tower trembles, breaks and comes down at `at`
+    n = int(long * R); t = np.arange(n) / R; x = rumble(long) * np.interp(t, [0, .05, at, at + .12, at + .5, long], [0, .18, .3, 1, .4, 0])[:, None] * heavy
+    x += 1.35 * np.vstack([np.zeros((int(at * R), 2)), stones(long - at, int(120 * heavy))])[:n]; k = int(.3 * R)  # a phone's small speaker plays these, not the ground
+    x[int(at * R): int(at * R) + k] += 1.5 * heavy * sosfilt(butter(2, [260, 2600], "band", fs=R, output="sos"), rng.standard_normal((k, 2)), axis=0) * np.exp(-np.arange(k) / R * 16)[:, None]
+    x[: int(at * R)] += .3 * stones(at, 26, 0, 700, 4200)[: int(at * R)]
+    return x / np.abs(x).max()
+def together(*parts):
+    x = np.zeros((max(int(a * R) + len(p) for a, p in parts), 2))
+    for a, p in parts: x[int(a * R): int(a * R) + len(p)] += p
+    return x
+def air(long, v): return swell(long, 250, 3800) * v
+def ebb(notes, long): return ramp(play(notes, long), [(0, 1), (long - .35, 1), (long, 0)])  # what still rings goes, and is not cut off
+for soft in (False, True):  # alone: a harp, a celesta and slow strings in place of brass and drums, and the stones from farther away
+    of, edge = ("alone-", mild) if soft else ("", lambda x, top=0: x)
+    # a region is won: up the chord as the colour runs, and open as it has filled the land
+    up = [(i * .1, "harp", k, 62 + i * 3, .9) for i, k in enumerate([50, 57, 62, 66, 69, 74, 78])] + ([] if soft else [(i * .1, "pizz", k, 58 + i * 4, .3) for i, k in enumerate([50, 57, 62, 66, 69, 74, 78])])
+    up += [(.72, "celesta" if soft else "glock", k, 52, 1) for k in (81, 86)] + [(.72, "slow" if soft else "strings", k, 50 if soft else 64, .8) for k in (50, 57, 62, 66)] + ([] if soft else [(.72, "horn", k, 62, .6) for k in (57, 62, 66)] + [(.72, "timpani", 38, 84, .6)])
+    cues[of + "land"] = edge(hall(ebb(up, 1.75), 1.9, .28, 1))
+    # one is lost: down in the minor, and a soft stroke at the bottom
+    down = [(i * .17, ins, k + o, v, .5) for i, k in enumerate([69, 65, 62, 57]) for ins, o, v in ((("harp", 0, 58), ("harp", -12, 46)) if soft else (("pizz", 0, 84), ("cello", -12, 78), ("harp", -12, 52)))]
+    down += [(.68, "slow", k, 44 if soft else 60, .9) for k in (38, 50, 53, 57)] + ([] if soft else [(.68, "timpani", 38, 88, .8), (.68, "trombone", 38, 56, .7)])
+    cues[of + "land-lost"] = edge(hall(ebb(down, 1.9), 1.9, .28, .9), 2800)
+    # somebody attacks: a call of two notes over drums that come near; alone, strings that lean in
+    call = [(a, "slow", k, v, l) for a, l, v, ks in ((0, .5, 46, (50, 57)), (.42, 1, 58, (50, 57, 62, 65))) for k in ks] + [(a, "harp", k, 56, .6) for a, k in ((0, 50), (.2, 50), (.42, 62), (.5, 65))]
+    if not soft:
+        call = [(a, ins, k, v, l) for a, l, v, ks in ((0, .17, 84, (50, 57)), (.19, .17, 88, (50, 57)), (.38, .95, 100, (57, 62, 65))) for k in ks for ins in ("horn", "trombone")]
+        call += [(a, "taiko", 38, v, .4) for a, v in ((0, 92), (.19, 78), (.38, 112), (.66, 64), (.85, 74), (1.04, 88))] + [(.38, "timpani", 38, 100, .8), (0, "tremolo", 50, 50, 1.3), (0, "tremolo", 57, 46, 1.3)]
+    cues[of + "charge"] = edge(hall(ramp(play(call, 1.5), [(0, 1), (1.2, 1), (1.5, 0)]), 1.9, .26, .9), 3000)
+    # a tower falls; and the last one, with all that stood around it: the wave over the land is air that rises, and a wide open fifth
+    low = [(.42, "timpani", 38, 62 if soft else 108, 1)] if not soft else [(.42, "bass", 38, 62, .9)]
+    cues[of + "tower"] = edge(hall(together((0, .5 * crash(1.7, .42, .8)), (0, ebb(low, 1.5) * 1.5)), 1.5, .2, .6), 1500)
+    wave = [(1, "slow" if soft else "strings", k, 52 if soft else 76, 2) for k in (38, 50, 57, 62, 69)] + [(1 + i * .16, "harp", k, 60, 1.2) for i, k in enumerate([50, 57, 62, 69, 74, 81, 86])]
+    wave += [] if soft else [(2.55, "brass", k, 84, .9) for k in (50, 57, 62)] + [(2.55, "timpani", 38, 104, 1), (.42, "timpani", 38, 118, 1), (.42, "taiko", 38, 110, 1)]
+    cues[of + "base"] = edge(hall(together((0, .62 * crash(2.5, .42, 1.25)), (.9, air(1.7, .12)), (0, ebb(wave, 3.7) * 1.8)), 2.2, .28, 1.2), 2200)
+    # towers are built: three blocks set one on the other, a little higher each time
+    knock = [(a, ins, k, v, .35) for a, k in ((.25, 62), (.4, 66), (.6, 69)) for ins, v in ((("harp", 62), ("celesta", 42)) if soft else (("pizz", 92), ("harp", 70), ("glock", 40)))]
+    cues[of + "built"] = edge(hall(together((0, ebb(knock + [(.6, "slow" if soft else "horn", k, 52, .7) for k in (50, 57, 62)], 1.6) * 2), *[(a, .16 * stones(.3, 5, 0, 260, 900)) for a in (.25, .4, .6)]), 1.5, .24, .8))
+    # it has held out: a firm stroke that gives nothing away
+    firm = [(0, "harp", k, 62, .8) for k in (50, 57, 62, 69)] + ([(0, "slow", k, 48, .8) for k in (50, 57, 62)] if soft else [(0, "horn", k, 86, .5) for k in (50, 57, 62)] + [(0, "timpani", 38, 104, .8), (0, "bells", 74, 66, 1.2), (.16, "timpani", 38, 78, .6)])
+    cues[of + "holds"] = edge(hall(ebb(firm, 1.4), 1.8, .28, .9))
+
+LOUD = {"wrong": .1, "join": .07, "last": .1, "question": .15, "answers": .11, "hold": .11, "right": .17, "board": .1, "climb": .1, "roll": .12, "roll-long": .15, "third": .17, "second": .17, "win": .19, "boom1": .11, "boom2": .09, "boom3": .1, "boom4": .08, "land": .055, "land-lost": .055, "charge": .055, "tower": .06, "base": .07, "built": .045, "holds": .05}  # a battle's come every few seconds: none is louder than the quietest others
+LOUD |= {f"alone-{name}": LOUD[name] * soft for name, soft in dict(question=.4, answers=.6, last=.6, right=.6, wrong=.65, board=.65, win=.55, land=.8, charge=.75, tower=.75, base=.75, built=.8, holds=.8, **{"land-lost": .8}).items()}
 def power(x):  # the loudest 400 ms
     m = min(int(.4 * R), len(x) - 1); c = np.cumsum(np.concatenate([[0], (x ** 2).mean(1)])); return np.sqrt(((c[m:] - c[:-m]) / m).max())
 for name, x in cues.items():

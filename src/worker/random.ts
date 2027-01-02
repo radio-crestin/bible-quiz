@@ -92,5 +92,5 @@ export async function drawn(db: Database, quizId: string, taste?: Taste): Promis
   const { about, parts } = asked;
   const { slides, ease } = await drawFor(db, asked, taste);
   const subject = parts ? partsTitle(parts) : !about ? null : THEME_NAMES[about] ?? JSON.parse((await db.read.select({ about: quizzes.about }).from(quizzes).where(and(sql`${quizzes.id} ~ ${within(about)}`, eq(quizzes.public, 1), isNull(quizzes.ownerId))).limit(1))[0]!.about!) as Text;
-  return { quizId, title: drawTitle(slides.length, subject), slides, ease, auto: true };
+  return { quizId, title: drawTitle(slides.length, subject), bare: drawTitle(null, subject), slides, ease, auto: true };
 }

@@ -6,9 +6,14 @@ import { type Kind, PART, lengthOf, next, take } from "./tunes";
 
 const CUES = ["join", "question", "answers", "last", "hold", "right", "board", "climb", "roll", "roll-long", "third", "second", "win", "boom1", "boom2", "boom3", "boom4"] as const;
 const ALONE = ["question", "answers", "last", "right", "wrong", "board", "win"] as const;
-export type Cue = (typeof CUES)[number] | (typeof ALONE)[number];
+/** What is heard on a battle's map, over all else: land that is won or lost, an attack, a tower or a whole base that falls, towers that are built, and a defence that held. Asked for only once a battle begins. */
+const BATTLE = ["land", "land-lost", "charge", "tower", "base", "built", "holds"] as const;
+export type Cue = (typeof CUES)[number] | (typeof ALONE)[number] | (typeof BATTLE)[number];
 /** Whether somebody plays alone in this window: each sound of theirs has a calmer one, `alone-` and its name, as long and with its strokes at the same moments. */
 let calm = false;
+/** In a battle something is heard every few seconds, for a quarter of an hour: so the sounds that any game has are softer there, as its own are. */
+const HUSH = 0.6;
+let hushed = false;
 const MORE = 0.25; // a tune's file begins with this much of nothing, so that no browser's cut of an mp3 is heard
 const AHEAD = 8; // seconds before a tune ends, the file of the next one is asked for
 /** How slowly one tune goes and another comes, in seconds: both at once, so that one turns into the other. */
@@ -22,7 +27,7 @@ const files = new Map<string, Promise<AudioBuffer | null>>();
 /** `cue`: one of the sounds, or a tune by its name. */
 function load(cue: Cue | { tune: string }): Promise<AudioBuffer | null> {
   const { audio } = sound.desk!;
-  const name = typeof cue === "object" ? `tunes/${cue.tune}` : `sounds/${calm && (ALONE as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue}`;
+  const name = typeof cue === "object" ? `tunes/${cue.tune}` : `sounds/${calm && ([...ALONE, ...BATTLE] as readonly Cue[]).includes(cue) ? `alone-${cue}` : cue}`;
   let file = files.get(name);
   if (!file) {
     file = bufferOf(name, audio).catch(() => (files.delete(name), null)); // asked for again the next time
@@ -36,17 +41,18 @@ interface Voice { by?: "music" | "tension" | "effects"; /** `all`: also a stroke
 const voices = new Set<Voice>(); // all that is heard, or about to be
 const NEAR = 0.25; // the server's clock and this one agree to about this
 /** Plays one from second `from` of it, `at` seconds from now. One that must fit what is on the screen is entered late rather than played late; a short one that comes too late is left out. */
-function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects", comes, ebbs = 0 }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects"; /** how loud, next to its file, and how slowly it comes in */ comes?: { to: number; in: number }; /** how slowly it goes once it was played for `long` */ ebbs?: number } = {}): Voice {
+function start(cue: Cue | { tune: string }, { at = 0, from = 0, long, rings = 0, fits = false, by = "effects", comes, ebbs = 0, waits = 0.3 }: { at?: number; from?: number; long?: number; rings?: number; fits?: boolean; by?: "music" | "tension" | "effects"; /** how loud, next to its file, and how slowly it comes in */ comes?: { to: number; in: number }; /** how slowly it goes once it was played for `long` */ ebbs?: number; /** how late, in seconds, it may still come */ waits?: number } = {}): Voice {
   const { desk } = sound;
   if (!desk || !sound.awake) return { stop: () => {} };
   const { audio } = desk, due = audio.currentTime + at, tune = typeof cue === "object", out = audio.createGain();
+  if (hushed && by === "effects" && !(BATTLE as readonly unknown[]).includes(cue)) out.gain.value = HUSH;
   let source: AudioBufferSourceNode | null = null, over = false;
   out.connect(desk[by]);
   void load(cue).then((file) => {
     if (tune) files.delete(`tunes/${cue.tune}`); // a minute of music takes 20 MB here, and comes from the browser's own store the next time
     if (!file || over) return void voices.delete(voice);
     const late = Math.max(0, audio.currentTime - due);
-    if (late > (fits ? (long ?? Infinity) : 0.3)) return void voices.delete(voice);
+    if (late > (fits ? (long ?? Infinity) : waits)) return void voices.delete(voice);
     source = audio.createBufferSource();
     source.buffer = file;
     source.onended = () => voices.delete(voice);
@@ -132,6 +138,11 @@ export const cues = {
     void load({ tune: next(thinking()) });
     (alone ? ALONE : CUES).forEach(load);
   },
+  /** And those of a battle, while there is one. */
+  arm(battle: boolean) {
+    hushed = battle;
+    if (battle && sound.desk) BATTLE.forEach(load);
+  },
   quiet,
   join: () => void start("join"),
   question: () => (one("question"), sound.duck(1.8, 0.35)),
@@ -153,9 +164,15 @@ export const cues = {
   },
   board: () => (one("board"), sound.duck(1, 0.4)),
   climb: () => void start("climb"),
-  /** In a battle: the map comes, and a region is won. */
+  /** In a battle: the map comes, and it is this player's turn; then what happens on it, one after another. `as`: how loud, next to its file, as what others win among themselves is quieter. */
   map: () => (sound.duck(1.6), brief("board")),
-  taken: () => void start("join"),
+  turn: () => void start("climb"),
+  marks: () => void start("join"),
+  onMap(cue: (typeof BATTLE)[number], { as = 1, at = 0 }: { as?: number; at?: number } = {}) {
+    if (!at) quiet();
+    sound.duck(at + (cue === "base" ? 4.2 : 1.9), 0.25);
+    held.push(start(cue, { at, waits: 1 /* a slow phone is as late with the map itself */, ...(as !== 1 && { comes: { to: as, in: 0 } }) }));
+  },
   /** Drums that end in `seconds`, when a place shows. */
   roll(seconds: number) {
     quiet();

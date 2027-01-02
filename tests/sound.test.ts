@@ -268,6 +268,9 @@ test("a sound that comes too late from the network is left out, or entered where
   context.currentTime += 1;
   cues.climb(); await settle(); // now it is here
   expect(sources.at(-1)!.buffer.name).toBe("climb");
+  // What happens on a battle's map may be a little late: a slow phone draws it late too. After that it belongs to nothing any more.
+  const later = async (by: number, cue: "tower" | "base") => { slow = 20; cues.onMap(cue); context.currentTime += by; await new Promise((r) => setTimeout(r, 60)); slow = 0; return sources.at(-1)!.buffer.name; };
+  expect([await later(0.8, "tower"), await later(1.3, "base")]).toEqual(["tower", "tower"]);
 });
 
 /** Lets the music's own timers, which look ahead by seconds, run at once: each moves the clock as far as it waited. */
@@ -468,6 +471,43 @@ test("alone every sound is the calmer one, from the first question to the end; w
   sources.length = 0;
   cues.question(); await settle();
   expect(sources.map((s) => s.buffer.name)).toEqual(["question"]);
+});
+
+test("a battle has sounds of its own: land won, land lost, an attack, a tower and a base that fall; what others do among themselves is quieter, and with the sound off there is none", () => playsAlone(async (show) => {
+  const files = readdirSync("src/client/sounds"); let since = 1;
+  const at = (what: string, side: number, of?: number) => [{ what, side, of, region: 4 }], map = (news: object[], more: object = {}) => aloneAt("map", 3, { way: "online", since: since++, movesAt: 0, teams: [0, 1, 2].map((n) => ({ n, gained: 100 })), me: { score: 0, team: 0 }, battle: { land: {}, news }, ...more });
+  wakeAlone(); await settle();
+  await show(aloneAt("reveal", 3, { way: "online", me: { score: 0, team: 0 } }));
+  const hears = async (news: object[], more?: object) => { const from = gains.length; sources.length = 0; await show(map(news, more)); return sources.filter((s) => !/-\d$/.test(s.buffer.name)).map((s) => [s.buffer.name, s.at > context.currentTime + 1 ? "after it" : "at once", gains.slice(from).some((g) => g.gain.value < 1 && g.gain.value > 0) ? "quieter" : "in full"]); };
+  for (const [news, heard] of [
+    [at("attack", 1, 0), [["charge", "at once", "in full"]]], [at("took", 0, 1), [["land", "at once", "in full"]]], [at("won", 0), [["land", "at once", "in full"]]], [at("took", 1, 0), [["land-lost", "at once", "in full"]]],
+    [at("tower", 0, 1), [["tower", "at once", "in full"]]], [at("fell", 0, 1), [["base", "at once", "in full"]]], [at("fell", 1, 0), [["base", "at once", "in full"], ["land-lost", "after it", "in full"]]],
+    [at("rebuilt", 0), [["built", "at once", "in full"]]], [at("held", 0, 1), [["holds", "at once", "in full"]]],
+    [at("took", 1, 2), [["land", "at once", "quieter"]]], [at("tower", 1, 2), [["tower", "at once", "quieter"]]],
+    [[...at("won", 2), ...at("won", 0)], [["land", "at once", "in full"]]], // their own, whoever is told first
+  ] as const) expect([news, await hears(news as object[])]).toEqual([news, heard] as never);
+  for (const name of ["land", "land-lost", "charge", "tower", "base", "built", "holds"]) expect(files).toContain(`${name}.mp3`), expect(files).toContain(`alone-${name}.mp3`);
+  setLone({ off: true });
+  expect(await hears(at("tower", 0, 1))).toEqual([]);
+  setLone({ off: false });
+  // The sounds that every game has are softer in a battle, and in the next game as they always were.
+  const told = async (more: object) => { await show(aloneAt("open", 4, { way: "online", closesAt: 20_000, ...more })); const from = gains.length; await show(aloneAt("reveal", 4, { way: "online", me: { score: 0, team: 0, result: { right: true, answered: true } }, ...more })); return Math.min(...gains.slice(from).map((g) => g.gain.value).filter(Boolean)); };
+  expect(await told({ battle: { land: {} } })).toBe(0.6);
+  expect(await told({})).toBe(1);
+}));
+
+test("no sound of a battle is louder than the quiz's own, neither with others nor alone", async () => {
+  /** The loudest 400 ms of a file, which is what an ear goes by. */
+  const loud = async (name: string) => {
+    const all = new Int16Array(await new Response(Bun.spawn(["ffmpeg", "-v", "error", "-i", `src/client/sounds/${name}.mp3`, "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]).stdout).arrayBuffer()), some = 3200;
+    let sum = 0, most = 0;
+    all.forEach((x, i) => { sum += x * x - (i < some ? 0 : all[i - some]! ** 2); most = Math.max(most, sum); });
+    return Math.sqrt(most / some) / 32768;
+  };
+  for (const of of ["", "alone-"]) {
+    const [quiet, ...battle] = await Promise.all(["board", "land", "land-lost", "charge", "tower", "base", "built", "holds"].map((name) => loud(of + name)));
+    for (const one of battle) expect(one).toBeWithin(0.02, quiet! * 0.95);
+  }
 });
 
 test("alone, nothing is heard with the sound off, behind another tab, or once they left; back again, the tension ends with the time as before", () => playsAlone(async (show) => {

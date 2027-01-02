@@ -1,6 +1,5 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { LEAST_QUESTIONS } from "../shared/battle";
 import { EVERY, type Part } from "../shared/parts";
 import { type Text, pick } from "../shared/text";
 import { Asked } from "./add-question";
@@ -46,8 +45,8 @@ export const keepFor = (what: Themed) => sessionStorage.setItem(KEPT, JSON.strin
 export const notSigning = (code: string) => { const theirs = kept(code); if (theirs?.signs) keepFor({ ...theirs, signs: undefined }); };
 export const forget = () => sessionStorage.removeItem(KEPT);
 
-/** They say what it should be about, see the questions that were found, and play them, as a quiz of their own. `map`: the game is for a map, which needs more of them than some themes have. */
-export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?: boolean; busy: boolean; onPlay: (quizId: string, questions: number) => unknown; onSign: () => void }) {
+/** They say what it should be about, see the questions that were found, and play them, as a quiz of their own. `map`: the game is for a map, which they come back to from signing in. */
+export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?: boolean; busy: boolean; onPlay: (quizId: string) => unknown; onSign: () => void }) {
   const [all, setAll] = useState<Themed>(() => ({ ...(kept(code) ?? none(code)), signs: undefined })), [steps, setSteps] = useState<Step[]>([]);
   const wishes = useAct(), saves = useAct(), { wish, title, list, wanted } = all;
   useEffect(() => keepFor(all), [all]);
@@ -63,7 +62,7 @@ export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?:
   const play = () => (me.value ? saves.act(async () => {
     const { id } = await quizzes.make(title, list.map((q) => q.id));
     await quizzes.share(id, false); // here nobody asks whether it is for everyone: it stays theirs, until they share it
-    await onPlay(id, list.length);
+    await onPlay(id);
   }) : sign());
   return (
     <>
@@ -74,7 +73,6 @@ export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?:
         <div class="themed">
           <h3>{pick(title, lang.value)} <small>{counted(list.length, "question")}</small></h3>
           {list.length < wanted && <p class="notice-box" role="status">{fill(t.wishFew, { n: num(list.length), of: num(wanted) })}</p>}
-          {map && list.length < LEAST_QUESTIONS && <p class="notice-box" role="status">{t.fewForMap}</p>}
           <button type="button" class="btn big" disabled={busy || saves.busy} onClick={() => void play()}>{t.playThese}</button>
           {saves.failed && <p class="error" role="alert">{saves.failed}</p>}
           {/* Closed: whoever leads may play too, and the right answers are there. */}
@@ -85,18 +83,17 @@ export function Theme({ code, map, busy, onPlay, onSign }: { code: string; map?:
   );
 }
 
-/** Their own quizzes first, then all the public ones, with a search. `map`: one with too few questions for a map can't be pressed, and says so. */
-export function Listed({ map, taps, busy, onPlay }: { map?: boolean; taps: Taps; busy: boolean; onPlay: (quizId: string, questions: number) => unknown }) {
+/** Their own quizzes first, then all the public ones, with a search. */
+export function Listed({ taps, busy, onPlay }: { taps: Taps; busy: boolean; onPlay: (quizId: string) => unknown }) {
   const [mine, setMine] = useState<QuizCard[] | null>(null), { act, failed } = useAct();
   useEffect(() => void act(async () => {
     if (me.value === undefined) await loadMe();
     setMine(me.value ? (await quizzes.mine()).filter((q) => !q.public) : []);
   }), []);
-  const few = (q: QuizCard) => Boolean(map) && q.questions < LEAST_QUESTIONS;
   const rows = (some: QuizCard[], told?: (id: string) => string | null): ComponentChildren => (
     <ul class="pick-list">
       {some.map((q) => (
-        <li key={q.id}><button type="button" disabled={busy || few(q)} onClick={taps(() => onPlay(q.id, q.questions))}><Window seed={q.id} /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{few(q) ? t.battleFew : <>{counted(q.questions, "question")}{told?.(q.id) && ` · ${told(q.id)}`}</>}</small></span></button></li>
+        <li key={q.id}><button type="button" disabled={busy} onClick={taps(() => onPlay(q.id))}><Window seed={q.id} /><span><strong>{pick(q.title, lang.value) || t.untitled}</strong><small>{counted(q.questions, "question")}{told?.(q.id) && ` · ${told(q.id)}`}</small></span></button></li>
       ))}
     </ul>
   );

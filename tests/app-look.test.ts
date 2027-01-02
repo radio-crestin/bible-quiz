@@ -3,8 +3,10 @@ import { expect, test } from "bun:test";
 import { Fragment, type ReactElement, createElement as h } from "react";
 import { type Sheet, read, usual } from "../app/css";
 import { flat, nothingIn } from "../app/flat";
+import { aboutFoot } from "../app/foot";
 import { Handle, Matrix } from "../app/handle";
 import { evenly, linesOf } from "../app/measure";
+import { type Piece, layersOf } from "../app/layers";
 import { type Node, type Screen, type Way, nodeOf, sum, worldOf } from "../app/look";
 import { holds, middleOf, ringsOf } from "../app/outline";
 import { sheetOf } from "../app/sheets";
@@ -268,6 +270,45 @@ test("the parts of a drawing have colours and lines of their own, which may move
   expect(ways("region gold").paint).toEqual([[1, { fill: "#ffd" }]]);
   expect(ways("fresh").paint).toEqual([[0, { strokeWidth: 60, opacity: 0 }]]);
   expect(last(world, ["svg", "map"], ["path", "fresh"]).paint).toEqual({ fill: "none", stroke: "#123" });
+});
+
+test("a tower moves about its foot as far as the map is large, and each moment of it says the same things in the same order", () => {
+  const world = made(".map { --c: #0af; } .tower { color: var(--c); } .falls { opacity: 0; animation: falls 1s linear; } @keyframes falls { from { opacity: 1; } 40% { opacity: 1; translate: -7px 4px; } to { opacity: 0; rotate: 16deg; scale: 1.1 .1; } } .holds { animation: holds .5s linear; } @keyframes holds { 50% { translate: 6px 0; } } .pour { --from: 30px; fill: var(--c); animation: pours 1s backwards; } @keyframes pours { from { r: var(--from); } }");
+  const wayOf = (named: string) => (last(world, ["svg", "map"], ["g", "place"], ["g", named]).box.ways as Way[])[0]!, still = { rotate: "0deg" }, as = { scaleX: 1 }, high = { scaleY: 1 };
+  expect(last(world, ["svg", "map"], ["g", "place"], ["g", "tower falls"]).text.color).toBe("#0af");
+  expect(aboutFoot(wayOf("falls"), 2, 0).frames).toEqual({
+    "0%": { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, still, as, high] },
+    "40%": { opacity: 1, transform: [{ translateX: -14 }, { translateY: 8 }, still, as, high] },
+    "100%": { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: "16deg" }, { scaleX: 1.1 }, { scaleY: 0.1 }] },
+  });
+  expect(Object.keys(aboutFoot(wayOf("holds"), 1, 1).frames)).toEqual(["0%", "50%", "100%"]); // it begins and ends where it stands
+  // And a circle that grows from where the style of it says.
+  const pour = nodeOf(nodeOf(null, world, "svg", "map"), world, "circle", "pour", undefined, { "--from": "12px" }).look;
+  expect((pour.box.ways as Way[])[0]!.paint).toEqual([[0, { r: 12 }]]);
+});
+
+test("as land fills or a tower falls, all that stands still on the map stays: only what moves is in a layer that moves", async () => {
+  const world = worldOf(await sheetOf(), PHONE), map = nodeOf(nodeOf(null, world, "div", "map-play"), world, "svg", "land-map");
+  const one = (tag: string, named: string, key: string, style?: Record<string, unknown>): Piece => ({ key, tag, props: { d: "M0 0" }, node: nodeOf(map, world, tag, named, { class: named }, style) });
+  const inPlace = (named: string, key: string): Piece => { const piece = one("g", "place", key); return { ...piece, props: { transform: "translate(10 20) scale(.5)" }, inner: { node: nodeOf(piece.node, world, "g", named, { class: named }), children: key } }; };
+  const all = [one("path", "region team-1", "region"), ...["pour", "front"].map((part) => one("circle", `${part} team-1 `, part, { "--from": "0px" })), one("path", "border", "border"), one("text", "worth on-0 ", "worth"), one("text", "worth on-0 late", "late"), one("text", "worth on-1 ", "worth more"),
+    inPlace("tower team-1 falls right", "falls"), inPlace("ruin comes ", "ruin"), inPlace("tower team-1 ", "stands"), inPlace("tower team-2 rises", "rises"), inPlace("tower team-2 ", "stands too")];
+  const layers = layersOf<string>(all, { shown: ({ key }) => key, standing: (key) => key, moving: () => ({}) });
+  const its = (key: string) => layers.filter((layer) => layer.what.includes(key) || layer.grows?.key === key), moves = (key: string) => its(key).map(({ moves, foot, grows }) => Boolean(moves || foot || grows));
+  for (const still of ["region", "border", "worth", "worth more", "stands", "stands too"]) expect([still, moves(still)]).toEqual([still, [false]]);
+  for (const moved of ["pour", "front", "late", "falls", "ruin", "rises"]) { expect([moved, moves(moved)]).toEqual([moved, [true]]); expect(its(moved)[0]!.what.filter((other) => other !== moved)).toEqual([]); }
+  expect(layers.findIndex((layer) => layer.what.includes("border"))).toBeGreaterThan(layers.findIndex(({ grows }) => grows?.key === "front")); // and each is drawn over what came before it
+});
+
+test("a number beside its words is never broken, however little room there is", async () => {
+  const world = worldOf(await sheetOf(), PHONE);
+  expect(last(world, ["dl", "facts deeds"], ["div", "pop"], ["dd"]).box).toMatchObject({ flexShrink: 0 });
+});
+
+test("two colours mixed are one, as shapes know no other, also where the colour moves", () => {
+  const world = made(".map { --c: #14a4ff; } .may { fill: color-mix(in srgb, var(--c) 34%, #eaf0ff); animation: calls 1s infinite alternate; } @keyframes calls { to { fill: color-mix(in srgb, var(--c) 74%, #eaf0ff); } } .out { background: color-mix(in srgb, #fff 50%, #000); }"), { paint, box } = last(world, ["svg", "map"], ["path", "may"]);
+  expect([paint!.fill, (box.ways as Way[])[0]!.paint]).toEqual(["#a1d6ff", [[1, { fill: "#4cb8ff" }]]]); // as a browser mixes them
+  expect(last(world, ["p", "out"]).box.backgroundColor).toBe("#808080");
 });
 
 test("a finger finds the region under it, its islands too, and a hole belongs to nobody", () => {

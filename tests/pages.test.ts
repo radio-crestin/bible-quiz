@@ -297,7 +297,7 @@ describe("before a game", () => {
     expect(await page.locator("#app").innerText()).not.toMatch(/robot|see your name/i);
     const lobby = page.url();
     await button(page, "Skip the wait and play on my own").click();
-    await page.locator(".map-scene h1", { hasText: "Win the map" }).waitFor();
+    await page.locator(".map-scene h1", { hasText: "The map is empty!" }).waitFor();
     expect([await page.locator(".sides li").count(), page.url() === lobby]).toEqual([3, false]);
     expect((await new Person().send("GET", "/api/online")).body.some((l: { battle?: string }) => l.battle === "NZ")).toBe(false); // nobody waits there any more
     expect(await page.evaluate(() => localStorage.getItem("bq:parts"))).toBe("kj"); // for the next game too
@@ -311,7 +311,7 @@ describe("before a game", () => {
     await page.locator(".pick", { hasText: "1 person waiting" }).click();
     await at(page, `/en/${waits}`);
     await page.locator(".who-is-here li", { hasText: "Busy Bee" }).waitFor();
-    await other.until((s) => s.view!.title.en.startsWith("The Life of Jesus:")); // what they have in common
+    await other.until((s) => s.view!.title.en === "The Life of Jesus"); // what they have in common
     await button(page, "Let's start sooner").click();
     await page.getByText("We start once everyone has pressed it").waitFor();
     other.say({ t: "ready" });
@@ -421,7 +421,7 @@ describe("before a game", () => {
     await answer(page, "Surprise questions");
     await page.locator("#name").waitFor();
     const code = page.url().slice(-6), seat = await Seat.player(code, { name: "Dan" });
-    expect(seat.view!.title.en).toBe("The Beginnings: 20 random questions"); // as many as Romania has regions
+    expect(seat.view!.title.en).toBe("The Beginnings"); // with no number of questions: a battle asks for as long as it lasts
     expect(await page.evaluate(() => [localStorage.getItem("bq:country"), localStorage.getItem("bq:parts")])).toEqual(["RO", "b"]);
   }));
 
@@ -538,17 +538,33 @@ describe("before a game", () => {
     await page.waitForURL(/\/en\/\d{6}$/);
   }));
 
-  test("a quiz with fewer than ten questions says that it is too short for the map, and is played for points", () => visit(async (page) => {
+  test("a quiz of one question is enough for a battle: alone, its player chooses a base, a region, and answers; who attacks whom stands over each question, and no number of them anywhere", () => visit(async (page) => {
     const maker = await Person.signedUp("maker"), both = (words: string) => ({ ro: words, en: words });
     const ask = { type: "question", text: both("Who built the ark?"), options: [{ text: both("Noah"), correct: true }, { text: both("Moses") }] };
-    const { id } = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: Array(9).fill(ask) })).body;
+    const { id } = (await maker.send("POST", "/api/quizzes", { format: "bible-quiz/1", title: both("The ark"), slides: [ask] })).body;
     await sql(`UPDATE quiz SET public = 1 WHERE id = '${id}'`);
     await page.goto(`${SITE}/quiz/${id}`);
     await asksFor(page, "What would you like to play?");
-    expect(await page.locator(".pick:disabled").innerText()).toContain("The map needs at least 10 questions.");
-    expect((await maker.send("POST", "/api/games", { quizId: id, alone: true, battle: "RO" })).status).toBe(422);
-    await answer(page, "Quiz for points");
+    await answer(page, "Win the map");
     await asksFor(page, "Who are you playing with?");
+    await answer(page, "Just me");
+    /** Until it is their turn to choose, whenever that comes. */
+    const chooses = async (title: string) => {
+      await page.locator(".map-says h1", { hasText: title }).waitFor({ timeout: 30_000 });
+      await Bun.sleep(450); // a press that came too soon was meant for what stood there before
+      await page.locator(".land-map [role=button]").first().dispatchEvent("keydown", { key: "Enter" });
+    };
+    await chooses("Choose where your base stands!");
+    await page.locator(".map-says h1", { hasText: "Your base is in" }).waitFor();
+    expect([await page.locator(".land-map .pour").count(), await page.locator(".land-map .tower.rises").count() > 0, await page.locator(".sides .me .tower-sign:not(.gone)").count()]).toEqual([1, true, 3]); // its land fills with their colour, and its towers rise
+    await chooses("Pick a free region!");
+    await page.locator(".fight", { hasText: "Answer right to win your region" }).waitFor({ timeout: 30_000 });
+    await page.locator(".turn h1", { hasText: "Who built the ark?" }).waitFor();
+    expect([await page.locator(".fight li").count(), await page.locator(".nth").count()]).toEqual([3, 0]);
+    await page.locator("button.tile", { hasText: "Noah" }).click({ timeout: 15_000 });
+    await page.locator(".says", { hasText: "The region is yours!" }).waitFor();
+    await page.locator(".fight .me .knew").waitFor();
+    expect(await page.locator("#app").innerText()).not.toMatch(/\d+ (of|din) \d+|\d+\/\d+/);
     await sql(`DELETE FROM quiz WHERE id = '${id}'`);
   }));
 

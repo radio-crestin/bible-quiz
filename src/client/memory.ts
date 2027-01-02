@@ -23,7 +23,7 @@ export function rememberView({ code, phase, index, slide, me: player }: View, no
   if (!player) return;
   const all = here();
   if (phase === "lobby" && all.game?.key === code) return keep({ ...all, game: undefined }); // the next game counts its questions from the start
-  if (phase === "reveal" && slide?.id && player.result && isOurs(slide.id)) {
+  if (phase === "reveal" && slide?.id && player.result && !player.result.watched && !slide.typed && isOurs(slide.id)) { // not one that a battle asked of others, or for its number alone
     const game = all.game?.key === code ? all.game : { key: code, last: -1, right: 0, asked: 0, missed: 0 }, { right, answered, close } = player.result;
     if (game.last >= index || (!answered && player.solo !== true)) return; // told already; or, among others, they may just have been away
     const known = close ? all.known : kept(withAnswer(all.known, slide.id, right, dayOf(now))); // near a number is neither

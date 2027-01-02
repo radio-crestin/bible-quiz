@@ -13,7 +13,7 @@ import type { Live } from "../live";
 import { passOf, useLeft } from "../live";
 import { guestKey, keepName, keepPlayed, keepPublicName, keyFor, onTopNow, publicName, ratedFor, setOnTop, useName, useOnTop } from "../mine";
 import { shareGame, shareQuiz } from "../link";
-import { MapEnd, mapWon } from "../battle";
+import { Deeds, MapEnd, mapWon } from "../battle";
 import { endOf } from "../memory";
 import { Suspense, useSuspense } from "../reveal";
 import { Finish } from "../phone";
@@ -350,7 +350,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
   );
   return (
     <>
-      <Finish view={view} me={went ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : went?.won ? went.says : teamEnd(view, me)} says={me.watches && !map ? whole(t.watchedEnd) : map && (map.won || !went) ? map.title : went?.says} alone={isSolo(view)} picture={map && <MapEnd view={view} me={me} told />} next={acts}>
+      <Finish view={view} me={went ? { ...me, rank: me.rating!.place } : me} won={map ? (map.won ? map.title : null) : went?.won ? went.says : teamEnd(view, me)} says={me.watches && !map ? whole(t.watchedEnd) : map && (map.won || !went) ? map.title : went?.says} alone={isSolo(view)} picture={map && <>{map.missed && <p class="near-miss pop">{map.missed}</p>}<MapEnd view={view} me={me} /></>} facts={map && me.team !== undefined ? <Deeds view={view} me={me} /> : undefined} next={acts}>
         {view.timeUp && <p class="time-up">{t.timeUp}</p>}
         {online && me.rating && <section class="card end-score pop"><Moved rating={me.rating} /></section>}
         {map ? null : view.teams ? <TeamList view={view} me={me} /> : <Board view={view} me={me} />}
@@ -360,7 +360,7 @@ export function End({ view, me, say, live, opinion }: Props & { live: boolean; o
         </div>}
       </Finish>
       {at === "others" && <Dialog label={t.suggestNext} onClose={close}><div class="end-others">
-        <NextOnes title={t.suggestNext} hint={t.suggestHint} map={Boolean(view.battle)} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />
+        <NextOnes title={t.suggestNext} hint={t.suggestHint} picked={me.wants ?? null} onPick={({ id }) => say({ t: "suggest", quizId: id === me.wants ? null : id })} />
         <Suggestions view={view} say={say} />
       </div></Dialog>}
       {at === "place" && <Dialog label={who ? t.placeMine : t.scoreAsk} onClose={close}><EndCard view={view} score={me.score} ending={ending} onSign={(ranked) => (sessionStorage.setItem(SIGNS, game), setSigns(ranked ? t.endSign : t.endSignKept))} /></Dialog>}
