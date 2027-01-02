@@ -71,7 +71,7 @@ function SomeMap({ country }: { country: Country }) {
   if (!shapes) return <LandMap shapes={null} label="" />;
   const { w, h, regions } = shapes, corners = [[w, h * 0.7], [0, h * 0.7], [w / 2, 0]] as const, each = Math.max(1, Math.floor(regions.length / 4)), owners = regions.map(() => FREE), bases = regions.map(() => FREE);
   for (let n = 0; n < each; n++) corners.forEach(([x, y], side) => {
-    const free = owners.flatMap((owner, r) => (owner < 0 ? [r] : [])), far = (r: number) => Math.hypot(regions[r]!.at[0] - x, regions[r]!.at[1] - y);
+    const free = owners.flatMap((owner, r) => (owner < 0 && (n || regions[r]!.base[2] > 0.35) ? [r] : [])) /* a base first, where its towers are seen */, far = (r: number) => Math.hypot(regions[r]!.at[0] - x, regions[r]!.at[1] - y);
     if (free.length < 2) return;
     const closest = free.reduce((a, b) => (far(b) < far(a) ? b : a));
     owners[closest] = side;
