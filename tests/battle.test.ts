@@ -468,6 +468,20 @@ describe("the end", () => {
     expect(told(game, "ana").teams!.at(-1)!.n).toBe(view.teams![0]!.n);
   });
 
+  test("alone it is kept for whoever played it once it was fought to its end, not where it stopped before, and is on no leaderboard", () => {
+    const stopped = war(make("alone"), "me");
+    stopped.finish(stopped.state.since);
+    expect([stopped.finished("me"), stopped.counts(stopped.state.since)?.score ?? null]).toEqual([null, null]);
+    const game = begins(make("alone"), "me");
+    let right = 0;
+    for (let n = 0; n < 3000 && game.state.phase !== "podium"; n++) {
+      if (game.state.phase === "open" && its(game).fight!.sides.includes(0)) right += Number(!(game.slide as Question).typed), answer(game, { me: true });
+      else step(game);
+    }
+    expect(game.finished("me")).toMatchObject({ quizId: "easy-start", score: points(game)[0]!, hits: right, questions: right }); // a number is no right answer and no wrong one
+    expect([game.results(), game.finished("nobody")]).toEqual([[], null]);
+  });
+
   test("the same people play again on an empty map, without the robots, and with questions that were not asked yet", () => {
     const game = begins(make(), "ana");
     until(game, ({ state }) => state.phase === "podium");
