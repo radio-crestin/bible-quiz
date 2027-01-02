@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { h, render } from "preact";
 
 /** What a browser keeps of its games. The browser itself is played here, and taken away again for the other tests. */
@@ -24,20 +24,37 @@ test("after signing out, the next person at this computer gets none of the accou
   keepPass(joined, "player", { id: "p", token: "t" });
   keepPass(guest, "host", { token: "h", plays: true, alone: true }); // opened with no account
   keepPass(guest, "player", { id: "p", token: "t" });
-  expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[hall, "host"], [friends, "host"], [alone, "host"], [joined, "player"], [guest, "host"]]);
+  expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[hall, "host"], [friends, "host"], [friends, "player"], [alone, "host"], [alone, "player"], [joined, "player"], [guest, "host"], [guest, "player"]]);
   localStorage.setItem("bq:name", "Ana Popescu"); // the name last played with
   signedOut();
-  expect(passes().map((p) => [p.code, p.as]).sort()).toEqual([[joined, "player"], [guest, "host"]]);
   expect(Object.keys(localStorage).sort()).toEqual([`bq:host:${guest}`, `bq:player:${joined}`, `bq:player:${guest}`].sort());
 });
 
-test("a game taken off the home page does not come back, also for whoever opened it and plays too; the others stay", () => {
+test("a game that is dropped is gone from this browser, also for whoever opened it and plays too; the others stay", () => {
   keepPass("111111", "host", { token: "h", plays: true });
   keepPass("111111", "player", { id: "p", token: "t" });
   keepPass("222222", "player", { id: "p", token: "t" });
   dropGame("111111");
   expect(passes().map((p) => [p.code, p.as])).toEqual([["222222", "player"]]);
   expect(Object.keys(localStorage)).toEqual(["bq:player:222222"]);
+});
+
+test("what is kept of a game goes two days later, as the next one begins; one from today stays", () => {
+  const now = Date.now();
+  setSystemTime(now - 2 * 24 * 3_600_000 - 1);
+  keepPass("111111", "host", { token: "h", plays: true });
+  keepPass("111111", "player", { id: "p", token: "t" });
+  setSystemTime(now - 3_600_000);
+  expect(passes()).toHaveLength(2);
+  localStorage.setItem("bq:host:444444", JSON.stringify({ token: "h" })); // by the site as it was, which did not write when
+  setSystemTime(now);
+  keepPass("222222", "player", { id: "p", token: "t" });
+  keepPass("333333", "player", { id: "p", token: "t" });
+  expect(passes().map((p) => p.code).sort()).toEqual(["222222", "333333", "444444"]);
+  setSystemTime(now + 2 * 24 * 3_600_000 + 1);
+  keepPass("555555", "player", { id: "p", token: "t" });
+  setSystemTime();
+  expect(passes().map((p) => p.code)).toEqual(["555555"]);
 });
 
 test("the time left is drawn once for each of its seconds and at its end, not many times in between", async () => {

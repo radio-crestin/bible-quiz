@@ -103,7 +103,7 @@ describe.concurrent("a live game", () => {
     expect(back.view!.top).toHaveLength(3);
     host.say({ t: "end" });
     await back.until((s) => s.closed === CLOSED.gone);
-    expect((await new Person().send("GET", `/api/games/${code}`)).status).toBe(404);
+    expect(await new Person().send("GET", `/api/games/${code}`)).toMatchObject({ status: 410, body: { error: "ended" } }); // and not that there never was one
   }, 30_000);
 
   test("whenever a phone, the projector or the host lets go, it comes back to the same moment of the same game", async () => {

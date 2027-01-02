@@ -28,16 +28,17 @@ const STEPS: Step[] = ["verses", "questions", "choosing"];
 export function WishBox({ wish, onWish, onSend, busy = false, works, tall }: { wish: string; onWish: (wish: string) => void; onSend: (wish: string) => void; busy?: boolean; works?: Step[] | null; tall?: boolean }) {
   const box = useRef<HTMLTextAreaElement>(null), ready = wish.trim().length > 2 && !busy;
   const grow = () => {
-    const { style, scrollHeight } = box.current!;
+    if (!box.current) return; // it has just gone with its window
+    const { style, scrollHeight } = box.current;
     style.height = "0";
-    style.height = `${box.current!.scrollHeight || scrollHeight}px`;
+    style.height = `${box.current.scrollHeight || scrollHeight}px`;
   };
   useLayoutEffect(grow, [wish]);
   useEffect(() => {
     let width = 0; // its lines break elsewhere once it is wider or narrower, or the site's letters have come
     const seen = new ResizeObserver(([at]) => at!.contentRect.width !== width && ((width = at!.contentRect.width), grow()));
     seen.observe(box.current!);
-    void document.fonts?.ready.then(() => box.current && grow());
+    void document.fonts?.ready.then(() => grow());
     return () => seen.disconnect();
   }, []);
   const now = works?.at(-1), names = { verses: t.stepVerses, questions: t.stepQuestions, choosing: t.stepChoosing };

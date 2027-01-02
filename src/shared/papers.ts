@@ -35,7 +35,7 @@ const privacy: Paper = {
             ["Pentru fiecare joc scriem când a fost, la ce concurs, câți au jucat, până unde s-a ajuns și câte răspunsuri au fost corecte, toate la un loc. Acolo nu scriem cine a jucat.", "For each game we write when it was, on which quiz, how many played, how far it went and how many answers were right, all together. There we don't write who played."],
             ["În aplicație, dacă ceri să te anunțăm când începe jocul, păstrăm adresa prin care telefonul tău primește notificarea. O trimitem prin Apple sau Google, apoi ștergem adresa.", "In the app, if you ask us to tell you when the game starts, we keep the address by which your phone gets the notification. We send it through Apple or Google, and then delete the address."],
           ],
-          soft: long("Datele se șterg când gazda închide jocul sau automat, la cel mult o oră după afișarea podiumului ori după 6 ore de inactivitate (o zi, când joci doar tu). Ce scriem despre fiecare joc, fără nume, păstrăm un an. Păstrăm numărul de jocuri ale unui concurs cât timp există concursul.", "Deleted when the host closes the game, or by themselves: at most one hour after the podium, or after 6 hours in which the game has not moved (a day, when you play alone). What we write about each game, without names: a year. How many games a quiz had: for as long as the quiz exists."),
+          soft: long("Datele se șterg când gazda închide jocul sau automat, la cel mult o oră după afișarea podiumului. Un joc ține cel mult o oră. Încă o săptămână știm doar că la adresa lui a fost un joc. Ce scriem despre fiecare joc, fără nume, păstrăm un an. Păstrăm numărul de jocuri ale unui concurs cât timp există concursul.", "Deleted when the host closes the game, or by themselves: at most one hour after the podium. A game lasts one hour at most. For a week more we only know that there was a game at its address. What we write about each game, without names: a year. How many games a quiz had: for as long as the quiz exists."),
         },
         {
           id: "leaderboard", title: ["Clasamentul online", "The online leaderboard"],
@@ -46,6 +46,14 @@ const privacy: Paper = {
             ["Fără cont, ceilalți nu te văd în clasament. Doar tu îți vezi locul: păstrăm punctele din jocurile online 30 de zile de la ultimul joc, fără nume, legate de un cod întâmplător din browserul tău. Dacă îți faci cont, trec în el.", "Without an account, the others don't see you on the leaderboard. Only you see your place: we keep the points of your online games for 30 days after the last one, without a name, tied to a random code in your browser. If you make an account, they move into it."],
           ],
           soft: long("Cel mult 30 de zile. Te poți scoate oricând din clasament la <a href=\"/account\">Cont</a>, iar rezultatele le vezi și le ștergi la <a href=\"/results\">Rezultatele mele</a>.", "30 days at most. Take yourself off the leaderboard anytime under <a href=\"/account\">Account</a>, and see your results and delete them under <a href=\"/results\">My results</a>."),
+        },
+        {
+          id: "opinion", title: ["Când ne spui cum ți s-a părut jocul", "When you tell us how you liked the game"],
+          list: [
+            ["Ce ai scris, la ce concurs, cum ai jucat și când, ca să facem jocul mai bun. Le citește doar cine se ocupă de site.", "What you wrote, on which quiz, how you played and when, to make the game better. Only whoever looks after the site reads it."],
+            ["Nu păstrăm cine a scris. Nu scrie acolo date personale.", "We don't keep who wrote it. Don't write personal details there."],
+          ],
+          soft: long("Un an.", "A year."),
         },
         {
           id: "mistakes", title: ["Când raportezi o greșeală", "When you report a mistake"],

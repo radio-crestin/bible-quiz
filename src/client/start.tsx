@@ -6,47 +6,61 @@ import { EVERY, PARTS, type Part, partName, partsIn, partsTitle } from "../share
 import { drawName, drawOf, isRandom } from "../shared/random";
 import { type Text, pick } from "../shared/text";
 import { wakeAlone } from "./alone";
-import { Failed, type QuizCard, type QuizFull, call, me, quizzes, startGame } from "./api";
+import { Failed, type QuizCard, type QuizFull, call, loadMe, me, quizzes, startGame } from "./api";
 import { Cover, Picture, TILES } from "./art";
 import { CountryList, LandMap, useShapes } from "./battle";
+import { Choices, Listed, Theme, ToSet, forget, kept, notSigning } from "./choosing";
 import { chooseCountry, countryName, useCountry } from "./country";
 import { Credit, Source, namesSources } from "./find";
 import { useOnTop } from "./mine";
 import { playOnline, useAct, useLobbies } from "./online";
 import { pictureOf } from "./pictures";
-import { back, go, useHold } from "./route";
+import { Login } from "./pages/account";
+import { back, go, useHold, went } from "./route";
 import { shareQuiz } from "./link";
 import { tell } from "./steps";
-import { useStore } from "./store";
+import { store, useStore } from "./store";
 import { Back, Dialog, Icon, type IconName, TopBar, Words, useTitle } from "./ui";
 import { counted, lang, t } from "./words";
 import { fill } from "./words-look";
 
 /**
- * The way into a game: which one, what the questions are from, and who with; with friends also which questions. One thing on each screen, and a tap on an answer goes on by itself.
- * What the questions are from is asked only until somebody has chosen: after that it stands over the other screens, to be changed.
+ * The way into a game: which one, and who with; with friends also which questions. One thing on each screen, and a tap on an answer goes on by itself.
+ * It comes in a window over the page they are on, so that nobody feels taken away from it. Questions at random are from the whole Bible: who wants only some of its parts, or another map, has that behind a small button.
  */
 type Who = "alone" | "friends" | "online";
-const ASKS = 15; // questions in a random quiz; for a map the server says how many it needs
+export const ASKS = 15; // questions in a random quiz; for a map the server says how many it needs
 
 /** The parts of the Bible that somebody chose, in this browser; null until they did. */
 const CHOSEN = "bq:parts";
-const chosenParts = (): Part[] | null => partsIn(localStorage.getItem(CHOSEN));
-
-/** Which game somebody chose before they went to have a quiz made, or to pick one from the list, for their friends: there it is not asked again. */
-const MEANT = "bq:meant", MEANT_MS = 30 * 60_000;
-interface Meant { map: boolean; at: number }
-const means = (map: boolean) => sessionStorage.setItem(MEANT, JSON.stringify({ map, at: Date.now() } satisfies Meant));
-const meant = (): Meant | null => {
-  const last = JSON.parse(sessionStorage.getItem(MEANT) ?? "null") as Meant | null;
-  return last && Date.now() - last.at < MEANT_MS ? last : null;
-};
+export const chosenParts = (): Part[] | null => partsIn(localStorage.getItem(CHOSEN));
+export const keepParts = (some: Part[]) => localStorage.setItem(CHOSEN, some.join(""));
 
 type Chosen = Pick<QuizCard, "id" | "public" | "questions"> & { title: Text } & Partial<Pick<QuizCard, "description" | "keywords" | "sources" | "mine" | "shared">>;
-type Asked = "game" | "parts" | "who" | "asks" | "change" | "country";
+type Asked = "game" | "who" | "asks" | "theme" | "list" | "change" | "parts" | "country";
+/** What a game has by itself: behind a small button, and from there back to where it was pressed. */
+const SETS: readonly Asked[] = ["change", "parts", "country"];
 
 /** On a screen that has only just come, a press is still the last one's, as in a double tap: it answers nothing. */
 const TOO_SOON_MS = 400;
+/** The screens of a way, one after another: each begins at its top, with its question told to who can't see it. `taps`: an answer to what is asked now, and not the second press of a double tap, nor a key that is still held down. */
+export function useScreen(at: string, busy: boolean) {
+  const heading = useRef<HTMLHeadingElement>(null), since = useRef(0), first = useRef(true);
+  useLayoutEffect(() => {
+    since.current = performance.now();
+    if (first.current) return void (first.current = false);
+    heading.current?.focus({ preventScroll: true });
+    const box = heading.current?.closest(".dialog-in");
+    if (box) box.scrollTo(0, 0);
+    else if (heading.current && heading.current.getBoundingClientRect().top < 0) heading.current.closest("main > *, main")!.scrollIntoView();
+  }, [at]);
+  return { heading, taps: (then: () => void) => (e: MouseEvent) => { if (!busy && !(e.detail > 0 && performance.now() - since.current < TOO_SOON_MS)) then(); } };
+}
+
+/** One of the answers, as a large card. None stands out: whoever plays presses one. */
+export const Pick = ({ icon, title, hint, busy, onClick, children }: { icon: IconName; title: string; hint?: string; busy?: boolean; onClick: (e: MouseEvent) => void; children?: ComponentChildren }) => (
+  <button type="button" class="pick" aria-disabled={busy || undefined} onClick={onClick}><Icon name={icon} /><span><b>{title}</b>{hint && <small>{hint}</small>}{children}</span><Icon name="next" /></button>
+);
 
 const SHAPES = ["M128 40 226 210H30z", "M128 24 232 128 128 232 24 128z", "M128 28a100 100 0 1 0 0 200 100 100 0 0 0 0-200z", "M40 40h176v176H40z"];
 /** What each game looks like. */
@@ -67,29 +81,20 @@ function SomeMap({ country }: { country: Country }) {
 function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProblems?: () => void) {
   const Heading = quiz ? "h3" : "h1"; // a quiz has its own name over it
   const { act, busy, failed } = useAct();
-  const [before] = useState(() => (quiz ? meant() : null)), few = quiz !== null && quiz.questions < LEAST_QUESTIONS;
-  const [asked, setAsked] = useState<Asked[]>(before ? ["game", "who"] : ["game"]), at = asked.at(-1)!;
-  const [map, setMap] = useState(before ? before.map && !few : true), [parts, setParts] = useState(chosenParts);
+  const [signed] = useState(() => (quiz ? undefined : kept(NEW)?.signs)), few = quiz !== null && quiz.questions < LEAST_QUESTIONS; // `signed`: back from signing in, to the theme that they have written
+  const [asked, setAsked] = useState<Asked[]>(signed ? ["game", "who", "asks", "theme"] : ["game"]), at = asked.at(-1)!;
+  const [map, setMap] = useState(signed !== "points"), [parts, setParts] = useState(chosenParts);
   const country = useCountry(), lobbies = useLobbies(!quiz || quiz.public);
   const on = (next: Asked) => setAsked((all) => [...all, next]), leave = () => setAsked((all) => (all.length > 1 ? all.slice(0, -1) : all));
-  /** From a change, back to who they play with, with no way back to the change. */
-  const toWho = () => setAsked((all) => [...all.slice(0, all.indexOf("game") + 1), "who"]);
+  /** From a setting, back to where it was opened, with no way back to it. */
+  const isSet = () => setAsked((all) => all.slice(0, all.findIndex((one) => SETS.includes(one))));
   // Each screen is a step of the browser's own way back.
   useHold(asked.length > 1, leave);
   useHold(asked.length > 2, leave);
   useHold(asked.length > 3, leave);
+  useHold(asked.length > 4, leave);
 
-  const heading = useRef<HTMLHeadingElement>(null), since = useRef(0), first = useRef(true);
-  useLayoutEffect(() => {
-    since.current = performance.now();
-    if (first.current) return void (first.current = false);
-    heading.current?.focus({ preventScroll: true });
-    const box = heading.current?.closest(".dialog-in");
-    if (box) box.scrollTo(0, 0);
-    else if (heading.current && heading.current.getBoundingClientRect().top < 0) heading.current.closest("main > *, main")!.scrollIntoView();
-  }, [at]);
-  /** The answer to what is asked: not the second press of a double tap, nor a key that is still held down. */
-  const taps = (then: () => void) => (e: MouseEvent) => { if (!busy && !(e.detail > 0 && performance.now() - since.current < TOO_SOON_MS)) then(); };
+  const { heading, taps } = useScreen(at, busy);
 
   // Alone nobody types a name: whoever has one that never stood beside the words that it is shown on the leaderboard sees it so here, and from then on it is.
   const account = useStore(me), onTop = useOnTop(), named = quiz?.public && !isRandom(quiz.id) && account && onTop ? account.topName ?? account.name : "";
@@ -97,61 +102,53 @@ function useWay(quiz: Pick<Chosen, "id" | "public" | "questions"> | null, onProb
   const open = !quiz || quiz.public, battle = map ? country : undefined, id = quiz?.id ?? drawName({ count: ASKS, about: null, parts: parts ?? EVERY });
   const here = lobbies.filter((l) => l.battle === battle && (quiz ? l.quizId === quiz.id : Boolean(drawOf(l.quizId)))).reduce((sum, l) => sum + l.waiting, 0);
   const start = (who: Who) => act(async () => {
-    sessionStorage.removeItem(MEANT);
     if (who === "online") return playOnline(id, { battle });
     if (who === "alone") (wakeAlone(), map || seen());
     await startGame(id, { alone: who === "alone", apart: who === "friends", battle }).catch((e) => { if (!onProblems || !(e instanceof Failed) || e.fault !== "problems") throw e; onProblems(); });
   });
 
-  const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren) => (
-    <button key={title} type="button" class="pick" aria-disabled={busy || undefined} onClick={taps(then)}><Icon name={icon} /><span><b>{title}</b><small>{hint}</small>{more}</span><Icon name="next" /></button>
-  );
+  /** With friends, the quiz that was chosen here. */
+  const play = (quizId: string, questions: number) => act(async () => (await startGame(quizId, { apart: true, battle: questions < LEAST_QUESTIONS ? undefined : battle }), forget()));
+
+  const answer = (icon: IconName, title: string, hint: string, then: () => void, more?: ComponentChildren) => <Pick key={title} icon={icon} title={title} hint={hint} busy={busy} onClick={taps(then)}>{more}</Pick>;
   const game = (its: boolean, picture: ComponentChildren, title: string, hint: string, off = false) => (
-    <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on(quiz || parts ? "who" : "parts")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
+    <button key={title} type="button" class="pick of-game" disabled={off} onClick={taps(() => (setMap(its), on("who")))}><span class="its-picture">{picture}</span><span><b>{title}</b><small>{hint}</small></span></button>
   );
-  const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, change: t.whatChange, country: t.whichMap }[at];
+  const title = { game: t.whichGame, parts: t.whichParts, who: t.whoWith, asks: t.whatAsks, theme: t.asksTheme, list: t.allQuizzes, change: t.gameSettings, country: t.whichMap }[at];
   const about = !parts || parts.length === EVERY.length ? t.wholeBible : parts.length > 2 ? pick(partsTitle(parts), lang.value) : parts.map((part) => pick(partName(part), lang.value)).join(", ");
-  const changes = at === "who" && (map || !quiz);
+  const toSet = () => on(!map ? "parts" : quiz ? "country" : "change");
   // Alone comes first for a certain quiz, as its leaderboard says how that went; questions at random are played with others. No answer stands out: whoever plays presses one.
   const alone = answer("person", t.wayAlone, t.wayAloneHint, () => void start("alone"));
   const body = (
     <div key={at} class="way-asks" aria-busy={busy}>
-      {changes && (
-        <div class="with-what">
-          <span class="its-picture">{map ? <LandOf country={country} /> : <FourAnswers />}</span>
-          <p><b>{map ? t.battle : t.gamePoints}</b><small>{[map && countryName(country), !quiz && about].filter(Boolean).join(" · ")}</small></p>
-          <button type="button" class="btn small quiet" onClick={taps(() => on(!map ? "parts" : quiz ? "country" : "change"))}>{t.change}</button>
-        </div>
-      )}
       <Heading ref={heading} class="asks-now" tabIndex={-1}>{title}</Heading>
       {at === "game" ? <>
         {game(true, <SomeMap country={country} />, t.battle, few ? t.battleFew : t.gameMapHint, few)}
         {game(false, <FourAnswers />, t.gamePoints, t.gamePointsHint)}
-      </> : at === "parts" ? <Parts now={parts ?? EVERY} taps={taps} onDone={(some) => (localStorage.setItem(CHOSEN, some.join("")), setParts(some), toWho())} />
+      </> : at === "parts" ? <Parts now={parts} taps={taps} onDone={(some) => (keepParts(some), setParts(some), isSet())} />
       : at === "who" ? <>
         {quiz && alone}
         {open && answer("globe", t.whoOnline, t.whoOnlineHint, () => void start("online"), here > 0 && <em class="live">{counted(here, "waiting")}</em>)}
         {answer("people", t.whoFriends, t.whoFriendsHint, () => (quiz ? void start("friends") : on("asks")))}
         {!quiz && alone}
         {named && !map && <p class="as-name"><Icon name="cup" /> {fill(t.topAs, { name: named })} <a class="link" href="/account">{t.change}</a></p>}
-      </> : at === "asks" ? <>
-        {answer("dice", t.asksMixed, t.asksMixedHint, () => void start("friends"))}
-        {answer("pencil", t.asksTheme, t.asksThemeHint, () => (means(map), go("/make?describe")))}
-        {answer("list", t.asksList, t.asksListHint, () => (means(map), go("/quizzes")))}
-      </> : at === "change" ? <>
-        {answer("map", countryName(country), t.changeMap, () => on("country"))}
-        {answer("list", about, t.changeParts, () => on("parts"))}
-      </> : <CountryList now={country} onPick={(next) => (chooseCountry(next), toWho())} />}
+        {(map || !quiz) && <ToSet onClick={taps(toSet)} />}
+      </> : at === "asks" ? <Choices parts={parts} busy={busy} taps={taps} onMixed={() => void start("friends")} onTheme={() => on("theme")} onList={() => on("list")} onSet={toSet} />
+      : at === "theme" ? <Theme code={NEW} map={map} busy={busy} onPlay={play} onSign={() => starting.set("signs")} />
+      : at === "list" ? <Listed map={map} taps={taps} busy={busy} onPlay={play} />
+      : at === "change" ? <>
+        {answer("map", t.changeMap, countryName(country), () => on("country"))}
+        {answer("list", t.changeParts, about, () => on("parts"))}
+      </> : <CountryList now={country} onPick={(next) => (chooseCountry(next), isSet())} />}
       {failed && <p class="error" role="alert">{failed}</p>}
     </div>
   );
   return { act, busy, body, title, leave: asked.length > 1 ? leave : undefined };
 }
-const LandOf = ({ country }: { country: Country }) => <LandMap shapes={useShapes(country)} label="" />;
 
 /** The parts of the Bible, each with a picture: all of them are chosen until somebody takes some out. */
-function Parts({ now, taps, onDone }: { now: readonly Part[]; taps: (then: () => void) => (e: MouseEvent) => void; onDone: (some: Part[]) => void }) {
-  const [some, setSome] = useState(now), says = { b: t.partB, k: t.partK, w: t.partW, p: t.partP, j: t.partJ, c: t.partC };
+export function Parts({ now, taps, onDone }: { now: readonly Part[] | null; taps: (then: () => void) => (e: MouseEvent) => void; onDone: (some: Part[]) => void }) {
+  const [some, setSome] = useState(now ?? EVERY), says = { b: t.partB, k: t.partK, w: t.partW, p: t.partP, j: t.partJ, c: t.partC };
   return (
     <>
       <p class="asks-hint">{t.whichPartsHint}</p>
@@ -170,7 +167,33 @@ function Parts({ now, taps, onDone }: { now: readonly Part[]; taps: (then: () =>
   );
 }
 
-/** The way into a game with questions at random: a page of its own, on the stage. */
+/** What was written for a theme here is kept under this name, in place of a game's code. */
+const NEW = "new";
+/** The one window where a game is started, over whatever page is open; and where they sign in for it, in place of that page. */
+const starting = store<"open" | "signs" | null>(null);
+export const newGame = () => starting.set("open");
+export function useStarting(here: string) {
+  const now = useStore(starting), who = useStore(me), signs = now === "signs" && !who, steps = useStore(went);
+  // Back from Google: once, and only where they had gone to sign in for it.
+  useEffect(() => {
+    if (!kept(NEW)?.signs || starting.value) return;
+    if (who === undefined) void loadMe();
+    else if (!who || here === "/login") notSigning(NEW);
+    else if (here !== "/play") newGame();
+  }, [who === undefined, who?.id]);
+  useEffect(() => () => { if (starting.value) (starting.set(null), notSigning(NEW)); }, [here, steps]); // on to the game, or to another page
+  useHold(signs, () => starting.set("open"));
+  return {
+    signs: signs ? <Login stay lead={t.signToKeep} onBack={() => starting.set("open")} /> : null,
+    window: now && !signs && here !== "/play" ? <NewGame onClose={() => starting.set(null)} /> : null,
+  };
+}
+function NewGame({ onClose }: { onClose: () => void }) {
+  const { body, title, leave } = useWay(null);
+  return <Dialog onClose={onClose} onBack={leave} label={title}><section class="ways next-game">{leave && <Back onBack={leave} />}{body}{!leave && namesSources && <Credit />}</section></Dialog>;
+}
+
+/** The same as a page of its own, on the stage: for whoever comes by its address, as the link of a game at random leads there. */
 export function WayIn() {
   const { body, title, leave } = useWay(null);
   useTitle(title);

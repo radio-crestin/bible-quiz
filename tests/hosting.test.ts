@@ -17,11 +17,9 @@ beforeAll(async () => {
 const open = async (who: Person, more: object = {}) => (await who.send("POST", "/api/games", { quizId, ...more })).body as { code: string; token: string };
 /** Another device of theirs asks for its own key. */
 const keyOf = async (who: Person, code: string) => who.send("POST", `/api/games/${code}/host`, {});
-const codes = async (who: Person) => ((await who.send("GET", "/api/games")).body as { code: string }[]).map((g) => g.code);
 
-test("another device of the same account finds the game and runs it, and what one does shows on the other", async () => {
+test("another device of the same account gets a key of its own and runs the game, and what one does shows on the other", async () => {
   const { code, token } = await open(ana);
-  expect(await codes(ana)).toContain(code);
   expect((await ana.send("GET", "/api/me/data")).body.gamesOpened.map((g: { code: string }) => g.code)).toContain(code); // it is kept about her, so she can read it
   const lent = await keyOf(ana, code);
   expect(lent.status).toBe(200);
@@ -62,14 +60,12 @@ test("another device of the same account finds the game and runs it, and what on
   await first.phase("lobby");
   second.say({ t: "end" });
   await first.until((s) => s.closed !== null);
-  expect(await codes(ana)).not.toContain(code);
+  expect((await keyOf(ana, code)).status).toBe(404);
 });
 
-test("nobody else finds the game or gets a key to it: another account, somebody signed out, or whoever has the code", async () => {
+test("nobody else gets a key to the game: another account, somebody signed out, or whoever has the code", async () => {
   const { code, token } = await open(ana);
   const visitor = new Person();
-  expect(await codes(dan)).not.toContain(code);
-  expect((await visitor.send("GET", "/api/games")).status).toBe(401);
   expect((await keyOf(dan, code)).status).toBe(404);
   expect((await keyOf(visitor, code)).status).toBe(401);
   const host = await Seat.open(code, { role: "host", token }), phone = await Seat.player(code);
@@ -87,7 +83,6 @@ test("nobody else finds the game or gets a key to it: another account, somebody 
   // The table alone gives nothing: the room itself says whose it is.
   const his = (await dan.send("GET", "/api/me")).body.id;
   await sql(`UPDATE hosting SET user_id = '${his}' WHERE code = '${code}'`);
-  expect(await codes(dan)).not.toContain(code);
   expect((await keyOf(dan, code)).status).toBe(404);
   host.say({ t: "end" });
 });
@@ -149,9 +144,8 @@ test("after a new password no key from before runs the game, also where they pla
   again.say({ t: "end" });
 });
 
-test("a game opened without an account, and one played alone, are in no list and have no second key", async () => {
+test("a game opened without an account, and one played alone, have no second key", async () => {
   const guest = (await new Person().send("POST", "/api/games", { quizId: READY })).body.code, alone = (await open(ana, { alone: true })).code;
-  expect(await codes(ana)).not.toContain(alone);
   for (const code of [guest, alone]) expect((await keyOf(ana, code)).status).toBe(404);
 });
 

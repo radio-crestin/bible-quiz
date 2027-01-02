@@ -6,6 +6,8 @@ export const HOLD_MS = 1330; // the breath between the last answer and the right
 export const PLACES_MS = [6000, 2750, 950, 300] as const;
 /** How long before the first place its drums begin, and in a game with teams, how long after it the big screen shows all of them, with who is in each. */
 export const DRUMS_MS = 2600, TEAMS_AFTER_MS = 8000;
+/** How long the end of a game is a player's alone, from the moment the winner is told, before the page asks or offers anything by itself: the fireworks are over by then. */
+export const ENJOY_MS = 8000;
 /** At the end of a battle nobody's place is told before: its map waits for the drums alone. */
 export const MAP_END_MS = 3600;
 /** The end is on, and somebody won something against somebody else: until when nobody is told who. A big screen's winner rises for a moment, and the phones wait for it. */

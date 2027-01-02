@@ -71,6 +71,8 @@ addEventListener("popstate", () => {
 
 lang.watch(() => inTurn(fit));
 
+/** How often somebody went to a page, also to the one they are on: what stood in its place is over then. */
+export const went = store(0);
 export function go(page: string, { replace = false } = {}) {
   inTurn(async () => {
     const { depth, held } = place(), left = scrollY;
@@ -81,9 +83,13 @@ export function go(page: string, { replace = false } = {}) {
     if (!replace && !same) history.replaceState({ ...history.state, left }, "");
     history[replace || same ? "replaceState" : "pushState"]({ depth: replace || same ? depth : depth + 1, held: 0 }, "", to);
     path.set(here());
+    went.set(went.value + 1);
     scrollTo(0, 0);
   });
 }
+
+/** Out of a game, to the first page. It takes the game's place, so that a step back does not lead into the game again. */
+export const goHome = () => go("/", { replace: true });
 
 /** To the page the person came from, or to the one above it: never out of the site. */
 export function back() {

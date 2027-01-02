@@ -7,11 +7,12 @@ What the server gives to each person, and what each may change. `tests/who.test.
 | Who | What the server gives them | What they may change |
 |---|---|---|
 | Visitor | The public quizzes' titles, subjects and how often each is played; for a quiz they describe or put together, the questions found, each with its verse. On a public quiz's own page, its questions with their options too. Never which is right, though now and then the verse gives it away; the leaderboards: the names, points and right answers of people with an account who did not take themselves off; the title of a game whose code they have | Nothing that is somebody's. They may start a game with a public quiz, and join one |
-| Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five when the leaderboard is shown, and up to 40 with their points when they open it themselves during a game without teams; their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked |
+| Player | Their game as it goes: the question, then its options, and once it is over the right answer, the verse and the explanation; the names in the lobby, the first five when the leaderboard is shown, and up to 40 with their points when they open it themselves during a game without teams; their own points, and once a question is over who chose what | Their own name, answer and team; a report about a question they were asked; how the game seemed to them |
+| Who came late | What the players see, as the game goes, and no answer before them | Nothing in that game; from the next one on they are a player |
 | Host | The game they opened: everyone's name and points, the question with its options a moment before the others. The right answer only when everybody gets it | Their game: its pace, the teams, who is in it, the next quiz |
 | Signed-in person | All of the above, their own account and quizzes whole, what players reported in their own quizzes, and the public quizzes with their right answers, to make quizzes from | Their own account and quizzes. Another person's private quiz answers them as if it did not exist, until its maker shares its link: then they may play it, and read none of it |
 | A domain's owner | What the site's owner sees, but of their own domain alone | The public list of that domain |
-| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played; their own notes on questions | Which quizzes are public, what is in any quiz, from its page in Admin, a wrong question in every quiz that has it, and their own notes |
+| The site's owner | How many people, quizzes and games there are; everybody's name, email and quizzes; which games were played, without who played; what players wrote after a game, without who wrote it; their own notes on questions | Which quizzes are public, what is in any quiz, from its page in Admin, a wrong question in every quiz that has it, and their own notes |
 
 An assistant (ChatGPT, Claude) that a person let in works on that person's quizzes. It learns neither their name nor their email.
 
@@ -87,13 +88,13 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `POST /api/reports/dismiss` | signed in | | Those reports |
 | `POST /api/reports/correct` | signed in | How many quizzes were corrected | That question in one's own quizzes; the owner, in all |
 | `POST /api/games` | anyone | A game's code, and the key to host it | Opens a game with a public quiz, one's own, or one whose maker shared its link, for points or for a country's map |
-| `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over | |
+| `GET /api/games/:code` | anyone | The title of the game with this code, and whether it is over; for a week after it is gone, only that there was one | |
 | `GET /api/games/:code/ws` | anyone | The game, as below | As below |
-| `GET /api/games` | signed in | The games that their own account opened and that are still there: code, title, and whether each is over | |
 | `POST /api/games/:code/host` | signed in | A key to run the game, for another device of the account that opened it. Any other account is told that there is no such game | |
 | `PUT /api/games/:code/quiz` | host | | The game's next quiz |
 | `POST /api/games/:code/shown` | player | The questions whose right answer they have seen | |
 | `POST /api/games/:code/reports` | player | | Reports one of the questions they were asked |
+| `POST /api/games/:code/opinion` | player | | Keeps how the game seemed to them, and what would make it better, without who they are. Who only watched that game may not |
 | `POST /api/games/:code/keep` | signed in | Whether their account has it now: a finished game that they played alone, as whoever has its player's key | Keeps it with their account |
 | `POST /api/games/:code/top` | signed in | | Puts a finished game, as whoever has its player's key, on the quiz's leaderboard: once, for one account, under the name that stood beside the words that say so. The points come from the game |
 | `GET /api/online` | anyone | The public quizzes where people wait to play, for which map, and how many | |
@@ -107,6 +108,7 @@ An assistant (ChatGPT, Claude) that a person let in works on that person's quizz
 | `ALL /mcp` | assistant | The tools below, for the person who let it in | As the tools below |
 | `GET /api/admin/now` | owner | How many play now, and which quizzes. Neither the codes nor the names | |
 | `GET /api/admin/days` | owner | Games and players of each day | |
+| `GET /api/admin/opinions` | owner | What players wrote after a game in the last year, on which quiz, how it was played and when. Not who wrote it | |
 | `GET /api/admin/games` | owner | The games of the last year, without who played | |
 | `GET /api/admin/people` | owner | Everybody's name, email, how they sign in, how many quizzes they have, and how many they may describe in a day | |
 | `PUT /api/admin/people/searches` | owner | How many it is now | How many quizzes a day one person of that domain may describe |

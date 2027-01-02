@@ -78,24 +78,24 @@ describe("the sides", () => {
     expect(told(few, "ana").teamNames).toEqual({ 0: "ana", 1: "dan" });
   });
 
-  test("who comes later takes a robot's place, then a place beside the others", () => {
+  test("who comes later has no side and chooses nothing: the robots stay, and in the next game there is a side for each", () => {
     const game = make();
     people(game, "ana");
     game.next("lobby", -1, 0);
     play(game, "ana");
-    const before = game.state.battle!.land!.owners.filter((owner) => owner > 0);
-    people(game, "dan", "eva");
-    expect([...game.players.values()].some(isRobot)).toBe(false);
-    expect(game.state.battle!.land!.owners.filter((owner) => owner > 0)).toEqual(before);
-    expect(Object.values(told(game, "ana").teamNames!).sort()).toEqual(["ana", "dan", "eva"]);
-    game.remove("dan");
-    people(game, "ion"); // where nobody is left
-    expect(Object.values(told(game, "ana").teamNames!).sort()).toEqual(["ana", "eva", "ion"]);
-    people(game, "ada");
-    const { team } = game.players.get("ada")!, other = [...game.players.values()].find((p) => p.team === team)!;
-    expect(told(game, "ana").teamNames![team!]).toBe(`${other.name} +1`);
-    game.remove(other.id);
-    expect(told(game, "ada").teamNames![team!]).toBe("ada");
+    const before = structuredClone(game.state.battle);
+    people(game, "dan");
+    expect([...game.players.values()].filter(isRobot)).toHaveLength(2);
+    expect(game.state.battle).toEqual(before);
+    const { pick } = game.state.battle!;
+    expect([game.take("dan", pick!.from[0]!, pick!.since), game.allTook(new Set(["ana", "dan"]), pick!.since)]).toEqual([false, false]);
+    expect(told(game, "dan").battle!.pick!.from).toBeUndefined(); // it shows what happens, as to whoever is not choosing
+    expect(game.take("ana", pick!.from[0]!, pick!.since)).toBe(true);
+    expect(game.allTook(new Set(["ana", "dan"]), pick!.since)).toBe(true); // nobody waits for who watches
+    game.finish(0);
+    game.again(0);
+    game.next("lobby", -1, 0);
+    expect(Object.values(told(game, "dan").teamNames!).sort()).toEqual(["ana", "dan"]);
   });
 });
 
@@ -107,9 +107,9 @@ test("a robot that is called as the person who comes gets another name, on the m
     const name = [...game.players.values()].filter(isRobot)[which]!.name;
     people(game, name);
     const now = Object.values(told(game, "ana").teamNames!), left = [...game.players.values()].filter(isRobot);
-    expect([now.filter((one) => one === name).length, new Set(now).size, left.length, now.includes(left[0]!.name)]).toEqual([1, 3, 1, true]);
+    expect([now.filter((one) => one === name).length, new Set(now).size, left.length, left.every((robot) => now.includes(robot.name))]).toEqual([0, 3, 2, true]); // who came late watches: both robots play on
     const { robots } = battle(told(game, "ana"));
-    expect(robots!.map((n) => told(game, "ana").teamNames![n])).toEqual([left[0]!.name]); // and no person has the sign of one
+    expect(robots!.map((n) => told(game, "ana").teamNames![n])).toEqual(left.map((robot) => robot.name)); // and no person has the sign of one
   }
 });
 

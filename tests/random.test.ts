@@ -161,6 +161,31 @@ describe("a random game", () => {
     return seen;
   };
 
+  test("a group that stays for several games picks questions at random each time, and is asked none of them twice", async () => {
+    // There are 20 questions about Titus: two other games of them have none in common only where the room says what it asked.
+    const { code, token } = (await post("/api/games", { quizId: "random-10-people-titus", friends: true })).body, ana = await Seat.player(code, { host: token });
+    const asked = async (count: number) => {
+      for (const end = Date.now() + 5000; Date.now() < end; await Bun.sleep(50)) {
+        const [kept] = await sql(`SELECT value FROM public.live WHERE name LIKE '%${code}' AND key = 'slides'`), slides = kept ? (JSON.parse(kept.value) as { id: string }[]) : [];
+        if (slides.length === count) return slides.map(({ id }) => id);
+      }
+      throw new Error(`no ${count} questions`);
+    };
+    const first = await asked(10);
+    for (const [count, old] of [[6, 0], [5, 1]] as const) {
+      ana.next();
+      await ana.until((s) => s.view!.phase !== "lobby");
+      ana.say({ t: "end" });
+      await ana.phase("podium");
+      expect((await new Person().send("PUT", `/api/games/${code}/quiz`, { quizId: `random-${count}-people-titus`, token })).status).toBe(204);
+      await ana.phase("lobby");
+      const now = await asked(count), twice = now.filter((id) => first.includes(id));
+      expect(twice).toHaveLength(old); // the last game wants five, and only four are left
+      first.push(...now);
+    }
+    ana.leave();
+  });
+
   test("everyone gets the same questions, and playing again in the same room brings others", async () => {
     const { body } = await post("/api/games", { quizId: "rc-general-quick", friends: true });
     const [ana, dan] = [await Seat.player(body.code, { host: body.token }), await Seat.player(body.code)];

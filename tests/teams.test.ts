@@ -75,7 +75,7 @@ describe("teams", () => {
     expect(seen.size).toBeGreaterThan(5);
   });
 
-  test("the host moves one player and nobody else, who takes their points along; whoever comes next evens it out", () => {
+  test("the host moves one player and nobody else, who takes their points along; whoever comes later evens it out in the next game", () => {
     const { game, join } = make(6, 3);
     round(game, ["p0", "p1"]);
     const before = new Map([...game.players.values()].map((p) => [p.id, p.team]));
@@ -83,8 +83,13 @@ describe("teams", () => {
     expect(game.move("p0", to, 0)).toBe(true);
     for (const p of game.players.values()) expect(p.team).toBe(p.id === "p0" ? to : before.get(p.id)!);
     holds(game, 3);
-    expect(game.players.get(join())!.team).toBe(before.get("p0"));
-    for (const [id, team] of [["p0", 3], ["p0", -1], ["p0", 1.5], ["p0", "1"], ["nobody", 1]] as [string, number][]) expect(game.move(id, team, 0)).toBe(false);
+    const late = join();
+    expect(game.players.get(late)!.team).toBeUndefined();
+    for (const [id, team] of [["p0", 3], ["p0", -1], ["p0", 1.5], ["p0", "1"], ["nobody", 1], [late, 1]] as [string, number][]) expect(game.move(id, team, 0)).toBe(false);
+    game.finish(0);
+    game.again(0);
+    expect(game.players.get(late)!.team).toBe(before.get("p0"));
+    for (const p of game.players.values()) if (p.id !== late) expect(p.team).toBe(p.id === "p0" ? to : before.get(p.id)!);
   });
 
   test("whoever is put in another team is told so, and nobody else, nor whoever does it to themselves", () => {
@@ -186,7 +191,7 @@ describe("teams", () => {
     expect([...scores().values()]).toEqual([0, 0]); // a new game owes nothing to who left the last one
   });
 
-  test("whoever goes out and comes back under the same name counts once in the average, in the team they won for", () => {
+  test("whoever goes out and comes back watches the rest: what they won stays with their team, and they still count once in its average", () => {
     const { game, here } = make(4, 2);
     for (const [id, team] of [["p0", 0], ["p1", 0], ["p2", 1], ["p3", 1]] as const) game.move(id, team, 0);
     round(game, ["p0", "p2"]);
@@ -197,7 +202,7 @@ describe("teams", () => {
       game.remove("p2"); // the last team that somebody left is the other one
       game.join("p0", "P0", "hash", here, 0);
       game.join("p2", "p2", "hash", here, 0);
-      expect(game.players.get("p0")!.team).toBe(0);
+      expect([game.players.get("p0")!.team, game.players.get("p0")!.watches]).toEqual([undefined, true]);
       expect([score(0), score(1)]).toEqual(before);
     }
     round(game, []); // nobody wins a thing: two players in each, as before
@@ -211,11 +216,11 @@ describe("teams", () => {
     const points = (id: string) => game.players.get(id)!.score;
     const teams = game.view("screen", 0, here).teams!;
     expect(teams.map(({ n, rank, score }) => ({ n, rank, score }))).toEqual([{ n: 1, rank: 1, score: points("p4") }, { n: 0, rank: 2, score: Math.round((points("p0") + points("p1")) / 4) }]);
-    // Whoever comes later counts from their first question.
-    expect(game.players.get(join())!.team).toBe(1);
+    // Whoever comes later only watches, and lowers nobody's average.
+    join();
     expect(game.view("screen", 0, here).teams).toMatchObject(teams.map(({ n, score }) => ({ n, score })));
     round(game, []);
-    expect(game.view("screen", 0, here).teams!.find((team) => team.n === 1)!.score).toBe(Math.round(points("p4") / 2));
+    expect(game.view("screen", 0, here).teams!.find((team) => team.n === 1)).toMatchObject({ size: 1, score: points("p4") });
     expect([averageOf(3, 4), averageOf(0, 0), averageOf(2001, 2)]).toEqual([0.8, 0, 1001]); // where questions are worth one point, a part of it counts
   });
 
@@ -421,7 +426,7 @@ describe("teams that players make", () => {
       join();
       expect(game.next("lobby", -1, 1000)).toBe(true);
       for (let i = 0; i < 3; i++) {
-        for (const p of game.players.values()) expect(p.team).toBeDefined();
+        for (const p of game.players.values()) expect([p.id, p.team === undefined]).toEqual([p.id, p.watches === true]);
         holds();
         join(); // someone who comes late
       }
@@ -473,7 +478,7 @@ describe("teams that players make", () => {
     expect([at("p1"), at("p3")]).toEqual([one, one]);
   });
 
-  test("once the game has begun nobody gets into another team by going out and in again, whatever the sizes", () => {
+  test("once the game has begun nobody gets into another team by going out and in again, whatever the sizes: they watch, and choose again before the next one", () => {
     for (const set of [[3, 1], [4, 2], [1], [1, 1], [4, 4, 2], [3, 2], [2, 4, 1, 3]])
       for (const way of ["hall", "friends"] as const)
         for (const points of [false, true]) {
@@ -488,9 +493,14 @@ describe("teams that players make", () => {
           for (let who = 0; who < next; who++) {
             const team = at(`p${who}`)!, size = game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size;
             game.remove(`p${who}`);
-            expect(at(join())).toBe(team);
-            expect(game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size).toBe(size);
+            const back = join();
+            expect([at(back), game.choose(back, (teams, me) => teams.enter(me, game.state.teams!.own!.made[0]!.key))]).toEqual([undefined, false]);
+            expect(game.view("host", 0, new Set()).teams!.find((x) => x.n === team)!.size).toBe(size - 1);
           }
+          game.finish(0);
+          game.again(0);
+          const last = [...game.players.keys()].at(-1)!;
+          create(last);
         }
   });
 

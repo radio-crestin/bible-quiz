@@ -116,6 +116,42 @@ describe("a question", () => {
     expect(game.players.get("Eva")).toMatchObject({ rank: 2, result: { behind: { name: "Dan" } } });
   });
 
+  test("whoever comes after the start watches: the server takes no answer of theirs, nobody waits for them, and they count nowhere; the next game is theirs too", () => {
+    const game = start([ask(), ask()], ["Ana", "Dan"]);
+    const at = opened(game), here = new Set(["Ana", "Dan", "Ion"]);
+    game.join("Ion", "Ion", "hash", here, at + 100);
+    const sees = (id: string) => { const { me, names, players, ...rest } = game.view("player", at + 200, here, id); return rest; };
+    expect(sees("Ion")).toEqual(sees("Dan")); // no more than a player, and no less
+    expect(game.view("player", at + 200, here, "Ion")).toMatchObject({ players: 2, me: { watches: true, result: null, choice: null } });
+    expect(game.answer("Ion", 0, [0], at + 300)).toBe(false);
+    expect([game.answer("Ana", 0, [0], at + 1000), game.allAnswered(here), game.answer("Dan", 0, [1], at + 1000), game.allAnswered(here)]).toEqual([true, false, true, true]);
+    game.close(at + 1100);
+    expect(game.view("player", at + 1200, here, "Ion")).toMatchObject({ slide: { correct: [0], counts: [1, 1, 0] }, me: { result: null, score: 0 } });
+    expect(game.view("host", at + 1200, here)).toMatchObject({ players: 2, answered: 2, names: [{ name: "Ana" }, { name: "Dan" }, { name: "Ion", watches: true }] });
+    expect([game.places("Ana", at + 1200)!.top.map((p) => p.name), game.places("Ana", at + 1200)!.more]).toEqual([["Ana", "Dan"], 0]);
+    here.delete("Ion");
+    expect(game.paused(here)).toEqual({ names: [], more: 0 }); // their going away is no news to the others
+    here.add("Ion");
+    expect(new Game(structuredClone(game.state), new Map(game.players)).playing).toBe(2); // also once the site has started again
+    game.finish(at + 2000);
+    expect(game.view("player", at + 2000, here, "Ion").top!.map((p) => [p.name, p.rank])).toEqual([["Ana", 1], ["Dan", 2]]);
+    game.again(at + 3000);
+    expect(game.view("player", at + 3000, here, "Ion")).toMatchObject({ players: 3, names: [{ name: "Ana" }, { name: "Dan" }, { name: "Ion" }] });
+    expect(game.players.get("Ion")!.watches).toBeUndefined();
+    while (game.state.phase !== "open") game.next(game.state.phase, game.state.index, at + 4000);
+    expect(game.answer("Ion", 0, [0], game.state.opensAt + 500)).toBe(true);
+  });
+
+  test("one player and somebody who watches: the player has nobody to compare with, and plays on", () => {
+    const game = start([ask()], ["Ana"]);
+    const at = opened(game), here = new Set(["Ana", "Ion"]);
+    game.join("Ion", "Ion", "hash", here, at);
+    game.answer("Ana", 0, [0], at + 500);
+    expect(game.allAnswered(here)).toBe(true);
+    game.close(at + 600);
+    expect([game.view("player", at + 700, here, "Ana").me!.solo, game.view("player", at + 700, here, "Ion").me!.solo]).toEqual([true, true]);
+  });
+
   test("whoever comes in after the last question is not among the winners", () => {
     const game = start([ask()], ["Ana", "Dan"]);
     const at = opened(game);

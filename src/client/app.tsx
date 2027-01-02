@@ -13,7 +13,7 @@ import { AllQuizzes, QuizPage } from "./pages/quiz";
 import { Ranking } from "./pages/ranking";
 import { MyResults, Top } from "./pages/results";
 import { path } from "./route";
-import { WayIn } from "./start";
+import { WayIn, useStarting } from "./start";
 import { tell } from "./steps";
 import { useStore } from "./store";
 import { Nowhere, onStage } from "./ui";
@@ -48,6 +48,7 @@ export function App({ pages = PAGES }: { pages?: Pages }) {
   const look = useStore(onStage) || (here.startsWith("/admin") && !owns) ? "stage" : (page?.[2] ?? "stage");
   useEffect(() => void (document.body.className = look), [look]);
   useEffect(() => tell({ step: "page visited", page: pageOf(here) }), [here]);
+  const start = useStarting(here);
   if (!page) return <Nowhere />;
-  return <>{page[1](here.match(page[0])![1] ?? "")}<Sharing /></>;
+  return start.signs ?? <>{page[1](here.match(page[0])![1] ?? "")}<Sharing />{start.window}</>;
 }
