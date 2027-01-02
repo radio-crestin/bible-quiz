@@ -29,14 +29,14 @@ import { guestRatingsOf, moveGuests, moveRatings, ratingsOf } from "./rating";
 import { meeting } from "./stubs";
 
 const HOUR = 3_600_000;
-const IDLE_MS = 6 * HOUR; // a room nobody moved for this long is deleted
+const MOST_MS = HOUR; // a game lasts so long at most from its first question, however it is played, and a lobby that nobody starts as long
+const OVER_MS = HOUR; // its end can be looked at for so long, and another game begun from there
 const CALL_MS = 90_000; // a phone that is off hears of the start of a game for so long, and then it is too late
-const WAITS_MS = 24 * HOUR; // but whoever plays alone may go on tomorrow
-const OVER_MS = HOUR; // and one whose game is over, sooner
 const MOST_REPORTS = 10; // by one player in one game
 const STOCK_MS = 8000; // a battle asks for more questions once in so long, while they have not come
 const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
-const ONLINE_OVER_MS = HOUR / 6; // online, everyone leaves for the next game
+const SHORT_OVER_MS = HOUR / 6; // but less online, where everyone leaves for the next game, and after a game that its hour ended
+const ENDED_MS = 7 * 24 * HOUR; // so long its address says that the game is over, and its code goes to another only when none is found that had no game
 const MOST_DEVICES = 20; // of whoever opened a game, besides the first
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
@@ -124,13 +124,15 @@ export class GameRoom extends LiveObject<Env> {
     this.up = true; // everybody has their seat again
     this.watchLead(Date.now());
     if (this.game?.state.way === "online" && this.game.state.phase === "podium" && !this.game.state.rated) this.changed(Date.now()); // the site stopped in the middle of its end
+    if (this.game && Date.now() >= this.expires) void this.schedule(); // from before 2027-01-02, when a game could wait for a day: nothing else wakes it in time
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** False when this code has a game already. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country, hurry = false): Promise<boolean> {
-    if (this.game || this.after) return false;
+  /** False when this code has a game already, or had one this week, unless `spare`. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country, hurry = false, spare = false): Promise<boolean> {
+    if (this.game || this.after || (this.endedAt && !spare)) return false;
     this.fits(quiz);
+    this.ctx.storage.kv.delete("ended");
     this.game = Game.create(code, quiz, Date.now(), way, apart, country, hurry);
     this.watchLead(Date.now());
     this.hostHash = hostHash;
@@ -176,13 +178,6 @@ export class GameRoom extends LiveObject<Env> {
 
   private keyOf(token: unknown): { from: string } | undefined {
     return typeof token === "string" ? [{ hash: this.hostHash, from: this.from }, ...this.lent].find(({ hash }) => hash !== "" && matches(token, hash)) : undefined;
-  }
-
-  /** What a list of this account's games says of this one; null when it is not theirs. */
-  async hostedBy(who: string): Promise<{ title: Text; way: Way; over: boolean } | null> {
-    if (!this.game || !this.by || who !== this.by) return null;
-    const { way, phase } = this.game.state;
-    return { title: this.game.title, way, over: phase === "podium" };
   }
 
   /** Another device of the account that opened the game may run it from now on, with this key. */
@@ -258,8 +253,10 @@ export class GameRoom extends LiveObject<Env> {
     return true;
   }
 
-  async peek(): Promise<{ title: Text; over: boolean; way: Way } | null> {
-    return this.game && { title: this.game.title, over: this.game.state.phase === "podium", way: this.game.state.way };
+  /** "ended": there was a game here, and it is over for good. */
+  async peek(): Promise<{ title: Text; over: boolean; way: Way } | "ended" | null> {
+    if (!this.game) return this.endedAt ? "ended" : null;
+    return { title: this.game.title, over: this.game.state.phase === "podium", way: this.game.state.way };
   }
 
   /** The questions whose right answer this player has seen, to report one. Null: they are not in this game. */
@@ -426,10 +423,14 @@ export class GameRoom extends LiveObject<Env> {
 
   override async alarm() {
     const now = Date.now();
-    if (!this.game) return this.erase();
-    // Online the room closes while people may still look at how it ended, and report a question.
-    if (now >= this.expires) return this.game.state.way === "online" ? this.end() : this.erase();
+    if (!this.game) return this.forget(now);
     const { state } = this.game;
+    if (now >= this.expires) {
+      // Its hour is over in the middle of it: whoever is here sees how it stands, and everything counts as at any other end.
+      if (state.phase !== "lobby" && state.phase !== "podium") return this.game.finish(now, !this.present.size, true), this.changed(now);
+      // These close while people may still look at how they ended, and report a question.
+      return state.way === "online" || state.timeUp ? this.end() : this.erase();
+    }
     if (this.lends && state.lentAt !== state.unledAt) {
       state.lentAt = state.unledAt;
       this.save();
@@ -1137,8 +1138,15 @@ export class GameRoom extends LiveObject<Env> {
   }
 
   private get expires() {
-    const { phase, since, way } = this.game!.state;
-    return since + (phase !== "podium" ? (way === "alone" ? WAITS_MS : IDLE_MS) : way === "online" ? ONLINE_OVER_MS : OVER_MS);
+    const { phase, since, started = since, way, timeUp } = this.game!.state;
+    if (phase === "lobby") return since + MOST_MS;
+    if (phase !== "podium") return started + MOST_MS; // also while it stands still for somebody who plays alone
+    return since + (timeUp && !this.seats.size ? 0 : timeUp || way === "online" ? SHORT_OVER_MS : OVER_MS);
+  }
+
+  /** When the last game of this room was over for good, if it had one. */
+  private get endedAt(): number | undefined {
+    return this.ctx.storage.kv.get<number>("ended");
   }
 
   /** An online lobby with somebody in it always wakes in the end, for its start or for robots. So it also sees who is gone when the site stopped, as for a new version: nothing else says so. */
@@ -1164,7 +1172,20 @@ export class GameRoom extends LiveObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + OVER_MS);
   }
 
+  /** No game is here any more: first what its players could report goes, and in the end also that there was one. */
+  private async forget(now: number) {
+    const until = (this.endedAt ?? 0) + ENDED_MS, { kv } = this.ctx.storage;
+    if (now >= until) return this.erase();
+    this.after = null;
+    this.reported.clear();
+    this.fresh.clear();
+    for (const key of ["after", "reported", "fresh"]) kv.delete(key);
+    await this.ctx.storage.setAlarm(until);
+  }
+
+  /** Of a game only one thing is left: when it was over, for whoever opens its address again. */
   private async erase() {
+    const had = Boolean(this.game);
     if (this.game) {
       this.announce(false);
       this.note(this.game.noted(this.game.state.since, true)); // when it last moved
@@ -1177,6 +1198,10 @@ export class GameRoom extends LiveObject<Env> {
     this.fresh.clear();
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
+    if (!had) return;
+    const now = Date.now();
+    this.ctx.storage.kv.put("ended", now);
+    await this.ctx.storage.setAlarm(now + ENDED_MS);
   }
 }
 

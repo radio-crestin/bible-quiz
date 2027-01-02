@@ -313,7 +313,7 @@ describe.concurrent("a player's report, on the site", () => {
     await g.host.phase("podium");
     g.host.say({ t: "end" });
     await g.phone.until((s) => s.closed !== null);
-    expect((await anyone.send("GET", `/api/games/${g.code}`)).status).toBe(404);
+    expect((await anyone.send("GET", `/api/games/${g.code}`)).status).toBe(410);
     expect((await g.shown()).body).toHaveLength(1);
     expect((await g.report(1, "Noe")).status).toBe(404);
     expect((await g.report(0, "Noe")).status).toBe(204);

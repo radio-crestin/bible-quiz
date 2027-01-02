@@ -501,6 +501,17 @@ describe("the end", () => {
     expect(told(game, "ana").teams!.at(-1)!.n).toBe(view.teams![0]!.n);
   });
 
+  test("a battle that its hour ends is over as it stands: its time counts from the first base, and whoever has the most wins", () => {
+    const fresh = begins(make(), ...ALL.slice(0, 3)), { started } = fresh.state;
+    expect([fresh.state.phase, started]).toEqual(["map", fresh.state.since]);
+    const cut = war(make(), ...ALL.slice(0, 3));
+    expect(cut.state.started).toBeLessThan(cut.state.since);
+    cut.finish(cut.state.since, false, true);
+    const view = told(cut, "ana"), { land, pick, fight, news } = battle(view);
+    expect([view.phase, view.timeUp, pick, fight, news]).toEqual(["podium", true, undefined, undefined, undefined]);
+    expect([view.teams!.map(({ n }) => points(cut)[n]), land!.owners.includes(FREE)]).toEqual([Object.values(points(cut)).sort((a, b) => b - a), false]);
+  });
+
   test("alone it is kept for whoever played it once it was fought to its end, not where it stopped before, and is on no leaderboard", () => {
     const stopped = war(make("alone"), "me");
     stopped.finish(stopped.state.since);

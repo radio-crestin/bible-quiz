@@ -129,13 +129,13 @@ export class Online extends LiveObject<Env> {
   }
 }
 
-/** Opens a room under a code nobody uses. `at`: the address of the site where it is made. */
+/** Opens a room under a code nobody uses: one that had no game this week, if ten tries find it, else also one whose game is over. So games that are over never keep anyone from a new one, however many they are. `at`: the address of the site where it is made. */
 export async function newRoom(env: Env, quiz: Played, hostHash: string, at: string, way: Way, apart = false, by?: string, from?: string, country?: Country, hurry = false): Promise<string> {
   // While Redis is away a new game is made at this copy, under one of the codes that are its own.
-  for (let tries = 0, away = 0; tries < 10; ) {
+  for (let tries = 0, away = 0; tries < 20; ) {
     const code = String(100_000 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 900_000));
     try {
-      if (await roomOf(env, code).create(code, quiz, hostHash, at, way, apart, by, from, country, hurry)) return code;
+      if (await roomOf(env, code).create(code, quiz, hostHash, at, way, apart, by, from, country, hurry, tries >= 10)) return code;
       tries++;
     } catch (error) {
       if (!(error instanceof Unheard)) throw error;

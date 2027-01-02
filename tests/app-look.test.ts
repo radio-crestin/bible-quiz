@@ -102,13 +102,6 @@ test("while the score's card grows or shrinks to new points, they stay whole in 
   expect(last(world, ...up.slice(0, 2)).box.overflow).toBe("hidden"); // the page itself is a column
 });
 
-test("with three games to go on with, what stands under the way to start one is not hidden by the ground behind it", async () => {
-  const world = worldOf(await sheetOf(), PHONE), many = Object.keys(world.asks).find((one) => one.includes(".my-games li:nth-child(3)"))!, up = (has?: string): Parameters<typeof last>[1][] => [["body", "page"], ["div", "home-band", has ? { ":has": `|${has}|` } : undefined]];
-  const over = last(world, ...up(many), ["div", "play-now"]);
-  expect(over.before?.box).toMatchObject({ bottom: -90 }); // the ground
-  for (const under of [["button", "own-game"], ["p", "crowd"]] as [string, string][]) expect(last(world, ...up(many), under).box.zIndex).toBeGreaterThanOrEqual(over.box.zIndex);
-});
-
 test("what is made larger for a moment keeps its own size, from which the next movement begins", () => {
   const card = new Handle(null, () => {});
   expect([card.offsetWidth, card.offsetHeight]).toEqual([0, 0]); // not drawn yet
