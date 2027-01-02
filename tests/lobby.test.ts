@@ -5,7 +5,7 @@ import type { Slide } from "../src/shared/quiz";
 /** The lobby and the list of lobbies while the site stops and starts, and hours pass: what a running site cannot be asked for. Their storage, clock and sockets are played here. */
 const { GameRoom } = await import("../src/worker/room");
 const { ALONE_RIGHT_MS, GRACE_MS, LEAD_MS, READY_MS } = await import("../src/worker/game");
-const { Online } = await import("../src/worker/online");
+const { Online, newRoom } = await import("../src/worker/online");
 const { accountKey, ratingFor, secretHash } = await import("../src/worker/hashes");
 
 const t = (s: string) => ({ ro: s, en: s });
@@ -475,6 +475,33 @@ for (const way of ["alone", "friends", "hall"] as const) test(`${way}: a game le
   await pass(room, 7 * DAY);
   expect([room.kv.size, await peeks(room)]).toEqual([0, null]);
   expect(await opens()).toBe(true);
+});
+
+test("games that are over never keep anyone from a new one: a code that had none is taken first, and when none is found, one whose game is over, never one that is played", async () => {
+  const opened = async (at: (asked: number) => Kept) => {
+    let asked = 0;
+    const rooms = { idFromName: (code: string) => code, get: () => wakes(at(asked++)) };
+    return { code: await newRoom({ ...env, ROOMS: rooms } as never, { ...quiz, title: t("New") } as never, secretHash("new"), "", "hall").catch((e: Error) => e.message), asked };
+  };
+  const over = one(rooms, "over"), played = one(rooms, "played"), fresh = one(rooms, "fresh");
+  for (const room of [over, played]) await awake(GameRoom, room).create("123456", quiz, secretHash("old"), "", "hall");
+  const host = line(over, { role: null, id: null, host: false });
+  await says(over, host, { t: "hello", role: "host", token: "old" });
+  await says(over, host, { t: "end" });
+  over.sockets = [];
+  expect(await peeks(over)).toBe("ended");
+
+  expect(await opened((asked) => (asked < 9 ? over : fresh))).toEqual({ code: expect.stringMatching(/^\d{6}$/), asked: 10 });
+  expect([await peeks(over), await peeks(fresh)]).toMatchObject(["ended", { title: t("New") }]);
+  expect((await opened(() => played)).code).toBe("no free code");
+  expect(await peeks(played)).toMatchObject({ title: t("Quiz") });
+
+  expect((await opened(() => over)).code).toMatch(/^\d{6}$/); // all codes had a game this week
+  expect([await peeks(over), over.kv.has("ended")]).toMatchObject([{ title: t("New"), over: false }, false]);
+  await pass(over, HOUR - 1);
+  expect(await peeks(over)).toMatchObject({ over: false }); // an hour of its own
+  await pass(over, 1);
+  expect(await peeks(over)).toBe("ended");
 });
 
 test("whoever is still playing when the hour is over sees how the game stands, for ten minutes, and may begin another one, which has an hour of its own", async () => {

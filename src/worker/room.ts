@@ -33,7 +33,7 @@ const CALL_MS = 90_000; // a phone that is off hears of the start of a game for 
 const MOST_REPORTS = 10; // by one player in one game
 const NEW_ANSWERS = 20; // to one question from one game, that nobody wrote before; more of them are only counted
 const SHORT_OVER_MS = HOUR / 6; // but less online, where everyone leaves for the next game, and after a game that its hour ended
-const ENDED_MS = 7 * 24 * HOUR; // so long its address says that the game is over, and its code is given to no other
+const ENDED_MS = 7 * 24 * HOUR; // so long its address says that the game is over, and its code goes to another only when none is found that had no game
 const MOST_DEVICES = 20; // of whoever opened a game, besides the first
 const MAX_SOCKETS = MAX_PLAYERS + 100;
 const MAX_MESSAGE = 1000;
@@ -124,10 +124,11 @@ export class GameRoom extends LiveObject<Env> {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
-  /** False when this code has a game already. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
-  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country, hurry = false): Promise<boolean> {
-    if (this.game || this.after || this.endedAt) return false;
+  /** False when this code has a game already, or had one this week, unless `spare`. `at`: the address of the site where it is made. `by`: the account that opens it, and `from` which sign-in of it. */
+  async create(code: string, quiz: Played, hostHash: string, at: string, way: Way = "hall", apart = false, by = "", from = "", country?: Country, hurry = false, spare = false): Promise<boolean> {
+    if (this.game || this.after || (this.endedAt && !spare)) return false;
     this.fits(quiz);
+    this.ctx.storage.kv.delete("ended");
     this.game = Game.create(code, quiz, Date.now(), way, apart, country, hurry);
     this.watchLead(Date.now());
     this.hostHash = hostHash;
