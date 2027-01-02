@@ -2812,15 +2812,20 @@ describe("a picture or a video of a question", () => {
   })));
 });
 
-test("the end of the first page has the three smaller links on a line of their own, by the names of the pages they open", () => visit(async (page) => {
+test("the end of the first page has short links in two groups, what to do and then the papers, and not the site's name again", () => visit(async (page) => {
   await page.goto(SITE);
   const links = page.locator("footer .foot-links a");
   await links.first().waitFor();
-  expect(await links.allInnerTexts()).toEqual(["All quizzes", "Create a quiz with ChatGPT or Claude", "Privacy policy"]);
-  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"]] as const) {
+  expect(await page.locator("footer .foot-links").evaluateAll((groups) => groups.map((g) => [...g.querySelectorAll("a")].filter((a) => !a.href.includes("github")).map((a) => a.textContent)))).toEqual([["Quizzes", "ChatGPT and Claude"], ["Privacy", "Terms"]]);
+  expect(await page.locator("footer .logo").count()).toBe(0);
+  for (const [path, title] of [["/quizzes", "All Bible quizzes"], ["/assistants", "Create a quiz with ChatGPT or Claude"], ["/privacy", "Privacy policy"], ["/terms", "Terms of use"]] as const) {
     expect(await page.locator(`footer a[href="/en${path}"]`).count()).toBe(1);
     expect(await (await fetch(SITE + path, { headers: { "accept-language": "en" } })).text()).toContain(`<h1>${title}</h1>`);
   }
+  await page.evaluate(() => dispatchEvent(new Event("beforeinstallprompt"))); // the browser can install it: one link more
+  await page.locator("footer .get-app").waitFor();
+  await page.locator("footer .foot-links").first().locator(".get-app").click();
+  await page.locator("dialog .install").waitFor();
 }));
 
 test("eBiblia's site has no footer, not even before the script runs; its account page has the privacy policy and the terms, signed in or not", () => visit(async (page) => {
@@ -2925,7 +2930,7 @@ test("the link of somebody named to look after a domain says, once it is over, t
 
 test("the end of the first page leads to the code by GitHub's name and mark, in both languages, and only once everyone can open it", async () => {
   const code = "https://github.com/radio-crestin/bible-quiz";
-  for (const [url, language, words] of [[code, "en", "Open source on GitHub"], [code, "ro", "Cod open source pe GitHub"], [null, "en", ""]] as const)
+  for (const [url, language, words] of [[code, "en", "GitHub"], [code, "ro", "GitHub"], [null, "en", ""]] as const)
     await visit(async (page) => {
       let asked = 0;
       await page.route(/\/source$/, (route) => (asked++, route.fulfill({ contentType: "application/json", body: JSON.stringify({ url }) }))); // the site's answer; that it asks GitHub is in source.test.ts
