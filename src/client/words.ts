@@ -401,7 +401,7 @@ const WORDS = {
   tickHint: ["Bifează răspunsul corect.", "Tick the right answer."],
   manyRight: ["Mai multe răspunsuri corecte: jucătorii trebuie să le aleagă pe toate.", "More than one right answer: players must pick them all."],
   leaderboard: ["Arată clasamentul", "Show the leaderboard"],
-  leaderboardUsual: ["Automat: cam la 10 întrebări", "Automatic: about every 10"],
+  leaderboardUsual: ["Automat: după 1, 2, 3, 6, 9…", "Automatic: after 1, 2, 3, 6, 9…"],
   leaderboardEach: ["După fiecare întrebare", "After every question"],
   leaderboardEnd: ["Doar la sfârșit", "Only at the end"],
   icons: ["Iconițe pe variantele de răspuns", "Icons on the answer options"],
@@ -425,6 +425,7 @@ const WORDS = {
   leftOut: ["Traducerea aceasta nu are versetul.", "This translation leaves this verse out."],
   bible: ["Biblia", "The Bible"],
   chapter: ["Capitolul", "Chapter"],
+  allRead: ["Toți îl văd. Jocul așteaptă.", "All see it. The game waits."],
   goesOnIn: ["Jocul continuă în {n} s", "The game goes on in {n} s"],
   explanationHint: ["De ce este corect acest răspuns (opțional)", "Why this answer is right (optional)"],
   roomFull: ["Limita e de {max} de caractere. Ce depășește limita nu se salvează. Verifică finalul textului.", "This holds {max} characters at most. Anything past that isn't kept, so check how it ends."],
@@ -566,7 +567,7 @@ export const leaderboardIn = (after: number[]) => {
   const ro = lang.value === "ro", last = after.at(-1);
   if (!last) return ro ? "În acest concurs: doar la sfârșit, cu podiumul." : "In this quiz: only at the end, with the podium.";
   if (after.length === 1) return ro ? `În acest concurs: după întrebarea ${last}, apoi la sfârșit.` : `In this quiz: after question ${last}, then at the end.`;
-  const list = after.length > 5 ? `${after.slice(0, 3).join(", ")} … ${last}` : `${after.slice(0, -1).join(", ")} ${ro ? "și" : "and"} ${last}`;
+  const list = after.length > 5 ? `${after.slice(0, 4).join(", ")} … ${last}` : `${after.slice(0, -1).join(", ")} ${ro ? "și" : "and"} ${last}`;
   return ro ? `În acest concurs: după întrebările ${list}, apoi la sfârșit.` : `In this quiz: after questions ${list}, then at the end.`;
 };
 export const streak = (n: number) => (lang.value === "ro" ? `${counted(n, "rightAnswer")} la rând` : `${n} right in a row`);
